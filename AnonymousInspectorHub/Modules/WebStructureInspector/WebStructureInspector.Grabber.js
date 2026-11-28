@@ -225,6 +225,17 @@
                 const html = await this.readLimited(response);
                 if (!html) return null;
 
+                // Grabber uses its own bounded fetch pipeline, so explicitly
+                // publish the fetched page to the shared sensitive-data monitor.
+                Framework.SiteIntelligence?.publishContent?.(
+                    finalUrl.href,
+                    html,
+                    {
+                        source: "WebStructureInspector.Grabber",
+                        contentType
+                    }
+                );
+
                 const doc = new DOMParser().parseFromString(
                     html,
                     "text/html"
