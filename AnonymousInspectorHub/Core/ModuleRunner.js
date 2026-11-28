@@ -533,13 +533,19 @@
                             manager
                         );
 
-                        if (!this.isCachedResultValid(
-                            cached,
-                            scannerId,
-                            scopeInfo.scope,
-                            ttl,
-                            manager
-                        )) continue;
+                        if (
+                            !cached ||
+                            cached.unavailable === true ||
+                            !cached.data ||
+                            typeof cached.data !== "object" ||
+                            !this.isCachedResultValid(
+                                cached,
+                                scannerId,
+                                scopeInfo.scope,
+                                ttl,
+                                manager
+                            )
+                        ) continue;
 
                         const context = {
                             ...scopeInfo.context,
