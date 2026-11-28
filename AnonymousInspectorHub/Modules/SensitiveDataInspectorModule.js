@@ -7,6 +7,7 @@
         static description = "Monitor the current page for exposed secrets and credentials";
         static icon = "🔐";
         static autoInitialize = true;
+        static alwaysInitialize = true;
 
         constructor() {
             super();
