@@ -739,3 +739,7 @@ The user clarified the required lifecycle:
 - `3adc6e84783fea7054a1ef45e44b5a5c2a26e80f` — publish Grabber page content.
 - `4f41830ff26365379098faf4e401bb9c94922a93` — encrypted persistent sensitive findings and content-event monitoring.
 - `880cc084bcbefdd3dad1ead37a6583f2ba17b64b` — monitor ModuleManager-loaded text sources.
+
+- `3eace4c64acdc28f85961b5bdc1794a7ed82bc5d` — restore valid prior legacy module analyses during load-only startup (including Debug Mode) without executing the module on a cache miss.
+- `c7f9d2895dfee8491582e27ffeb5eb6e21a00c9b` — do not show unavailable/empty cached scanner results as Viewer menu entries.
+- `6e92ca023ecec2edccb64808178b9d062caa5086` — close a previously active Viewer when switching to a persistent module.
