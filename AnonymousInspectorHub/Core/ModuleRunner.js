@@ -98,6 +98,50 @@
                 !alwaysInitializeIds.includes(id)
             );
 
+            // On shell startup, restore only prior successful analyses for
+            // legacy modules. Never call init() here: a cache miss must not
+            // trigger a new GET/HEAD inspection before the user presses Play.
+            if (regularLegacyIds.length && options.loadOnly) {
+                for (const id of regularLegacyIds) {
+                    const ModuleClass = manager.get(id);
+
+                    if (
+                        !ModuleClass ||
+                        typeof ModuleClass.prototype?.restoreResult !== "function"
+                    ) continue;
+
+                    try {
+                        const scopes = await manager.getModuleScopes(id, ModuleClass);
+                        const ttl = await manager.getEffectiveTTL(id, ModuleClass);
+
+                        for (const scopeInfo of scopes) {
+                            const record = await manager.getScanRecord(
+                                id,
+                                scopeInfo.scope
+                            );
+
+                            if (
+                                !manager.isScanRecordValid(record, ttl) ||
+                                record.status !== "success"
+                            ) continue;
+
+                            await manager.restoreCachedInstance(
+                                id,
+                                ModuleClass,
+                                scopeInfo,
+                                record
+                            );
+                        }
+                    } catch (error) {
+                        console.warn(
+                            "[Anonymous Inspector] Previous module result could not be restored:",
+                            id,
+                            error
+                        );
+                    }
+                }
+            }
+
             if (regularLegacyIds.length && !options.loadOnly) {
                 await manager.initializeMany(
                     regularLegacyIds,
