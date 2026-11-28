@@ -1,7 +1,7 @@
 (function(Framework){
 "use strict";
 class ImageFileViewer extends Framework.BaseModule{
-static id="ImageFileViewer";static title="Image File Viewer";static description="Image preview with MD5 and SHA-256";static icon="🖼️";static providerId="ImageFileViewer_Provider";
+static id="ImageFileViewer";static title="Image File Viewer";static description="Image preview with MD5 and SHA-256";static icon="🖼️";static showInMenu=false;static providerId="ImageFileViewer_Provider";
 async init(context={}){
 this.url=context.url||context.fileUrl;if(!this.url)return;
 const {response,buffer}=await globalThis.AnonymousInspectorFileViewerHash.read(this.url);
