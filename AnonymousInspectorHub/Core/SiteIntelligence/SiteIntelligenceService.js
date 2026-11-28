@@ -351,6 +351,30 @@
             }
         }
 
+        publishContent(url, content, metadata = {}) {
+            this.ensureInitialized();
+
+            if (typeof url !== "string" || typeof content !== "string") {
+                return false;
+            }
+
+            let normalizedUrl;
+            try {
+                normalizedUrl = new URL(url).href;
+            } catch {
+                return false;
+            }
+
+            this.emit("resource:content", {
+                url: normalizedUrl,
+                content,
+                contentType: metadata.contentType || null,
+                source: metadata.source || "ExternalResourceManager"
+            });
+
+            return true;
+        }
+
         // --------------------------------------------------
         // RESOURCE SCANNING
         // --------------------------------------------------
@@ -385,6 +409,15 @@
                     result,
                     record: result.record
                 });
+
+                if (result.contentAvailable && typeof result.content === "string") {
+                    this.emit("resource:content", {
+                        url: result.url,
+                        content: result.content,
+                        contentType: result.contentType || result.record?.contentType || null,
+                        source: options.source || "SiteIntelligence"
+                    });
+                }
 
                 this.emit("structure:updated", {
                     action: "resource-scanned",
@@ -469,6 +502,15 @@
                             result,
                             record: result.record
                         });
+
+                        if (result.contentAvailable && typeof result.content === "string") {
+                            this.emit("resource:content", {
+                                url: result.url,
+                                content: result.content,
+                                contentType: result.contentType || result.record?.contentType || null,
+                                source: items[i].source || options.source || "SiteIntelligence"
+                            });
+                        }
                     } else {
                         errors.push(settled.reason);
                     }
