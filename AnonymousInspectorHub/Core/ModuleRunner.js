@@ -116,6 +116,15 @@
                     const scannerId = component.id.replace(/_Viewer$/, "_Scanner");
                     const ScannerClass = manager.get(scannerId);
 
+                    // Provider-backed modules without a scanner are not
+                    // top-level menu entries (e.g. internal file viewers).
+                    if (
+                        ModuleClass.autoInitialize !== true &&
+                        !ScannerClass
+                    ) {
+                        continue;
+                    }
+
                     let scopeInfo = null;
 
                     if (
@@ -142,11 +151,10 @@
                         scope: scopeInfo?.scope
                     };
 
-                    if (
-                        ModuleClass.autoInitialize !== true &&
-                        ScannerClass &&
-                        scopeInfo
-                    ) {
+                    if (ModuleClass.autoInitialize !== true) {
+                        if (!scopeInfo) {
+                            continue;
+                        }
                         const ttl = await manager.getEffectiveTTL(
                             scannerId,
                             ScannerClass
