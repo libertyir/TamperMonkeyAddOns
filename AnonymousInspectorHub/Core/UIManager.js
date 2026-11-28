@@ -661,10 +661,17 @@
 
                 item.addEventListener("click", async () => {
                     try {
-                        const instance = typeof module.open === "function"
+                        const isLazyViewer = typeof module.open === "function";
+                        const instance = isLazyViewer
                             ? await module.open()
                             : module;
-                        if (instance) this.showModule(instance);
+
+                        if (instance) {
+                            if (!isLazyViewer) {
+                                await this.onCloseModule();
+                            }
+                            this.showModule(instance);
+                        }
                     } catch (error) {
                         console.error(
                             "[Anonymous Inspector] Viewer activation failed:",
