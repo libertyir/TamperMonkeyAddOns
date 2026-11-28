@@ -460,6 +460,14 @@
                     );
                 },
 
+                // Resource content observation
+                publishContent(url, content, metadata = {}) {
+                    return factory.invoke(
+                        "siteIntelligencePublishContent",
+                        [url, content, metadata]
+                    );
+                },
+
                 // Resource scanning
 
                 scan(url, options = {}) {
