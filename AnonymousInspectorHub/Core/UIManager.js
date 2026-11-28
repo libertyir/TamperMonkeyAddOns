@@ -619,13 +619,13 @@
 
             const modules = this.getModules() || [];
 
-            if (modules.length) {
-                this.menu.appendChild(
-                    this.createElement("div", {
-                        className: "aih-menu-divider"
-                    })
-                );
-            }
+            // Settings remains a permanent top section, even before modules
+            // have been started or when no module is currently eligible.
+            this.menu.appendChild(
+                this.createElement("div", {
+                    className: "aih-menu-divider"
+                })
+            );
 
             for (const module of modules) {
                 const metadata = module.getMetadata();
