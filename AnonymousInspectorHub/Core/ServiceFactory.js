@@ -347,6 +347,13 @@
                         options
                     ),
 
+                siteIntelligencePublishContent: (url, content, metadata) =>
+                    kernel.siteIntelligenceService.publishContent(
+                        url,
+                        content,
+                        metadata
+                    ),
+
                 siteIntelligenceScanMany: (urls, options) =>
                     kernel.siteIntelligenceService.scanMany(
                         urls,
