@@ -672,3 +672,31 @@ User explicitly changed the collaboration policy: for requested project work, ma
 - `fa19eb06dc3c6d83f4f19ec9c4837d1b9a999fb5` — distinct page icon.
 
 - `779f0555f95fd4300a92abce6a28862a1ef1d3f7` — directory-listing evidence promotes extensionless non-directory entries to files, allowing their parent path segments to become directories.
+
+
+## 13.16 Module menu visibility and startup rules (2026-11-29)
+
+User specified the intended menu lifecycle:
+- Settings must always appear at the top of the menu, followed by a divider even when no modules are currently eligible.
+- Web Structure Inspector and Sensitive Data Inspector are persistent menu entries and must be available without waiting for the first manual Play action. They do not depend on page browsing scans or a dedicated page GET/HEAD scanner.
+- Debug Mode Inspector depends on network inspection: it should become available after the first manual module start/inspection, or when a prior analysis is restored. It must not be eagerly initialized merely to populate the menu.
+- Other scanner-backed modules should appear only when a valid cached analysis exists for the current scope. Restoring such a module must not enqueue or execute a new scan.
+- PlainTextViewer and ImageFileViewer are internal viewers and must never appear as top-level menu entries; they remain accessible through the viewer-opening flow.
+
+### Implementation pushed to main
+- `Core/UIManager.js`: Settings divider is now unconditional.
+- `Core/ModuleRunner.js`: provider-backed non-auto modules without a matching scanner are not initialized from the current page context. Scanner-backed modules are restored only when a valid cached result exists; this restore path does not start the scanner. Modules marked `alwaysInitialize` are initialized during the startup load-only pass.
+- `Modules/SensitiveDataInspectorModule.js`: marked `alwaysInitialize = true`, so its menu entry is present immediately after app startup.
+- `Modules/PlainTextViewer/PlainTextViewer.js` and `Modules/ImageFileViewer/ImageFileViewer.js`: internal implementation classes explicitly set `showInMenu = false`, in addition to their wrapper classes.
+- WebStructureInspector's descriptor component already declares `autoInitialize = true`, so its active menu instance is restored during the initial load-only pass.
+- DebugModeInspector remains a regular legacy module and is initialized on the first manual Play/start path, not the load-only startup pass. A persisted cross-reload DebugMode analysis cache is not currently implemented; only a currently active/prior-in-session instance can remain visible without another start.
+
+### Commits
+- `ed7baff55b7ed0bc682d3b97db3b0be12ea6da10` — scanner/cache-based menu eligibility.
+- `acc9de8ab25ea0ab0e963a68029cc4da2eb6ab8f` — unconditional Settings divider.
+- `feb9f748f5f336b206fce08f56b617cc2a421507` — hide internal PlainTextViewer implementation.
+- `39f9c80b925716599019130b80b5daf6528d3160` — hide internal ImageFileViewer implementation.
+- `f7f96b84a930d97747d4e0feff63477aeb93c5c8` — initialize explicitly always-visible legacy modules during load-only startup.
+- `1fa800df4d405224f5c3de69c6699ad1fb3f85b6` — mark SensitiveDataInspector as always-initialize.
+
+No AssetManager, AssetManifest, userscript @require, asset version, or ForceLoad setting was changed. Browser/Tampermonkey runtime behavior still needs verification after pulling the updates.
