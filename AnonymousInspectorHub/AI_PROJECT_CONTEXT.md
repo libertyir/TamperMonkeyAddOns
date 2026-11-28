@@ -700,3 +700,42 @@ User specified the intended menu lifecycle:
 - `1fa800df4d405224f5c3de69c6699ad1fb3f85b6` — mark SensitiveDataInspector as always-initialize.
 
 No AssetManager, AssetManifest, userscript @require, asset version, or ForceLoad setting was changed. Browser/Tampermonkey runtime behavior still needs verification after pulling the updates.
+
+
+## 13.17 Strict separation of module loading, scanning, and Viewer activation (2026-11-29)
+
+The user clarified the required lifecycle:
+- Every enabled module descriptor and all of its declared module components (Scanner, Viewer, Provider) must be loaded/registered during the application load phase. Loading is not execution.
+- Loading a Scanner class must never execute `scan()`. Scanner execution is exclusively controlled by Play/Refresh and scanner policy/cache.
+- Viewer classes must not be initialized merely to populate the menu. A menu entry is a lightweight descriptor backed by a valid cached Scanner result.
+- Clicking a cached-result menu entry opens the corresponding Viewer through `ViewerHost`, passing the cached result. It must not execute the Scanner.
+- Internal viewers such as PlainTextViewer and ImageFileViewer remain excluded from the main menu.
+- Persistent modules such as WebStructureInspector and SensitiveDataInspector can initialize independently of the manual scan action.
+- Settings and its separator remain permanent.
+
+### Implementation pushed to main
+- `Core/ModuleRunner.js`: descriptor components are loaded through ModuleManager, but provider-backed Viewer components are no longer initialized during startup. Persistent modules are initialized separately. Menu entries are built from valid cached Scanner result records, and each entry lazily opens its Viewer via ViewerHost only after a click. Scanner completion refreshes menu eligibility rather than instantiating the Viewer.
+- `Core/ServiceFactory.js`: combines active persistent module instances with lazy cached Viewer entries. ModuleManager's text source loader publishes fetched text to the shared content-monitoring event.
+- `Core/UIManager.js`: menu click handlers support lazy Viewer activation; closing the module panel closes the ViewerHost instance.
+- `Core/SiteIntelligence/SiteIntelligenceService.js`: emits `resource:content` for successful content-bearing scan results and exposes `publishContent()` for managed fetch pipelines.
+- `Core/Framework.js`: exposes `Framework.SiteIntelligence.publishContent()`.
+- `Modules/WebStructureInspector/WebStructureInspector.Grabber.js`: publishes each bounded HTML page body fetched by Grabber to the shared monitoring pipeline.
+- `Modules/SensitiveDataInspectorModule.js`: subscribes to resource-content events, inspects managed text content as well as current DOM text, restores previous findings, and persists findings encrypted through Framework Crypto + Storage. Findings remain grouped by resource URL.
+
+### Important behavior / limits
+- Content inspection applies only when response bodies are actually acquired (for example GET with `needContent=true`, ModuleManager text loading, or Grabber HTML page fetching). HEAD-only validation and resources whose bodies are not read cannot reveal body secrets.
+- Sensitive findings are encrypted before persistence; plaintext finding values are not written to metadata.
+- The existing Grabber native fetch pipeline is retained; its HTML response is explicitly sent to the monitoring event. Existing same-origin/subdomain scope policy is unchanged.
+- JavaScript syntax checks passed for all seven changed runtime files. Actual Tampermonkey/browser integration and storage/crypto behavior still require runtime testing.
+- No AssetManager, AssetManifest, @require, asset version, or ForceLoad setting was changed.
+
+### Commits
+- `dd6759db682f0d2aa0b13794145ad4f5fc8ddbd2` — separate module loading from Viewer activation.
+- `425e7184dacaba3d0a504ad639987eff7a352311` — expose cached Viewer entries through ServiceFactory.
+- `5703f87f1bc38c94c9a5c08d45fc6bdf867350f5` — lazy Viewer activation on menu click.
+- `0b0286de4b9cb23041ebe70afa0cdd0b2951db66` — publish content-bearing Site Intelligence responses.
+- `83c0d739fc7f45aadb0edfb24d691cfcada8a7c1` — expose managed content publishing in Framework.
+- `52ddc2170fb629da6ef9d5a39daa61e6568d7505` — wire content events through ServiceFactory.
+- `3adc6e84783fea7054a1ef45e44b5a5c2a26e80f` — publish Grabber page content.
+- `4f41830ff26365379098faf4e401bb9c94922a93` — encrypted persistent sensitive findings and content-event monitoring.
+- `880cc084bcbefdd3dad1ead37a6583f2ba17b64b` — monitor ModuleManager-loaded text sources.
