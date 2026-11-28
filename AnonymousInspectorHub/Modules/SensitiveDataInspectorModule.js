@@ -17,10 +17,24 @@
             this.running = false;
             this.maxFindings = 500;
             this.maxTextLength = 2 * 1024 * 1024;
+            this.unsubscribeContent = null;
+            this.persistPromise = Promise.resolve();
+            this.storageKey = "sensitive-findings:" + location.origin;
         }
 
         async init() {
             this.available = true;
+            await this.restoreFindings();
+
+            this.unsubscribeContent = Framework.SiteIntelligence?.on?.(
+                "resource:content",
+                event => {
+                    if (!this.running) return;
+                    const data = event?.data || {};
+                    this.inspectResourceContent(data);
+                }
+            ) || null;
+
             this.running = true;
             this.scanPage();
             this.observer = new MutationObserver(records => {
@@ -93,13 +107,107 @@
                         : node.parentElement?.tagName === "STYLE"
                             ? "Inline style"
                             : "Page text";
-                this.inspectText(content, source, pageFindings);
+                if (this.inspectText(content, source, pageFindings)) {
+                    this.persistFindings();
+                }
                 if (pageFindings.size >= this.maxFindings) break;
             }
             this.refreshPanel();
         }
 
+        async restoreFindings() {
+            try {
+                const stored = await Framework.Storage.getMetadata(this.storageKey);
+                if (!stored?.encrypted) return;
+
+                const data = await Framework.Crypto.decrypt(stored.encrypted);
+                if (
+                    !data ||
+                    data.version !== 1 ||
+                    data.origin !== location.origin ||
+                    !Array.isArray(data.pages)
+                ) return;
+
+                this.findingsByPage.clear();
+                for (const page of data.pages) {
+                    if (
+                        typeof page?.url !== "string" ||
+                        !Array.isArray(page.findings)
+                    ) continue;
+
+                    const findings = new Map();
+                    for (const item of page.findings.slice(0, this.maxFindings)) {
+                        if (
+                            !item ||
+                            typeof item.value !== "string" ||
+                            typeof item.type !== "string"
+                        ) continue;
+                        findings.set(item.type + "\0" + item.value, item);
+                    }
+                    if (findings.size) this.findingsByPage.set(page.url, findings);
+                }
+            } catch (error) {
+                console.warn("[SensitiveDataInspector] Stored findings could not be restored:", error);
+            }
+        }
+
+        persistFindings() {
+            const snapshot = {
+                version: 1,
+                origin: location.origin,
+                updatedAt: new Date().toISOString(),
+                pages: [...this.findingsByPage.entries()].map(([url, records]) => ({
+                    url,
+                    findings: [...records.values()]
+                }))
+            };
+
+            this.persistPromise = this.persistPromise
+                .catch(() => {})
+                .then(async () => {
+                    const encrypted = await Framework.Crypto.encrypt(snapshot);
+                    await Framework.Storage.saveMetadata(this.storageKey, {
+                        version: 1,
+                        encrypted,
+                        updatedAt: snapshot.updatedAt
+                    });
+                })
+                .catch(error => {
+                    console.error("[SensitiveDataInspector] Finding persistence failed:", error);
+                });
+
+            return this.persistPromise;
+        }
+
+        inspectResourceContent(data) {
+            if (
+                !this.running ||
+                typeof data?.url !== "string" ||
+                typeof data.content !== "string"
+            ) return;
+
+            const contentType = String(data.contentType || "").toLowerCase();
+            if (
+                contentType &&
+                !/(?:text\/|json|javascript|xml|html|x-www-form-urlencoded)/i.test(contentType)
+            ) return;
+
+            const url = data.url;
+            let findings = this.findingsByPage.get(url);
+            if (!findings) {
+                findings = new Map();
+                this.findingsByPage.set(url, findings);
+            }
+
+            const content = data.content.slice(0, this.maxTextLength);
+            if (this.inspectText(content, data.source || "Managed resource", findings)) {
+                this.persistFindings();
+                this.refreshPanel();
+            }
+        }
+
         inspectText(text, source, findings) {
+            let changed = false;
             const rules = [
                 { type: "Private key", regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----[\s\S]{20,4096}?-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g },
                 { type: "GitHub token", regex: /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g },
@@ -124,10 +232,13 @@
                             value,
                             foundAt: new Date().toISOString()
                         });
+                        changed = true;
                     }
                     if (!match[0].length) rule.regex.lastIndex++;
                 }
             }
+
+            return changed;
         }
 
         render() {
@@ -157,6 +268,7 @@
             });
             clear.addEventListener("click", () => {
                 this.findingsByPage.clear();
+                this.persistFindings();
                 this.refreshPanel();
                 if (this.running) this.scanPage();
             });
@@ -246,6 +358,11 @@
 
         destroy() {
             this.stopMonitoring();
+            if (typeof this.unsubscribeContent === "function") {
+                this.unsubscribeContent();
+                this.unsubscribeContent = null;
+            }
+            this.persistFindings();
             window.removeEventListener("popstate", this.onNavigation);
             window.removeEventListener("hashchange", this.onNavigation);
             this.findingsByPage.clear();
