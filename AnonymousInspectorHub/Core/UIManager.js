@@ -12,6 +12,8 @@
             this.onOpenSettings =
                 options.onOpenSettings || (() => { });
 
+            this.onCloseModule = options.onCloseModule || (() => {});
+
             this.getModules =
                 options.getModules || (() => []);
 
@@ -657,8 +659,19 @@
 
                 item.append(icon, details);
 
-                item.addEventListener("click", () => {
-                    this.showModule(module);
+                item.addEventListener("click", async () => {
+                    try {
+                        const instance = typeof module.open === "function"
+                            ? await module.open()
+                            : module;
+                        if (instance) this.showModule(instance);
+                    } catch (error) {
+                        console.error(
+                            "[Anonymous Inspector] Viewer activation failed:",
+                            metadata.id,
+                            error
+                        );
+                    }
                 });
 
                 this.menu.appendChild(item);
@@ -769,6 +782,10 @@
 
             if (this.panelContent) {
                 this.panelContent.replaceChildren();
+            }
+
+            if (this.panelMode === "module") {
+                this.onCloseModule();
             }
 
             this.panelMode = null;
