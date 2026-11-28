@@ -16,6 +16,7 @@
             this.scanPromise = null;
             this.scanPaused = false;
             this.scanStatus = "idle";
+            this.menuEntries = [];
         }
 
         async run(moduleIds = [], options = {}) {
@@ -108,113 +109,35 @@
 
             const availableModules = [];
 
+            // Initialize only explicitly persistent modules. Scanner and
+            // Viewer classes have already been loaded with their descriptor;
+            // their execution is deliberately deferred.
             for (const descriptorId of descriptorIds) {
                 const descriptor = manager.getDescriptor(descriptorId);
-
-                if (!descriptor) {
-                    continue;
-                }
+                if (!descriptor) continue;
 
                 for (const component of descriptor.components) {
-                    if (component.type !== "module") {
-                        continue;
-                    }
+                    if (component.type !== "module") continue;
 
                     const ModuleClass = manager.get(component.id);
-
-                    if (
-                        !ModuleClass ||
-                        typeof ModuleClass.providerId !== "string" ||
-                        !ModuleClass.providerId.trim()
-                    ) {
+                    if (!ModuleClass || ModuleClass.autoInitialize !== true) {
                         continue;
-                    }
-
-                    const scannerId = component.id.replace(/_Viewer$/, "_Scanner");
-                    const ScannerClass = manager.get(scannerId);
-
-                    // Provider-backed modules without a scanner are not
-                    // top-level menu entries (e.g. internal file viewers).
-                    if (
-                        ModuleClass.autoInitialize !== true &&
-                        !ScannerClass
-                    ) {
-                        continue;
-                    }
-
-                    let scopeInfo = null;
-
-                    if (
-                        ScannerClass &&
-                        typeof ScannerClass.scan === "undefined" &&
-                        typeof ScannerClass.prototype?.scan !== "function"
-                    ) {
-                        scopeInfo = null;
-                    } else if (ScannerClass) {
-                        const scopes = await manager.getModuleScopes(
-                            scannerId,
-                            ScannerClass
-                        );
-
-                        scopeInfo = scopes[0] || null;
-                    }
-
-                    const context = {
-                        url: location.href,
-                        currentUrl: location.href,
-                        origin: location.origin,
-                        ...(scopeInfo?.context || {}),
-                        directoryUrl: scopeInfo?.scope,
-                        scope: scopeInfo?.scope
-                    };
-
-                    if (ModuleClass.autoInitialize !== true) {
-                        if (!scopeInfo) {
-                            continue;
-                        }
-                        const ttl = await manager.getEffectiveTTL(
-                            scannerId,
-                            ScannerClass
-                        );
-
-                        const cached = await this.getCachedScannerResult(
-                            scannerId,
-                            scopeInfo.scope,
-                            ttl,
-                            manager
-                        );
-
-                        if (
-                            !cached ||
-                            !this.isCachedResultValid(
-                                cached,
-                                scannerId,
-                                scopeInfo.scope,
-                                ttl,
-                                manager
-                            )
-                        ) {
-                            continue;
-                        }
                     }
 
                     try {
-                        const instance = ModuleClass.autoInitialize === true
-                            ? await manager.initialize(
-                                component.id,
-                                context
-                            )
-                            : await manager.initializeFromProvider(
-                                component.id,
-                                context
-                            );
+                        const instance = await manager.initialize(
+                            component.id,
+                            {
+                                url: location.href,
+                                currentUrl: location.href,
+                                origin: location.origin
+                            }
+                        );
 
-                        if (instance) {
-                            availableModules.push(component.id);
-                        }
+                        if (instance) availableModules.push(component.id);
                     } catch (error) {
                         console.warn(
-                            "[Anonymous Inspector] Module data could not be restored:",
+                            "[Anonymous Inspector] Persistent module initialization failed:",
                             component.id,
                             error
                         );
@@ -223,6 +146,7 @@
             }
 
             await this.buildScannerQueue([...descriptorIds]);
+            await this.refreshMenuEntries([...descriptorIds]);
 
             kernel.uiManager.refreshMenu();
             kernel.uiManager.hideProgress();
@@ -568,41 +492,98 @@
             return currentPromise;
         }
 
-        async initializeViewerForScanner(item) {
+        getMenuEntries() {
+            return this.menuEntries || [];
+        }
+
+        async refreshMenuEntries(descriptorIds = this.kernel.allowedModuleIds || []) {
             const manager = this.kernel.moduleManager;
+            const entries = [];
 
-            for (const descriptorId of this.kernel.allowedModuleIds || []) {
+            for (const descriptorId of descriptorIds) {
                 const descriptor = manager.getDescriptor(descriptorId);
-
-                if (!descriptor) {
-                    continue;
-                }
+                if (!descriptor) continue;
 
                 for (const component of descriptor.components) {
                     if (
                         component.type !== "module" ||
-                        !component.id.endsWith("_Viewer") ||
-                        component.id.replace(/_Viewer$/, "_Scanner") !== item.id
-                    ) {
-                        continue;
-                    }
+                        !component.id.endsWith("_Viewer")
+                    ) continue;
 
-                    try {
-                        await manager.initializeFromProvider(
-                            component.id,
-                            item.context
-                        );
-                    } catch (error) {
-                        console.warn(
-                            "[Anonymous Inspector] Viewer result could not be restored:",
-                            component.id,
-                            error
-                        );
-                    }
+                    const ViewerClass = manager.get(component.id);
+                    const scannerId = component.id.replace(/_Viewer$/, "_Scanner");
+                    const ScannerClass = manager.get(scannerId);
 
-                    this.kernel.uiManager.refreshMenu();
+                    if (
+                        !ViewerClass ||
+                        ViewerClass.showInMenu === false ||
+                        typeof ViewerClass.providerId !== "string" ||
+                        !ScannerClass ||
+                        typeof ScannerClass.prototype?.scan !== "function"
+                    ) continue;
+
+                    const scopes = await manager.getModuleScopes(scannerId, ScannerClass);
+                    const ttl = await manager.getEffectiveTTL(scannerId, ScannerClass);
+
+                    for (const scopeInfo of scopes) {
+                        const cached = await this.getCachedScannerResult(
+                            scannerId,
+                            scopeInfo.scope,
+                            ttl,
+                            manager
+                        );
+
+                        if (!this.isCachedResultValid(
+                            cached,
+                            scannerId,
+                            scopeInfo.scope,
+                            ttl,
+                            manager
+                        )) continue;
+
+                        const context = {
+                            ...scopeInfo.context,
+                            url: location.href,
+                            currentUrl: location.href,
+                            origin: location.origin,
+                            scope: scopeInfo.scope,
+                            directoryUrl: scopeInfo.scope,
+                            result: cached.data
+                        };
+
+                        const metadata = typeof ViewerClass.getMetadata === "function"
+                            ? ViewerClass.getMetadata()
+                            : {
+                                id: component.id,
+                                title: ViewerClass.title || component.id,
+                                description: ViewerClass.description || "",
+                                icon: ViewerClass.icon || null
+                            };
+
+                        entries.push({
+                            id: component.id,
+                            getMetadata: () => metadata,
+                            open: async () => {
+                                const opened = await this.kernel.viewerHost.open(
+                                    component.id,
+                                    context
+                                );
+                                return opened.instance;
+                            }
+                        });
+                    }
                 }
             }
+
+            this.menuEntries = entries;
+            return entries;
+        }
+
+        async initializeViewerForScanner() {
+            // Scanner completion only changes menu eligibility. The Viewer
+            // is instantiated lazily when the user clicks its menu entry.
+            await this.refreshMenuEntries();
+            this.kernel.uiManager.refreshMenu();
         }
 
         async processScannerQueue() {
