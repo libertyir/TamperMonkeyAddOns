@@ -458,7 +458,22 @@
             moduleManager =
                 new root.AnonymousInspectorModuleManager({
                     baseUrl: kernel.baseUrl + "Modules/",
-                    requestText: url => kernel.requestText(url),
+                    requestText: async url => {
+                        const content = await kernel.requestText(url);
+
+                        if (typeof content === "string") {
+                            kernel.siteIntelligenceService?.publishContent?.(
+                                url,
+                                content,
+                                {
+                                    source: "ModuleManager",
+                                    contentType: "text/javascript"
+                                }
+                            );
+                        }
+
+                        return content;
+                    },
                     Framework: kernel.Framework,
                     BaseModule: kernel.Framework.BaseModule,
                     gm: GM.api
