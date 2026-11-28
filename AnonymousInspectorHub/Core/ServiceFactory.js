@@ -512,10 +512,19 @@
                     onOpenSettings: () =>
                         uiManager.openSettings(),
 
-                    getModules: () =>
-                        moduleManager.getActiveInstances().filter(instance =>
-                            instance.constructor.showInMenu !== false
-                        ),
+                    getModules: () => {
+                        const active = moduleManager.getActiveInstances().filter(
+                            instance => instance.constructor.showInMenu !== false
+                        );
+                        const lazyViewers = kernel.moduleRunner?.getMenuEntries?.() || [];
+                        const seen = new Set(active.map(instance => instance.constructor.id));
+                        return [
+                            ...active,
+                            ...lazyViewers.filter(entry => !seen.has(entry.id))
+                        ];
+                    },
+
+                    onCloseModule: () => kernel.viewerHost?.close(),
 
                     getSettings: () =>
                         settingsManager.getActiveInstances(),
