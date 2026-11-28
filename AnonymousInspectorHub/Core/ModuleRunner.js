@@ -80,9 +80,26 @@
                 id => !descriptorIds.has(id)
             );
 
-            if (legacyIds.length && !options.loadOnly) {
+            const alwaysInitializeIds = legacyIds.filter(id =>
+                manager.get(id)?.alwaysInitialize === true
+            );
+
+            if (alwaysInitializeIds.length) {
                 await manager.initializeMany(
-                    legacyIds,
+                    alwaysInitializeIds,
+                    {
+                        concurrency: kernel.config.maxConcurrentModules
+                    }
+                );
+            }
+
+            const regularLegacyIds = legacyIds.filter(id =>
+                !alwaysInitializeIds.includes(id)
+            );
+
+            if (regularLegacyIds.length && !options.loadOnly) {
+                await manager.initializeMany(
+                    regularLegacyIds,
                     {
                         concurrency: kernel.config.maxConcurrentModules
                     }
