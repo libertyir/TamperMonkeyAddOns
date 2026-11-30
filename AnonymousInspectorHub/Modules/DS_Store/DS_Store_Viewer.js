@@ -95,7 +95,8 @@
                         {
                             force: true,
                             mode,
-                            directoryUrl: this.result.directoryUrl
+                            directoryUrl: this.result.directoryUrl ||
+                                new URL(".", this.result.fileUrl).href
                         }
                     );
                     crawlerStatus.textContent = result
