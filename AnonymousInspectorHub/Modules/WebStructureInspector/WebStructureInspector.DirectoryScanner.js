@@ -363,7 +363,7 @@
                     directoryRecord,
                     ...entries.filter(entry => !missingUrls.includes(entry.url))
                 ];
-                await this.module.store.upsertMany(currentDiscovered);
+                await this.module.store.replaceMany(currentDiscovered);
 
                 return {
                     directory: finalUrl.href,
