@@ -9,7 +9,7 @@
             this.module = module;
             this.maxPages = 30;
             this.maxDepth = 2;
-            this.maxPageSize = 256 * 1024;
+            this.maxPageSize = 64 * 1024;
             this.timeout = 7000;
         }
 
