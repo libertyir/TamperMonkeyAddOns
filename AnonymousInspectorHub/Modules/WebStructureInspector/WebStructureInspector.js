@@ -498,6 +498,24 @@
             };
         }
 
+        async reloadFromStorage() {
+            if (!this.store) {
+                throw new Error("Web Structure storage is not initialized.");
+            }
+
+            // Each browser tab has its own in-memory Map. Reloading the
+            // ResourceStore reads the latest shared Tampermonkey metadata.
+            await this.store.load();
+
+            this.lastError = null;
+            this.uiManager?.refresh();
+
+            return {
+                totalResources: this.store.getAll().length,
+                refreshedAt: new Date().toISOString()
+            };
+        }
+
         async resetForRefresh() {
             if (this.directoryScanner) this.directoryScanner.stop?.();
             if (this.grabber) this.grabber.stop?.();
