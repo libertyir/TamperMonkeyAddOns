@@ -553,7 +553,7 @@
                         childDirectory.pathname += "/";
                     }
 
-                    await this.discoverRecursively(childDirectory.href);
+                    await discoverRecursively(childDirectory.href);
                 }
 
                 // Collect file paths once. Text/page resources are validated
