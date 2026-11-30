@@ -67,67 +67,78 @@
                 style: "margin:12px 0;padding:10px;border:1px solid #555;border-radius:6px"
             });
             const crawlerTitle = Framework.createElement("h3", {
-                textContent: "Safe directory crawler"
+                textContent: "DS_Store directory traversal"
             });
             const crawlerInfo = Framework.createElement("p", {
                 textContent:
-                    "Inspect small text files only. Archives, images, media and unknown files are added as paths without requesting their contents."
+                    "Both actions start from this .DS_Store directory and stay inside its subtree. Discovery reads only .DS_Store files and adds paths to WebStructure. The second action validates eligible files after discovery is complete."
             });
             const crawlerStatus = Framework.createElement("p", {
                 textContent: "Crawler is idle."
             });
-            const runCurrent = Framework.createElement("button", {
+            const discoverButton = Framework.createElement("button", {
                 type: "button",
-                textContent: "Scan this directory"
+                textContent: "Discover folders and DS_Store files"
             });
-            const runTree = Framework.createElement("button", {
+            const inspectButton = Framework.createElement("button", {
                 type: "button",
-                textContent: "Scan all WebStructure directories"
+                textContent: "Discover and validate files"
             });
 
             const runCrawler = async mode => {
-                runCurrent.disabled = true;
-                runTree.disabled = true;
-                crawlerStatus.textContent = "Crawler is running...";
+                discoverButton.disabled = true;
+                inspectButton.disabled = true;
+                crawlerStatus.textContent = mode === "discover"
+                    ? "Discovering folders and DS_Store files..."
+                    : "Discovering DS_Store files before file validation...";
+
                 try {
+                    const rootDirectoryUrl = this.result.directoryUrl ||
+                        new URL(".", this.result.fileUrl).href;
                     const result = await Framework.Scanners.start(
                         "DS_Store_Crawler",
                         {
                             force: true,
                             mode,
-                            directoryUrl: this.result.directoryUrl ||
-                                new URL(".", this.result.fileUrl).href,
-                            seedResult: this.result
+                            rootDirectoryUrl,
+                            directoryUrl: rootDirectoryUrl,
+                            seedResult: {
+                                directoryUrl: rootDirectoryUrl,
+                                fileUrl: this.result.fileUrl,
+                                scannedAt: this.result.scannedAt,
+                                fileSize: this.result.fileSize,
+                                records: this.result.records
+                            }
                         }
                     );
+
                     crawlerStatus.textContent = result
                         ? "Completed: " + result.directoriesVisited +
-                            " directories, " + result.entriesFound +
-                            " unique entries, " + result.textFiles +
-                            " text files inspected, " + result.unknown +
-                            " path-only entries, " + result.invalid +
+                            " folders visited, " + result.directoriesWithStore +
+                            " DS_Store files parsed, " + result.entriesFound +
+                            " entries found, " + result.filesInspected +
+                            " files validated, " + result.invalid +
                             " invalid responses."
                         : "No crawler result was returned.";
                 } catch (error) {
                     crawlerStatus.textContent =
                         "Crawler failed: " + (error.message || String(error));
                 } finally {
-                    runCurrent.disabled = false;
-                    runTree.disabled = false;
+                    discoverButton.disabled = false;
+                    inspectButton.disabled = false;
                 }
             };
 
-            runCurrent.addEventListener("click", () => runCrawler("current"));
-            runTree.addEventListener("click", () => runCrawler("tree"));
+            discoverButton.addEventListener("click", () => runCrawler("discover"));
+            inspectButton.addEventListener("click", () => runCrawler("inspect"));
             crawlerSection.append(
                 crawlerTitle,
                 crawlerInfo,
-                runCurrent,
+                discoverButton,
                 document.createTextNode(" "),
-                runTree,
+                inspectButton,
                 crawlerStatus
             );
-
             const fileLink = Framework.createElement("a", {
                 href: this.result.fileUrl,
                 target: "_blank",
