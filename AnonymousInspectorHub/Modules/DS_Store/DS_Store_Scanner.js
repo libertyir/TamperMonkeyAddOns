@@ -36,6 +36,39 @@
             let buffer = null;
 
             try {
+                // .DS_Store is the one binary format this module is meant to
+                // parse. Validate it centrally first so 403/404/redirect and
+                // soft-error pages never reach the binary parser.
+                const validation = await Framework.SiteIntelligence.scan(
+                    fileUrl,
+                    {
+                        source: "DS_Store_Scanner",
+                        force: true,
+                        needContent: false,
+                        validateContent: true,
+                        maxContentSize: 16 * 1024
+                    }
+                );
+
+                if (
+                    validation.status !== 200 ||
+                    validation.record?.httpStatus !== 200 ||
+                    validation.record?.status !== "accessible" ||
+                    ["soft-404", "soft-403", "soft-redirect", "redirect",
+                        "authentication-required", "invalid-content", "http-error"]
+                        .includes(validation.semanticStatus)
+                ) {
+                    throw new Error(
+                        "The .DS_Store file did not pass central HTTP validation."
+                    );
+                }
+
+                if (this.cancelled) {
+                    throw new Error("DS_Store scan was cancelled.");
+                }
+
+                // Fetch the validated binary bytes only after the central
+                // GET gate has confirmed the resource is a real HTTP 200.
                 buffer = await Framework.requestArrayBuffer(fileUrl);
 
                 if (this.cancelled) {
@@ -43,6 +76,9 @@
                 }
                 if (!buffer || buffer.byteLength < 36) {
                     throw new Error("The .DS_Store file is unavailable or too small.");
+                }
+                if (buffer.byteLength > 2 * 1024 * 1024) {
+                    throw new Error("The .DS_Store file exceeds the 2 MB safety limit.");
                 }
 
                 await this.loadParser();
