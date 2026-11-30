@@ -170,9 +170,17 @@
             const incomingPriority =
                 this.statusPriority[item.status] || 0;
 
-            const status = incomingPriority >= previousPriority
-                ? item.status || previous.status || "observed"
-                : previous.status;
+            // A fresh HTTP validation is authoritative, including failures.
+            // Never let an older "verified" state mask a newer 404/403/redirect.
+            const hasHttpValidation =
+                Number.isInteger(item.httpStatus) &&
+                item.httpStatus > 0;
+
+            const status = hasHttpValidation
+                ? (item.status || previous.status || "observed")
+                : incomingPriority >= previousPriority
+                    ? (item.status || previous.status || "observed")
+                    : previous.status;
 
             const now = new Date().toISOString();
 
