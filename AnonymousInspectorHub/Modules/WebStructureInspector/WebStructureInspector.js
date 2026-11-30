@@ -247,7 +247,15 @@
                                     url: record.url,
                                     path: url.pathname,
                                     name: url.pathname.split("/").filter(Boolean).pop() || "/",
-                                    type: record.metadata?.resourceType || inferred?.type || "endpoint",
+                                    // Generic metadata "endpoint" must not mask
+                                    // a concrete type inferred from the URL extension.
+                                    type: record.metadata?.resourceType === "directory"
+                                        ? "directory"
+                                        : inferred?.type && inferred.type !== "endpoint"
+                                            ? inferred.type
+                                            : record.metadata?.resourceType && record.metadata.resourceType !== "endpoint"
+                                                ? record.metadata.resourceType
+                                                : inferred?.type || "endpoint",
                                     status: "verified",
                                     sources: record.sources || [],
                                     tags: record.tags || [],
