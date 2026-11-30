@@ -438,7 +438,9 @@
 
                         const isDirectory = await this.verifyDirectory(directoryUrl);
                         if (isDirectory) {
-                            await discoverRecursively(directoryUrl.href);
+                            if (mode === "tree") {
+                                await discoverRecursively(directoryUrl.href);
+                            }
                             continue;
                         }
 
