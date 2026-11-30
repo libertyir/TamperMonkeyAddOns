@@ -218,12 +218,6 @@
             return record;
         }
 
-        async validateModuleContent() {
-            // Placeholder by design: module-specific checks will be added
-            // incrementally after the shared response validator is verified.
-            return true;
-        }
-
         async inspectFile(url, mode) {
             const service = Framework.SiteIntelligence;
 
@@ -236,7 +230,6 @@
                 needContent: mode === "content" || mode === "both",
                 validateContent: true,
                 maxContentSize: this.maxContentSize,
-                moduleValidator: context => this.validateModuleContent(context),
                 force: true
             });
 
