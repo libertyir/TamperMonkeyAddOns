@@ -10,8 +10,8 @@
         constructor() {
             super();
             this.cancelled = false;
-            this.maxDirectories = 500;
-            this.maxEntries = 8000;
+            this.maxDirectories = 100;
+            this.maxEntries = 2000;
             this.maxTextSize = 64 * 1024;
             this.directoryNames = new Set([
                 ".git", ".svn", ".hg", ".well-known", ".github",
@@ -20,6 +20,7 @@
                 "images", "assets", "static", "public", "src", "dist"
             ]);
             this.stats = null;
+            this.treeUpdatesSinceSave = 0;
         }
 
         normalizeDirectory(raw) {
@@ -109,6 +110,17 @@
             };
 
             records.set(key, merged);
+            this.treeUpdatesSinceSave++;
+            if (this.treeUpdatesSinceSave >= 100) {
+                await this.flushTreeStore();
+            }
+            return merged;
+        }
+
+        async flushTreeStore() {
+            const records = globalThis.AnonymousInspectorWebStructure
+                ?.stores?.get(location.origin);
+            if (!(records instanceof Map)) return;
             await Framework.Storage.saveMetadata(
                 "web-structure-tree:" + location.origin,
                 {
@@ -118,7 +130,7 @@
                     records: [...records.values()]
                 }
             );
-            return merged;
+            this.treeUpdatesSinceSave = 0;
         }
 
         async discoverPath(url, type, tags = [], source = "ds-store-crawler") {
@@ -336,7 +348,11 @@
                 const entry = {
                     name,
                     url: new URL(encodeURIComponent(name), parent),
-                    record
+                    record: {
+                        type: record.type || null,
+                        status: record.status || null,
+                        httpStatus: record.httpStatus ?? null
+                    }
                 };
 
                 const key = entry.url.pathname;
@@ -578,7 +594,8 @@
                         filesToInspect.set(fileUrl.pathname, {
                             name: child.name || fileUrl.pathname.split("/").pop(),
                             url: fileUrl,
-                            existing
+                            existingStatus: existing?.status || null,
+                            existingHttpStatus: existing?.httpStatus ?? null
                         });
                     }
                 }
@@ -611,8 +628,8 @@
                     }
 
                     if (
-                        file.existing?.httpStatus === 200 &&
-                        ["verified", "confirmed"].includes(file.existing.status)
+                        file.existingHttpStatus === 200 &&
+                        ["verified", "confirmed"].includes(file.existingStatus)
                     ) {
                         this.stats.duplicates++;
                         continue;
@@ -624,6 +641,7 @@
                 }
             }
 
+            await this.flushTreeStore();
             this.available = true;
             return {
                 ...this.stats,
