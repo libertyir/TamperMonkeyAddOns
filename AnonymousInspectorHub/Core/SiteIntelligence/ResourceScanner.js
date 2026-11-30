@@ -245,10 +245,18 @@
                 const result = await existing.promise;
 
                 if (
-                    settings.needContent &&
-                    !result.contentAvailable &&
-                    result.status >= 200 &&
-                    result.status < 300
+                    (
+                        settings.needContent &&
+                        !result.contentAvailable &&
+                        result.status >= 200 &&
+                        result.status < 300
+                    ) ||
+                    (
+                        settings.validateContent &&
+                        result.semanticStatus === "unverified" &&
+                        result.status >= 200 &&
+                        result.status < 300
+                    )
                 ) {
                     this.ensureInitialized();
 
@@ -669,14 +677,26 @@
                     options.ttl
                 );
 
-                if (valid && !options.needContent) {
+                const hasFreshContentValidation =
+                    previous.semanticStatus &&
+                    previous.semanticStatus !== "unverified" &&
+                    previous.responseClassification;
+
+                if (
+                    valid &&
+                    !options.needContent &&
+                    (!options.validateContent || hasFreshContentValidation)
+                ) {
                     return {
                         url,
                         source: "cache",
                         status: previous.httpStatus,
+                        semanticStatus: previous.semanticStatus || "unverified",
+                        responseClassification: previous.responseClassification || null,
                         record: previous,
                         content: null,
-                        contentAvailable: false
+                        contentAvailable: false,
+                        contentValidated: Boolean(hasFreshContentValidation)
                     };
                 }
             }
