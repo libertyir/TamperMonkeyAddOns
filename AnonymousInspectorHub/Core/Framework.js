@@ -479,11 +479,12 @@
 
                 async fetch(url, requestOptions = {}) {
                     const method = String(requestOptions.method || "GET").toUpperCase();
-                    if (method !== "GET" && method !== "HEAD") {
-                        throw new Error("Site Intelligence fetch supports GET/HEAD only.");
+                    if (method !== "GET") {
+                        throw new Error("Site Intelligence module requests must use GET.");
                     }
                     const result = await factory.invoke("siteIntelligenceScan", [url, {
-                        needContent: method !== "HEAD",
+                        needContent: true,
+                        validateContent: true,
                         source: "Module",
                         force: true,
                         ...(typeof requestOptions.moduleValidator === "function"
@@ -519,7 +520,7 @@
                         headers["content-length"] = String(result.record.contentLength);
                     }
 
-                    const body = method === "HEAD" ? "" : (result.content || "");
+                    const body = result.content || "";
                     const headerBag = {
                         get(name) { return headers[String(name).toLowerCase()] ?? null; },
                         entries() { return Object.entries(headers)[Symbol.iterator](); },
