@@ -31,10 +31,7 @@
             this.maxResponseSize =
                 options.maxResponseSize || 128 * 1024;
 
-            this.allowedMethods =
-                new Set(
-                    options.allowedMethods || ["GET"]
-                );
+            this.allowedMethods = new Set(["GET"]);
 
             this.requestCount = 0;
 
@@ -353,12 +350,8 @@
                 "Cache-Control": "no-cache"
             };
 
-            if (method === "HEAD") {
-                return this.performHeadRequest(
-                    url,
-                    timeout,
-                    headers
-                );
+            if (method !== "GET") {
+                throw new Error("Only GET requests are supported.");
             }
 
             return this.performGetRequest(
@@ -412,19 +405,6 @@
                 redirected: false,
                 error: null
             };
-        }
-
-        // ==================================================
-        // HEAD REQUEST
-        // ==================================================
-
-        async performHeadRequest(url, timeout, headers) {
-            // Framework.requestText only exposes GET.
-            // HEAD is not silently converted to GET.
-
-            throw new Error(
-                "HEAD requests are not supported by the current Framework network API."
-            );
         }
 
         // ==================================================
