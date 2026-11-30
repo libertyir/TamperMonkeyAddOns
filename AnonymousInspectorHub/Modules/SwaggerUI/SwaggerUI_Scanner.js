@@ -70,7 +70,7 @@
 
             try {
                 const response = await Framework.SiteIntelligence.fetch(url, {
-                    method: "HEAD",
+                    method: "GET",
                     credentials: "same-origin",
                     redirect: "follow",
                     cache: "no-store",
@@ -96,15 +96,18 @@
                     return false;
                 }
 
+                if (!response.ok) {
+                    return false;
+                }
+
                 const contentType = (
                     response.headers.get("content-type") || ""
                 ).toLowerCase();
-
-                const finalPath = finalUrl.href.toLowerCase();
+                const content = await response.text();
 
                 return (
-                    contentType.includes("text/html") ||
-                    finalPath.includes("swagger")
+                    contentType.includes("text/html") &&
+                    /swagger(?:-ui)?|SwaggerUIBundle|swagger-initializer|openapi/i.test(content)
                 );
 
             } finally {
