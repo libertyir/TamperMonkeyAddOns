@@ -447,8 +447,6 @@
                             if (mode === "tree") {
                                 await discoverRecursively(directoryUrl.href);
                             }
-                        } else {
-                            this.stats.directoryProbeFailures++;
                         }
                     }
 
