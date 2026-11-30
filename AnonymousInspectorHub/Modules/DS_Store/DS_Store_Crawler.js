@@ -393,12 +393,15 @@
                 if (parsed && Array.isArray(parsed.records)) {
                     this.stats.directoriesWithStore++;
 
-                    // DS_Store's structureType/property describes Finder
-                    // metadata, not a dependable file/folder flag. Preserve
-                    // it for diagnostics, but determine directories by
-                    // probing their slash-terminated URL. Extensionless
-                    // names are tried first; names with extensions follow.
+                    // DS_Store structureType is Finder metadata, not a
+                    // reliable file/folder discriminator. To avoid requesting
+                    // ordinary files as directories (for example sample.php),
+                    // only probe explicitly recognized directory names.
+                    // Unknown directory names are intentionally skipped as
+                    // recursion candidates; their paths are still recorded.
                     const candidates = [];
+                    const directoryCandidates = [];
+
                     for (const item of parsed.records) {
                         const name = String(item.name || "").trim();
                         const url = this.makeEntryUrl(normalized, name);
@@ -411,23 +414,27 @@
                         }
                         entriesSeen.add(key);
                         this.stats.entriesFound++;
-                        candidates.push({
+
+                        const entry = {
                             name,
                             url,
-                            property: String(item.property || ""),
-                            hasExtension: Boolean(this.getExtension(name))
-                        });
+                            property: String(item.property || "")
+                        };
+
+                        if (this.directoryNames.has(name.toLowerCase())) {
+                            directoryCandidates.push(entry);
+                        } else {
+                            candidates.push(entry);
+                        }
+
                         if (entriesSeen.size >= this.maxEntries) break;
                     }
 
-                    candidates.sort((a, b) =>
-                        Number(a.hasExtension) - Number(b.hasExtension)
-                    );
-
-                    // Depth-first discovery: fully walk each confirmed child
-                    // before moving to the next sibling. No file is inspected
-                    // in this phase.
-                    for (const candidate of candidates) {
+                    // Recurse only into known directory names (including
+                    // special dot-directories such as .git and .well-known).
+                    // Files, especially names with extensions, are never
+                    // probed as directories and are deferred to phase 2.
+                    for (const candidate of directoryCandidates) {
                         if (this.cancelled ||
                             visited.size >= this.maxDirectories) break;
 
@@ -436,15 +443,16 @@
                             directoryUrl.pathname += "/";
                         }
 
-                        const isDirectory = await this.verifyDirectory(directoryUrl);
-                        if (isDirectory) {
+                        if (await this.verifyDirectory(directoryUrl)) {
                             if (mode === "tree") {
                                 await discoverRecursively(directoryUrl.href);
                             }
-                            continue;
+                        } else {
+                            this.stats.directoryProbeFailures++;
                         }
+                    }
 
-                        files.push(candidate);
+                    for (const candidate of candidates) {
                         const extension = this.getExtension(candidate.name);
                         const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
                         const policy = analyzer
@@ -460,6 +468,7 @@
                                 ? inferredType.type
                                 : "file");
 
+                        files.push(candidate);
                         await this.discoverPath(
                             candidate.url,
                             fileType,
@@ -469,7 +478,7 @@
                                     ? "binary-not-fetched"
                                     : extension
                                         ? "awaiting-file-inspection"
-                                        : "extensionless-file-candidate",
+                                        : "unclassified-entry-not-recursed",
                                 candidate.property
                                     ? "ds-store-property:" + candidate.property
                                     : "ds-store-property-unknown"
