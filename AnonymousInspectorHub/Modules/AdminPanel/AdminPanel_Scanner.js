@@ -71,64 +71,49 @@
         async checkTarget(target) {
             const startedAt = performance.now();
 
-            // HEAD is sufficient to identify whether the admin subdomain responds.
-            const headResponse = await this.requestPage(target.url, "HEAD");
+            // Read the response body so missing routes and access-denied pages
+            // cannot be mistaken for a live administrative interface.
+            const responseData = await this.requestPage(target.url, "GET");
 
-            if (!headResponse) return null;
+            if (!responseData || responseData.status < 200 || responseData.status >= 300) {
+                return null;
+            }
 
-            const finalUrl = new URL(headResponse.url);
+            const finalUrl = new URL(responseData.url);
 
             // Never accept redirects outside the current host and its admin subdomain.
             if (!this.isAllowedHost(finalUrl.hostname)) {
                 return null;
             }
 
-            const responseTimeAfterHead = Math.round(
+            const responseTime = Math.round(
                 performance.now() - startedAt
             );
 
-            if (target.rootOnly) {
-                if (headResponse.status < 200 || headResponse.status >= 600) {
-                    return null;
-                }
+            const contentType = (responseData.contentType || "").toLowerCase();
+            if (contentType && !contentType.includes("text/html") &&
+                !contentType.includes("application/xhtml+xml")) {
+                return null;
+            }
 
+            if (this.isErrorPage(responseData.html)) {
+                return null;
+            }
+
+            if (target.rootOnly) {
                 return {
-                    url: headResponse.url,
+                    url: responseData.url,
                     requestedUrl: target.url,
                     host: target.host,
                     path: target.path,
                     source: target.source,
-                    status: headResponse.status,
-                    responseTime: responseTimeAfterHead,
+                    status: responseData.status,
+                    responseTime,
                     title: "Admin Subdomain",
                     type: "Admin Subdomain",
-                    indicators: ["Admin subdomain responded to HTTP HEAD"]
+                    indicators: ["Admin subdomain returned a non-error HTTP 2xx page"]
                 };
             }
-
-            let responseData = null;
-
-            // Some servers do not implement HEAD. Fall back to GET only in that case.
-            if (headResponse.status === 405 || headResponse.status === 501) {
-                responseData = await this.requestPage(target.url, "GET");
-            } else {
-                if (headResponse.status < 200 || headResponse.status >= 300) {
-                    return null;
-                }
-
-                const contentType = (headResponse.contentType || "").toLowerCase();
-
-                // Avoid downloading non-HTML resources. Empty content-type is allowed
-                // because some servers omit it from HEAD responses.
-                if (contentType && !contentType.includes("text/html") &&
-                    !contentType.includes("application/xhtml+xml")) {
-                    return null;
-                }
-
-                responseData = await this.requestPage(target.url, "GET");
-            }
-
-            if (!responseData) return null;
 
             const finalGetUrl = new URL(responseData.url);
 
@@ -152,6 +137,12 @@
                 type: analysis.type,
                 indicators: analysis.indicators
             };
+        }
+
+        isErrorPage(html) {
+            const text = String(html || "").slice(0, 12000);
+            return /(?:<title[^>]*>[^<]*(?:404|403|not found|access denied|forbidden)|(?:404\\s*(?:not found|error)|page not found|file not found|access denied|you do not have permission|permission denied))/i
+                .test(text);
         }
 
         analyzePage(html, target) {
