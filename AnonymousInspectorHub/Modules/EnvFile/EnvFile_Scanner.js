@@ -25,6 +25,20 @@
             };
         }
 
+        looksLikeEnvironmentFile(content) {
+            if (typeof content !== "string" || !content.trim()) {
+                return false;
+            }
+
+            if (/^\\s*(?:<!doctype\\s+html|<html|<head|<body)/i.test(content)) {
+                return false;
+            }
+
+            return content.split(/\\r?\\n/).some(line =>
+                /^\\s*(?:export\\s+)?[A-Za-z_][A-Za-z0-9_]*\\s*=/.test(line)
+            );
+        }
+
         async runScan() {
             this.available = false;
             this.fileUrl = null;
@@ -38,7 +52,9 @@
                     method: "GET",
                     credentials: "same-origin",
                     redirect: "follow",
-                    cache: "no-store"
+                    cache: "no-store",
+                    moduleValidator: ({ content }) =>
+                        this.looksLikeEnvironmentFile(content)
                 });
 
                 if (!response.ok) return;
