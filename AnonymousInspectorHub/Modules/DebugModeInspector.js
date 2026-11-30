@@ -379,8 +379,7 @@
 
                 allowedMethods: [
                     "GET",
-                    "HEAD"
-                ]
+                    ]
             });
         }
 
