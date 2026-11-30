@@ -487,6 +487,12 @@
                 contentLength:
                     result.contentLength ?? null,
 
+                semanticStatus:
+                    result.semanticStatus ?? null,
+
+                responseClassification:
+                    result.responseClassification ?? null,
+
                 headers:
                     result.headers || {},
 

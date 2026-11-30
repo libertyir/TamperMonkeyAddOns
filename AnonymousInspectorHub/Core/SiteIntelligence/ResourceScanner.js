@@ -40,6 +40,8 @@
             this.taskHistory = [];
             this.taskSequence = 0;
             this.maxTaskHistory = 100;
+            this.responseBaselines = new Map();
+            this.responseBaselineTTL = 30 * 60 * 1000;
 
             this.onStateChange =
                 typeof options.onStateChange === "function"
@@ -116,6 +118,13 @@
             return {
                 force: options.force === true,
                 needContent: options.needContent === true,
+                validateContent:
+                    options.validateContent === true ||
+                    options.needContent === true,
+                moduleValidator:
+                    typeof options.moduleValidator === "function"
+                        ? options.moduleValidator
+                        : async () => true,
                 ttl,
                 source: options.source || null,
 
@@ -705,25 +714,28 @@
                 const headers = response.headers;
 
                 if (status >= 200 && status < 300) {
-                    if (options.needContent) {
-                        return this.processGet(
-                            url,
-                            options
-                        );
+                    if (options.validateContent) {
+                        return this.processGet(url, options);
                     }
+
+                    const classification = {
+                        semanticStatus: "unverified",
+                        confidence: 0,
+                        evidence: ["HEAD response only; response body was not validated."],
+                        finalUrl: response.url || url,
+                        redirected: false
+                    };
 
                     return this.saveResult(
                         url,
                         {
                             status: "accessible",
                             httpStatus: status,
-                            headers: {},
-                            contentType:
-                                headers["content-type"] || null,
-                            contentLength: this.parseLength(
-                                headers["content-length"]
-                            ),
-                            source: options.source
+                            contentType: headers["content-type"] || null,
+                            contentLength: this.parseLength(headers["content-length"]),
+                            source: options.source,
+                            semanticStatus: classification.semanticStatus,
+                            responseClassification: classification
                         },
                         null
                     );
@@ -757,52 +769,87 @@
 
             try {
                 this.validateFinalUrl(response.url || url);
-
                 const status = response.status;
 
                 if (status < 200 || status >= 300) {
-                    return this.saveHttpFailure(
-                        url,
-                        response,
-                        options
-                    );
+                    return this.saveHttpFailure(url, response, options);
                 }
 
-                let content = null;
+                let content = "";
                 let contentComplete = false;
 
-                if (options.needContent) {
+                if (options.needContent || options.validateContent) {
                     const result = await this.readLimited(
                         response,
                         options.maxContentSize
                     );
-
                     content = result.content;
                     contentComplete = !result.truncated;
-
                 } else {
                     await this.cancelResponse(response);
                 }
 
                 const headers = response.headers;
+                let classification = {
+                    semanticStatus: "unknown",
+                    confidence: 0,
+                    evidence: ["Response body could not be validated."],
+                    finalUrl: response.url || url,
+                    redirected: Boolean(response.url && response.url !== url)
+                };
 
-                if (options.needContent && contentComplete) {
-                    await this.storeTemporaryContent(url, content, headers["content-type"] || "");
+                if (options.validateContent && contentComplete) {
+                    classification = await this.classifyResponseContent(
+                        url,
+                        response,
+                        content,
+                        options
+                    );
                 }
+
+                if (
+                    options.needContent &&
+                    contentComplete &&
+                    classification.semanticStatus !== "soft-404" &&
+                    classification.semanticStatus !== "soft-403"
+                ) {
+                    await this.storeTemporaryContent(
+                        url,
+                        content,
+                        headers["content-type"] || ""
+                    );
+                }
+
+                const validationStatus = {
+                    "soft-404": "soft-not-found",
+                    "soft-403": "soft-access-denied",
+                    "authentication-required": "authentication-required",
+                    "invalid-content": "invalid-content"
+                }[classification.semanticStatus] || "accessible";
+
                 const result = await this.saveResult(
                     url,
                     {
-                        status: "accessible",
+                        status: validationStatus,
                         httpStatus: status,
-                        headers: {},
                         contentType: headers["content-type"] || null,
                         contentLength: this.parseLength(headers["content-length"]),
-                        source: options.source
+                        source: options.source,
+                        semanticStatus: classification.semanticStatus,
+                        responseClassification: classification
                     },
                     null
                 );
-                return { ...result, content, contentAvailable: contentComplete, contentType: headers["content-type"] || null };
 
+                return {
+                    ...result,
+                    content: options.needContent ? content : null,
+                    contentAvailable: Boolean(options.needContent && contentComplete),
+                    contentValidated: Boolean(options.validateContent && contentComplete),
+                    contentType: headers["content-type"] || null,
+                    semanticStatus: classification.semanticStatus,
+                    responseClassification: classification
+                };
             } finally {
                 this.releaseResponse(response);
             }
@@ -814,38 +861,52 @@
 
         async saveHttpFailure(url, response, options) {
             const status = response.status;
-
+            const location = response.headers?.location || null;
             await this.cancelResponse(response);
 
-            if (status === 404) {
-                return this.saveResult(
-                    url,
-                    {
-                        status: "not-found",
-                        httpStatus: status,
-                        headers: {},
-                        source: options.source
-                    },
-                    null
-                );
-            }
-
             let resourceStatus = "http-error";
+            let semanticStatus = "http-error";
 
-            if (status === 403) {
+            if (status === 404) {
+                resourceStatus = "not-found";
+                semanticStatus = "not-found";
+            } else if (status === 403) {
                 resourceStatus = "access-denied";
-
-            } else if (status >= 300 && status < 400) {
+                semanticStatus = "forbidden";
+            } else if (
+                (status >= 300 && status < 400) ||
+                response.responseType === "opaqueredirect" ||
+                status === 0
+            ) {
                 resourceStatus = "redirect";
+                semanticStatus = this.isAuthenticationRedirect(location)
+                    ? "authentication-required"
+                    : "redirect";
             }
+
+            const classification = {
+                semanticStatus,
+                confidence: semanticStatus === "redirect" && !location ? 0.35 : 1,
+                evidence: [
+                    "HTTP status: " + status,
+                    ...(location ? ["Redirect location: " + location] : [])
+                ],
+                finalUrl: response.url || url,
+                redirectUrl: location,
+                redirected: semanticStatus === "redirect" ||
+                    semanticStatus === "authentication-required"
+            };
 
             return this.saveResult(
                 url,
                 {
                     status: resourceStatus,
                     httpStatus: status,
-                    headers: {},
-                    source: options.source
+                    contentType: response.headers?.["content-type"] || null,
+                    contentLength: this.parseLength(response.headers?.["content-length"]),
+                    source: options.source,
+                    semanticStatus,
+                    responseClassification: classification
                 },
                 null
             );
@@ -856,17 +917,15 @@
         // --------------------------------------------------
 
         async saveResult(url, validation, contentData) {
-            await this.repository.registerValidation(
-                url,
-                validation
-            );
-
+            await this.repository.registerValidation(url, validation);
             const record = await this.repository.get(url);
 
             return {
                 url,
                 source: "network",
                 status: validation.httpStatus,
+                semanticStatus: validation.semanticStatus || "unknown",
+                responseClassification: validation.responseClassification || null,
                 record,
                 content: null,
                 contentAvailable: false
@@ -1019,6 +1078,217 @@
             return Number.isSafeInteger(length) && length >= 0
                 ? length
                 : null;
+        }
+
+        // --------------------------------------------------
+        // GENERIC RESPONSE CONTENT VALIDATION
+        // --------------------------------------------------
+
+        isAuthenticationRedirect(location) {
+            if (!location) return false;
+            try {
+                const target = new URL(location, this.repository.origin);
+                return /(?:^|\/)(?:login|log-in|signin|sign-in|authenticate|auth)(?:\/|$)/i
+                    .test(target.pathname);
+            } catch {
+                return /(?:login|signin|authenticate|auth)/i.test(location);
+            }
+        }
+
+        isTextResponse(contentType, content) {
+            const type = String(contentType || "").split(";")[0].trim().toLowerCase();
+            return /^(?:text\/|application\/(?:json|xml|javascript|x-javascript)|[^/]+\/[^;]+\+(?:json|xml)$)/i.test(type) ||
+                /^\s*(?:<!doctype\s+html|<html|<head|<body|\{\s*["']|\[\s*\{)/i.test(content || "");
+        }
+
+        normalizeResponseContent(content) {
+            return String(content || "")
+                .replace(/<!--[\s\S]*?-->/g, " ")
+                .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+                .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+                .replace(/\b(?:nonce|csrf|xsrf|request[-_]?id)\s*[:=]\s*["']?[^\s"'<>;,]+/gi, " ")
+                .replace(/\b[0-9a-f]{8}-[0-9a-f-]{20,}\b/gi, " ")
+                .replace(/\b[0-9a-f]{20,}\b/gi, " ")
+                .replace(/\b\d{10,}\b/g, " ")
+                .replace(/\s+/g, " ")
+                .trim()
+                .toLowerCase();
+        }
+
+        getContentFingerprint(content) {
+            const normalized = this.normalizeResponseContent(content);
+            let hash = 2166136261;
+            for (let i = 0; i < normalized.length; i++) {
+                hash = Math.imul(hash ^ normalized.charCodeAt(i), 16777619);
+            }
+            return (hash >>> 0).toString(16).padStart(8, "0");
+        }
+
+        calculateContentSimilarity(first, second) {
+            const a = this.normalizeResponseContent(first);
+            const b = this.normalizeResponseContent(second);
+            if (!a || !b || a.length < 120 || b.length < 120) return 0;
+            if (a === b) return 1;
+            const lengthRatio = Math.min(a.length, b.length) / Math.max(a.length, b.length);
+            if (lengthRatio < 0.85) return 0;
+
+            const aTokens = new Set(a.match(/[a-z0-9_]{3,}/g) || []);
+            const bTokens = new Set(b.match(/[a-z0-9_]{3,}/g) || []);
+            if (aTokens.size < 8 || bTokens.size < 8) return 0;
+            let intersection = 0;
+            for (const token of aTokens) {
+                if (bTokens.has(token)) intersection++;
+            }
+            return intersection / (aTokens.size + bTokens.size - intersection);
+        }
+
+        async getResponseBaseline(url, contentType, maxSize) {
+            const target = new URL(url);
+            const extension = (target.pathname.match(/\.([a-z0-9]{1,12})$/i) || [])[1] || "";
+            const parentPath = target.pathname.slice(0, target.pathname.lastIndexOf("/") + 1) || "/";
+            const key = parentPath + "|" + extension.toLowerCase() + "|" +
+                String(contentType || "").split(";")[0].toLowerCase();
+            const cached = this.responseBaselines.get(key);
+            if (cached && cached.expiresAt > Date.now()) {
+                return cached.promise;
+            }
+
+            const token = Math.random().toString(36).slice(2, 12) +
+                Date.now().toString(36);
+            const probe = new URL(parentPath + ".aih-probe-" + token +
+                (extension ? "." + extension : ""), target.origin);
+
+            const promise = (async () => {
+                let response = null;
+                try {
+                    response = await this.request(probe.href, "GET");
+                    if (response.status < 200 || response.status >= 300) {
+                        await this.cancelResponse(response);
+                        return null;
+                    }
+                    this.validateFinalUrl(response.url || probe.href);
+                    const result = await this.readLimited(response, Math.min(maxSize, 32 * 1024));
+                    if (result.truncated || !result.content) return null;
+                    return {
+                        status: response.status,
+                        contentType: response.headers["content-type"] || "",
+                        content: result.content,
+                        fingerprint: this.getContentFingerprint(result.content)
+                    };
+                } catch {
+                    return null;
+                } finally {
+                    if (response) this.releaseResponse(response);
+                }
+            })();
+
+            if (this.responseBaselines.size >= 100 && !this.responseBaselines.has(key)) {
+                this.responseBaselines.delete(this.responseBaselines.keys().next().value);
+            }
+            this.responseBaselines.set(key, {
+                expiresAt: Date.now() + this.responseBaselineTTL,
+                promise
+            });
+            return promise;
+        }
+
+        async classifyResponseContent(url, response, content, options) {
+            const contentType = response.headers["content-type"] || "";
+            const finalUrl = response.url || url;
+            const classification = {
+                semanticStatus: "normal",
+                confidence: 0.75,
+                evidence: [],
+                finalUrl,
+                redirected: finalUrl !== url,
+                fingerprint: this.getContentFingerprint(content)
+            };
+
+            if (!content || !this.isTextResponse(contentType, content)) {
+                classification.semanticStatus = "unknown";
+                classification.confidence = 0.2;
+                classification.evidence.push("Response is empty or not recognizably textual.");
+                return classification;
+            }
+
+            const normalized = this.normalizeResponseContent(content);
+            const headline = [
+                ...(content.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || []).slice(1),
+                ...(content.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || []).slice(1)
+            ].join(" ");
+            const leadingText = normalized.slice(0, 900);
+
+            const isLoginPage =
+                /<form\b[^>]*(?:login|signin|authenticate)|\b(?:sign in|log in|login required|authentication required)\b/i.test(content) &&
+                /(?:password|username|email)/i.test(content);
+            if (isLoginPage) {
+                classification.semanticStatus = "authentication-required";
+                classification.confidence = 0.88;
+                classification.evidence.push("Login form or authentication prompt detected.");
+            }
+
+            const accessDenied = /(?:access denied|access is denied|forbidden|you do not have permission|permission denied|not authorized|unauthorized access)/i.test(headline + " " + leadingText);
+            if (accessDenied && classification.semanticStatus === "normal") {
+                classification.semanticStatus = "soft-403";
+                classification.confidence = 0.86;
+                classification.evidence.push("Access-denied language detected near the start of HTTP 2xx content.");
+            }
+
+            const notFound = /(?:404\s*(?:not found|error)|page not found|resource not found|file not found|the requested url was not found|the page you requested could not be found|no route matches)/i.test(headline + " " + leadingText);
+            if (notFound && classification.semanticStatus === "normal") {
+                classification.semanticStatus = "soft-404";
+                classification.confidence = 0.86;
+                classification.evidence.push("Not-found language detected near the start of HTTP 2xx content.");
+            }
+
+            if (classification.semanticStatus === "normal") {
+                const baseline = await this.getResponseBaseline(
+                    url,
+                    contentType,
+                    options.maxContentSize
+                );
+                if (baseline && this.isTextResponse(baseline.contentType, baseline.content)) {
+                    const similarity = this.calculateContentSimilarity(content, baseline.content);
+                    classification.baselineFingerprint = baseline.fingerprint;
+                    classification.baselineSimilarity = Number(similarity.toFixed(3));
+                    if (similarity >= 0.95) {
+                        classification.semanticStatus = "soft-404";
+                        classification.confidence = 0.97;
+                        classification.evidence.push(
+                            "Response closely matches the site's random nonexistent-URL baseline."
+                        );
+                    }
+                }
+            }
+
+            if (classification.semanticStatus === "normal") {
+                try {
+                    const accepted = await options.moduleValidator({
+                        url,
+                        content,
+                        contentType,
+                        status: response.status,
+                        finalUrl
+                    });
+                    if (accepted === false) {
+                        classification.semanticStatus = "invalid-content";
+                        classification.confidence = 0.9;
+                        classification.evidence.push("Module-specific content validator rejected the response.");
+                    } else {
+                        classification.evidence.push("Module-specific content validator accepted the response.");
+                    }
+                } catch (error) {
+                    classification.semanticStatus = "unknown";
+                    classification.confidence = 0.25;
+                    classification.evidence.push("Module-specific content validator failed: " +
+                        (error?.message || String(error)));
+                }
+            }
+
+            if (!classification.evidence.length) {
+                classification.evidence.push("Text response received; no generic error signature detected.");
+            }
+            return classification;
         }
 
         // --------------------------------------------------

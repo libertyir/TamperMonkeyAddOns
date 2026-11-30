@@ -218,6 +218,12 @@
             return record;
         }
 
+        async validateModuleContent() {
+            // Placeholder by design: module-specific checks will be added
+            // incrementally after the shared response validator is verified.
+            return true;
+        }
+
         async inspectFile(url, mode) {
             const service = Framework.SiteIntelligence;
 
@@ -228,18 +234,30 @@
             const result = await service.scan(url.href, {
                 source: "WebStructureInspector.SensitiveScanner",
                 needContent: mode === "content" || mode === "both",
+                validateContent: true,
+                maxContentSize: this.maxContentSize,
+                moduleValidator: context => this.validateModuleContent(context),
                 force: true
             });
 
-            if (result.status === 404) {
+            if (
+                result.status === 404 ||
+                (result.semanticStatus === "soft-404" &&
+                    (result.responseClassification?.confidence || 0) >= 0.9)
+            ) {
                 return {
                     url: url.href,
                     status: 404,
+                    semanticStatus: result.semanticStatus || "not-found",
                     record: null
                 };
             }
 
-            if (result.status === 403) {
+            if (
+                result.status === 403 ||
+                result.semanticStatus === "soft-403" ||
+                result.semanticStatus === "authentication-required"
+            ) {
                 return {
                     url: url.href,
                     status: 403,

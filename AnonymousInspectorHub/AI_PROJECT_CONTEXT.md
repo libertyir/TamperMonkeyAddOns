@@ -743,3 +743,29 @@ The user clarified the required lifecycle:
 - `3eace4c64acdc28f85961b5bdc1794a7ed82bc5d` — restore valid prior legacy module analyses during load-only startup (including Debug Mode) without executing the module on a cache miss.
 - `c7f9d2895dfee8491582e27ffeb5eb6e21a00c9b` — do not show unavailable/empty cached scanner results as Viewer menu entries.
 - `6e92ca023ecec2edccb64808178b9d062caa5086` — close a previously active Viewer when switching to a persistent module.
+
+
+## 13.18 Central response and content validation (2026-11-30)
+
+User requested a shared validation layer after HEAD, with module-specific validators introduced as safe placeholders returning true for incremental follow-up.
+
+### Implementation pushed to main
+- `Core/SiteIntelligence/ResourceScanner.js`:
+  - Separates `validateContent` from `needContent`. A scan can GET/read a bounded response for validation without returning the body to the caller or storing it in the temporary content cache.
+  - HEAD 2xx remains a preliminary response only when content validation was not requested; the record carries `semanticStatus: "unverified"`.
+  - Adds generic response classification for HTTP 2xx bodies: Soft 404 and Soft 403 text signatures, login/authentication pages, and similarity against a random nonexistent sibling URL baseline.
+  - Baselines are scoped by parent path, extension, and content type; cached in memory for 30 minutes and capped at 100 entries. Probe responses are bounded to 32 KB.
+  - Persists raw HTTP status separately from semantic classification, including confidence, evidence, final URL, redirect location, and content fingerprint.
+  - Identifies raw 403/404 and visible redirect responses separately. Opaque cross-origin redirects remain lower-confidence because browser fetch does not expose their Location header.
+  - Provides a `moduleValidator` callback. The default is a no-op acceptance (`true`) until each module's content criteria are implemented.
+- `Core/SiteIntelligence/ResourceRepository.js`: persists `semanticStatus` and `responseClassification` with validation records.
+- `Modules/WebStructureInspector/WebStructureInspector.SensitiveScanner.js`: requests generic content validation for candidate files even in extension-name mode; its module-specific validator is deliberately a `true` placeholder. High-confidence Soft 404 candidates are treated as missing, while Soft 403/authentication responses are recorded as denied.
+
+### Verification and limitations
+- JavaScript parse checks passed for all three changed runtime files.
+- Classifier smoke tests passed for Soft 404, Soft 403, login/authentication page, and ordinary JSON content.
+- Similarity helper was checked with identical normalized baseline content.
+- No real browser/Tampermonkey integration test has been performed. Redirect visibility, probe behavior, site-specific false positives, and performance still require runtime verification.
+- Generic validation runs only when `validateContent: true` or `needContent: true` is requested. This avoids turning every HEAD-only scan (including large directory/Grabber batches) into a GET scan. SensitiveScanner explicitly enables it.
+- Module-specific checks are intentionally placeholders; SwaggerUI, Config, Git Config, DS_Store, and other validators remain for later individual implementation.
+- No AssetManager, AssetManifest, userscript @require, asset version, or ForceLoad setting was changed.
