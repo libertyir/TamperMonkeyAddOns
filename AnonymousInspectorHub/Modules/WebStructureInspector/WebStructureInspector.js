@@ -378,12 +378,21 @@
         }
 
         async resetForRefresh() {
-            if (this.collector) this.collector.stop();
             if (this.directoryScanner) this.directoryScanner.stop?.();
             if (this.grabber) this.grabber.stop?.();
 
+            // Flush pre-refresh observations before clearing, then collect
+            // the live document again without disabling its observers.
+            if (this.collector?.flushPending) {
+                await this.collector.flushPending();
+            }
+
             if (this.store) {
                 await this.store.clear();
+            }
+
+            if (this.collector?.collectCurrentPage) {
+                await this.collector.collectCurrentPage();
             }
 
             this.operation = null;
