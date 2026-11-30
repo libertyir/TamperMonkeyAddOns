@@ -13,25 +13,6 @@
             this.maxDirectories = 500;
             this.maxEntries = 8000;
             this.maxTextSize = 64 * 1024;
-            this.textExtensions = new Set([
-                "txt", "text", "md", "csv", "tsv", "json", "jsonl",
-                "xml", "yml", "yaml", "ini", "conf", "config", "cfg",
-                "env", "log", "sql", "html", "htm", "xhtml", "css",
-                "js", "mjs", "cjs", "php", "phtml", "py", "rb", "pl",
-                "sh", "bash", "zsh", "properties", "toml", "graphql",
-                "gql", "map", "lock"
-            ]);
-            this.binaryExtensions = new Set([
-                "zip", "7z", "rar", "tar", "gz", "bz", "bz2", "xz",
-                "zst", "tgz", "iso", "dmg", "img",
-                "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp",
-                "ico", "tif", "tiff", "svg",
-                "mp3", "wav", "ogg", "m4a", "aac", "flac",
-                "mp4", "m4v", "webm", "mov", "avi", "mkv", "mpeg",
-                "mpg", "woff", "woff2", "ttf", "otf", "eot",
-                "exe", "dll", "msi", "bin", "so", "dylib", "class",
-                "jar", "war", "ear", "wasm", "pdf", "psd", "ai"
-            ]);
             this.directoryNames = new Set([
                 ".git", ".svn", ".hg", ".well-known", ".github",
                 ".vscode", ".idea", "node_modules", "vendor", "storage",
@@ -92,7 +73,7 @@
                 contentInspected: false,
                 crawlerMode: this.stats.mode
             };
-            const discovered = await service.discoverMany([{
+            await service.discoverMany([{
                 url: rawUrl,
                 source,
                 tags: ["ds-store-crawler", "not-fetched", ...tags],
@@ -337,7 +318,7 @@
                     const url = this.makeEntryUrl(normalized, name);
                     if (!url) continue;
 
-                    const key = url.href.toLowerCase();
+                    const key = url.href;
                     if (entriesSeen.has(key)) {
                         this.stats.duplicates++;
                         continue;
