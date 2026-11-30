@@ -497,6 +497,25 @@
                         result.record?.semanticStatus ||
                         "unknown";
 
+                    let moduleValidationFailed = false;
+                    if (
+                        semanticStatus === "normal" &&
+                        typeof requestOptions.moduleValidator === "function"
+                    ) {
+                        try {
+                            moduleValidationFailed =
+                                await requestOptions.moduleValidator({
+                                    url: result.url || String(url),
+                                    finalUrl: result.responseClassification?.finalUrl || result.url || String(url),
+                                    status: result.status,
+                                    contentType: result.contentType || result.record?.contentType || "",
+                                    content: result.content || ""
+                                }) === false;
+                        } catch {
+                            moduleValidationFailed = true;
+                        }
+                    }
+
                     let responseStatus = result.status || 0;
                     if (["not-found", "soft-404"].includes(semanticStatus)) {
                         responseStatus = 404;
@@ -508,7 +527,7 @@
                         responseStatus = 403;
                     } else if (semanticStatus === "soft-redirect" || semanticStatus === "redirect") {
                         responseStatus = 302;
-                    } else if (semanticStatus === "invalid-content") {
+                    } else if (semanticStatus === "invalid-content" || moduleValidationFailed) {
                         responseStatus = 422;
                     }
 
