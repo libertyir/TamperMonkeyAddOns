@@ -195,20 +195,11 @@
             );
 
             try {
-                const response = await fetch(directoryUrl.href, {
+                const response = await Framework.SiteIntelligence.fetch(directoryUrl.href, {
                     method: "GET",
                     credentials: "same-origin",
-                    redirect: "manual",
-                    cache: "no-store",
-                    signal: controller.signal,
-                    headers: {
-                        "Accept": "text/html"
-                    }
+                    cache: "no-store"
                 });
-
-                if (response.type === "opaqueredirect") {
-                    throw new Error("Redirect could not be inspected.");
-                }
 
                 if (!response.ok) {
                     throw new Error("Directory request returned HTTP " + response.status);
@@ -231,10 +222,10 @@
                     throw new Error("Response is not an HTML directory listing.");
                 }
 
-                const html = await this.readLimited(response);
+                const html = await response.text();
 
-                if (!html) {
-                    throw new Error("Directory response is empty.");
+                if (!html || new TextEncoder().encode(html).byteLength > this.maxResponseSize) {
+                    throw new Error("Directory response is empty or exceeds the maximum allowed size.");
                 }
 
                 const doc = new DOMParser().parseFromString(
