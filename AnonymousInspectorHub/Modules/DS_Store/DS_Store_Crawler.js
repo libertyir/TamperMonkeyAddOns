@@ -152,8 +152,11 @@
             const isText = /^(?:text\/|application\/(?:json|xml|javascript|x-javascript|x-yaml|yaml|graphql|sql))/i
                 .test(contentType) || (
                     !contentType &&
-                    !content.includes("\\u0000") &&
-                    !/[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(content)
+                    !Array.from(content).some(character => {
+                        const code = character.charCodeAt(0);
+                        return code === 0 ||
+                            (code < 32 && ![9, 10, 13].includes(code));
+                    })
                 );
 
             if (!isText || !result.contentAvailable ||
