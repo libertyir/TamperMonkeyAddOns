@@ -229,7 +229,7 @@
 
         async inspectFile(url, mode) {
             const policy = this.module.analyzer.getInspectionPolicy(url.href);
-            if (policy.kind !== "text") {
+            if (!["text", "page"].includes(policy.kind)) {
                 return {
                     url: url.href,
                     status: 0,
@@ -438,7 +438,9 @@
 
             const candidateList = [...candidates.values()]
                 .filter(url =>
-                    this.module.analyzer.getInspectionPolicy(url.href).kind === "text"
+                    ["text", "page"].includes(
+                        this.module.analyzer.getInspectionPolicy(url.href).kind
+                    )
                 )
                 .slice(0, this.maxCandidates);
 
