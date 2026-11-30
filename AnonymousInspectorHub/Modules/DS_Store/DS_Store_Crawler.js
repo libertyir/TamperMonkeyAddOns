@@ -65,6 +65,62 @@
                 ].includes(result.semanticStatus || record.semanticStatus);
         }
 
+        async saveTreeRecord(record) {
+            if (!record || typeof record.url !== "string") return null;
+
+            const stores = globalThis.AnonymousInspectorWebStructure?.stores;
+            const records = stores?.get(location.origin);
+            if (!(records instanceof Map)) return null;
+
+            let normalized;
+            try {
+                normalized = new URL(record.url);
+            } catch {
+                return null;
+            }
+            if (normalized.origin !== location.origin) return null;
+
+            normalized.search = "";
+            normalized.hash = "";
+            const url = normalized.href;
+            const key = normalized.pathname;
+            const previous = records.get(key) || {};
+            const incomingTags = record.status === "verified"
+                ? (record.tags || []).filter(tag => tag !== "not-fetched")
+                : (record.tags || []);
+            const merged = {
+                ...previous,
+                ...record,
+                url,
+                path: key,
+                sources: [...new Set([
+                    ...(previous.sources || []),
+                    ...(record.sources || [])
+                ])],
+                tags: [...new Set([
+                    ...(previous.tags || []).filter(tag =>
+                        !(record.status === "verified" && tag === "not-fetched")
+                    ),
+                    ...incomingTags
+                ])],
+                firstSeen: previous.firstSeen || record.firstSeen ||
+                    new Date().toISOString(),
+                lastSeen: new Date().toISOString()
+            };
+
+            records.set(key, merged);
+            await Framework.Storage.saveMetadata(
+                "web-structure-tree:" + location.origin,
+                {
+                    version: 1,
+                    origin: location.origin,
+                    updatedAt: new Date().toISOString(),
+                    records: [...records.values()]
+                }
+            );
+            return merged;
+        }
+
         async discoverPath(url, type, tags = [], source = "ds-store-crawler") {
             const service = Framework.SiteIntelligence;
             const rawUrl = url.href || String(url);
@@ -113,7 +169,7 @@
                     ...tags
                 ])];
                 treeRecord.metadata = metadata;
-                const previous = store.get(rawUrl);
+                const previous = store.get(new URL(rawUrl).pathname);
                 treeRecord.sources = [...new Set([
                     ...(previous?.sources || []),
                     ...(treeRecord.sources || [])
@@ -122,7 +178,7 @@
                     ...(previous?.tags || []),
                     ...(treeRecord.tags || [])
                 ])];
-                await store.replaceMany([treeRecord]);
+                await this.saveTreeRecord(treeRecord);
             }
 
             this.stats.pathsAdded++;
@@ -197,7 +253,7 @@
                         "ds-store-crawler",
                         "text-content-inspected"
                     ])];
-                    await store.upsertMany([treeRecord]);
+                    await this.saveTreeRecord(treeRecord);
                 }
             }
             this.stats.textFiles++;
@@ -234,7 +290,7 @@
             const stores = globalThis.AnonymousInspectorWebStructure?.stores;
             const store = stores?.get(location.origin);
             if (store) {
-                const existing = store.get(directoryUrl.href);
+                const existing = store.get(new URL(directoryUrl.href).pathname);
                 if (existing) {
                     existing.status = "verified";
                     existing.httpStatus = 200;
@@ -242,7 +298,7 @@
                         ...(existing.tags || []).filter(tag => tag !== "not-fetched"),
                         "directory-verified"
                     ])];
-                    await store.upsertMany([existing]);
+                    await this.saveTreeRecord(existing);
                 }
             }
             return true;
@@ -266,8 +322,8 @@
             const output = new Set([location.origin + "/"]);
             const stores = globalThis.AnonymousInspectorWebStructure?.stores;
             const store = stores?.get(location.origin);
-            if (store?.getAll) {
-                for (const record of store.getAll()) {
+            if (store instanceof Map) {
+                for (const record of store.values()) {
                     if (record.type === "directory" && record.url) {
                         try {
                             output.add(this.normalizeDirectory(record.url));
@@ -345,9 +401,13 @@
                     const extension = this.getExtension(name);
                     const stores = globalThis.AnonymousInspectorWebStructure?.stores;
                     const treeStore = stores?.get(location.origin);
-                    const knownTreeDirectory = treeStore?.get?.(
-                        new URL(url.href.endsWith("/") ? url.href : url.href + "/").href
-                    )?.type === "directory";
+                    const knownTreeDirectory = treeStore instanceof Map
+                        ? treeStore.get(
+                            new URL(
+                                url.href.endsWith("/") ? url.href : url.href + "/"
+                            ).pathname
+                        )?.type === "directory"
+                        : false;
 
                     // DS_Store names do not reliably encode file-vs-folder.
                     // Never probe an ambiguous extensionless item: it may be
