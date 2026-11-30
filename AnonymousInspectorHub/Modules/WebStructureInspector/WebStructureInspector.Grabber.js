@@ -178,7 +178,8 @@
                     ? await Framework.SiteIntelligence.fetch(url.href, {
                         method: "GET",
                         credentials: "same-origin",
-                        cache: "no-store"
+                        cache: "no-store",
+                        maxContentSize: this.maxPageSize
                     })
                     : await fetch(url.href, {
                         method: "GET",
@@ -223,7 +224,9 @@
 
                 if (!/text\/html/i.test(contentType)) return null;
 
-                const html = await response.text();
+                const html = url.origin === location.origin
+                    ? await response.text()
+                    : await this.readLimited(response);
                 if (!html || new TextEncoder().encode(html).byteLength > this.maxPageSize) {
                     throw new Error("Page response is empty or exceeds the maximum allowed size.");
                 }
