@@ -33,16 +33,10 @@
         }
 
         isPageUrl(url) {
-            const last = url.pathname.split("/").pop() || "";
-            const extension = (last.match(/\.([a-z0-9]{1,12})$/i) || [])[1]
-                ?.toLowerCase();
-            const staticExtensions = new Set([
-                "avif", "bmp", "css", "eot", "gif", "ico", "jpeg", "jpg",
-                "js", "mjs", "mp3", "mp4", "ogg", "otf", "pdf", "png",
-                "svg", "tif", "tiff", "ttf", "webm", "webp", "woff", "woff2"
-            ]);
-
-            return !extension || !staticExtensions.has(extension);
+            const policy = this.module.analyzer.getInspectionPolicy(url.href);
+            // Only follow explicit HTML pages and directory URLs. An
+            // extensionless path is ambiguous and must remain path-only.
+            return policy.kind === "page" || policy.kind === "directory";
         }
 
         async readLimited(response) {
@@ -381,32 +375,53 @@
                 }))
             );
 
-            const validation = await service.scanMany(
-                collected.map(record => ({
-                    url: record.url,
-                    source: "WebStructureInspector.Grabber",
-                    needContent: false
-                })),
-                { source: "WebStructureInspector.Grabber" }
+            const inspectionCandidates = collected.filter(record =>
+                this.module.analyzer.getInspectionPolicy(record.url).kind === "text"
             );
+
+            const validation = inspectionCandidates.length
+                ? await service.scanMany(
+                    inspectionCandidates.map(record => ({
+                        url: record.url,
+                        source: "WebStructureInspector.Grabber",
+                        needContent: true,
+                        validateContent: true,
+                        maxContentSize: 64 * 1024
+                    })),
+                    {
+                        source: "WebStructureInspector.Grabber",
+                        force: true
+                    }
+                )
+                : [];
 
             const validatedByUrl = new Map(
                 validation.map(result => [result.url, result])
             );
+            const rejectedTextUrls = [];
 
-            for (const record of collected) {
+            for (const record of inspectionCandidates) {
                 const result = validatedByUrl.get(record.url);
-
-                if (result?.record) {
-                    record.status = result.record.status === "accessible"
-                        ? "verified"
-                        : result.record.status;
-                    record.httpStatus = result.record.httpStatus;
+                if (
+                    result?.status === 200 &&
+                    result.record?.status === "accessible" &&
+                    result.record?.httpStatus === 200
+                ) {
+                    record.status = "verified";
+                    record.httpStatus = 200;
                     record.contentType = result.record.contentType || null;
+                } else if (result) {
+                    rejectedTextUrls.push(record.url);
                 }
             }
 
-            await this.module.store.upsertMany(collected);
+            if (rejectedTextUrls.length) {
+                await this.module.store.removeMany(rejectedTextUrls);
+            }
+
+            await this.module.store.upsertMany(
+                collected.filter(record => !rejectedTextUrls.includes(record.url))
+            );
 
             this.module.grabberProgress = {
                 ...this.module.grabberProgress,
