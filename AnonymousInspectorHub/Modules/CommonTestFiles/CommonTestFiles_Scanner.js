@@ -47,7 +47,7 @@
                 "index3.aspx"
             ];
 
-            // Sequential HEAD requests to avoid unnecessary server load.
+            // Sequential GET requests allow central soft-404/soft-403 validation.
             for (const path of candidates) {
                 const url = new URL(path, base);
 
@@ -57,15 +57,17 @@
 
                 try {
                     const response = await Framework.SiteIntelligence.fetch(url.href, {
-                        method: "HEAD",
+                        method: "GET",
                         credentials: "same-origin",
                         redirect: "follow",
                         cache: "no-store"
                     });
 
+                    const content = await response.text();
+
                     if (
-                        response.status >= 200 &&
-                        response.status < 300 &&
+                        response.ok &&
+                        content.trim() &&
                         new URL(response.url).origin === window.location.origin
                     ) {
                         this.foundFiles.push({
