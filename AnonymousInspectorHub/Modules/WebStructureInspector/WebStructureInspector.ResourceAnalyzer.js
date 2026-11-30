@@ -88,6 +88,70 @@
             ]);
         }
 
+        getInspectionPolicy(rawUrl) {
+            let url;
+            try {
+                url = new URL(rawUrl, location.href);
+            } catch {
+                return { kind: "unknown", inspect: false };
+            }
+
+            const path = url.pathname.toLowerCase();
+            const name = path.split("/").filter(Boolean).pop() || "";
+            const extension = (name.match(/\.([a-z0-9]{1,12})$/) || [])[1] || "";
+
+            if (url.origin !== location.origin ||
+                !["http:", "https:"].includes(url.protocol)) {
+                return { kind: "unknown", inspect: false };
+            }
+
+            if (url.pathname.endsWith("/")) {
+                return { kind: "directory", inspect: true, needContent: false };
+            }
+
+            const binary = new Set([
+                "zip", "7z", "rar", "tar", "gz", "bz", "bz2", "xz", "zst",
+                "tgz", "iso", "dmg", "img", "png", "jpg", "jpeg", "gif",
+                "webp", "avif", "bmp", "ico", "tif", "tiff", "svg",
+                "mp3", "wav", "ogg", "m4a", "aac", "flac", "mp4", "m4v",
+                "webm", "mov", "avi", "mkv", "mpeg", "mpg", "woff",
+                "woff2", "ttf", "otf", "eot", "exe", "dll", "msi", "bin",
+                "so", "dylib", "class", "jar", "war", "ear", "wasm", "pdf",
+                "psd", "ai", "p12", "pfx", "sqlite", "db"
+            ]);
+            if (binary.has(extension)) {
+                return { kind: "binary", inspect: false };
+            }
+
+            const page = new Set([
+                "html", "htm", "xhtml", "php", "phtml", "asp", "aspx",
+                "jsp", "jspx", "do", "action", "cfm", "shtml"
+            ]);
+            if (page.has(extension)) {
+                return { kind: "page", inspect: true, needContent: true };
+            }
+
+            const text = new Set([
+                "txt", "text", "md", "csv", "tsv", "json", "jsonl", "xml",
+                "yml", "yaml", "ini", "conf", "config", "cfg", "env", "log",
+                "sql", "css", "js", "mjs", "cjs", "php", "phtml", "py", "rb",
+                "pl", "sh", "bash", "zsh", "properties", "toml", "graphql",
+                "gql", "map", "lock"
+            ]);
+            const knownTextNames = new Set([
+                ".env", ".gitignore", ".gitattributes", ".git-credentials",
+                ".htaccess", ".htpasswd", ".npmrc", ".pypirc", ".dockercfg",
+                "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials",
+                "web.config", "local_settings.py", "wp-config.php"
+            ]);
+            const gitText = /\/\.git\/(?:config|head|description|packed-refs)$/i.test(path);
+            if (text.has(extension) || knownTextNames.has(name) || gitText) {
+                return { kind: "text", inspect: true, needContent: true };
+            }
+
+            return { kind: "unknown", inspect: false };
+        }
+
         analyze(rawUrl, source = "unknown", extra = {}) {
             let url;
 
