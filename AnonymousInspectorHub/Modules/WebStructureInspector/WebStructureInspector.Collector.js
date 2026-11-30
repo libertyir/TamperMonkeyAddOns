@@ -97,10 +97,52 @@
                     // Passive discovery must never validate resources over the
                     // network. Store observations locally and leave validation
                     // to an explicitly requested scan operation.
-                    const records = items.map(([, record]) => ({
-                        ...record,
-                        status: record.status || "observed"
-                    }));
+                    // Passive DOM/performance discovery must not resurrect
+                    // URLs that the central scanner has already validated as
+                    // missing, denied, redirected, or otherwise non-200.
+                    const centralResources =
+                        await Framework.SiteIntelligence.getAllResources();
+                    const blockedUrls = new Set(
+                        centralResources
+                            .filter(resource =>
+                                resource.validatedAt &&
+                                (
+                                    resource.httpStatus !== 200 ||
+                                    resource.status !== "accessible" ||
+                                    [
+                                        "not-found",
+                                        "soft-not-found",
+                                        "access-denied",
+                                        "soft-access-denied",
+                                        "redirect",
+                                        "authentication-required",
+                                        "http-error",
+                                        "invalid-content"
+                                    ].includes(resource.status)
+                                )
+                            )
+                            .map(resource => {
+                                try {
+                                    return new URL(resource.url).href;
+                                } catch {
+                                    return null;
+                                }
+                            })
+                            .filter(Boolean)
+                    );
+
+                    const records = items
+                        .map(([, record]) => ({
+                            ...record,
+                            status: record.status || "observed"
+                        }))
+                        .filter(record => {
+                            try {
+                                return !blockedUrls.has(new URL(record.url).href);
+                            } catch {
+                                return false;
+                            }
+                        });
 
                     if (records.length) {
                         await this.module.store.upsertMany(records);
