@@ -485,6 +485,12 @@
 
             toolbar.append(
                 this.button(
+                    "Refresh",
+                    () => this.execute(async () => {
+                        await this.module.reloadFromStorage();
+                    })
+                ),
+                this.button(
                     "Scan Current",
                     () => this.execute(() =>
                         this.module.scanDirectory(this.currentDirectory)
