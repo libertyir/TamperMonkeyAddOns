@@ -175,17 +175,29 @@
                 const centralResources = await siteIntelligence.getAllResources();
 
                 if (centralResources.length) {
+                    const rejectedSemanticStatuses = new Set([
+                        "not-found",
+                        "soft-404",
+                        "forbidden",
+                        "soft-403",
+                        "redirect",
+                        "soft-redirect",
+                        "authentication-required",
+                        "invalid-content",
+                        "http-error"
+                    ]);
+
                     const successfulResources = centralResources.filter(record =>
                         record.status === "accessible" &&
                         record.httpStatus === 200 &&
-                        record.semanticStatus === "normal"
+                        !rejectedSemanticStatuses.has(record.semanticStatus)
                     );
 
                     const failedUrls = centralResources
                         .filter(record =>
                             record.status !== "accessible" ||
                             record.httpStatus !== 200 ||
-                            record.semanticStatus !== "normal"
+                            rejectedSemanticStatuses.has(record.semanticStatus)
                         )
                         .map(record => record.url);
 
