@@ -304,13 +304,29 @@
             return true;
         }
 
-        async parseDirectory(directoryUrl) {
+        async parseDirectory(directoryUrl, seedResult = null) {
             if (this.cancelled) return null;
+
+            const normalized = this.normalizeDirectory(directoryUrl);
+            if (seedResult && Array.isArray(seedResult.records)) {
+                try {
+                    if (
+                        this.normalizeDirectory(seedResult.directoryUrl) === normalized
+                    ) {
+                        return seedResult;
+                    }
+                } catch { }
+            }
+
             try {
+                // Do not force a new scan. ModuleManager's provider cache
+                // returns the previously parsed DS_Store for this directory.
+                // The scanner target is always <directory>/.DS_Store;
+                // the directory URL itself is never requested.
                 return await Framework.Scanners.start("DS_Store_Scanner", {
-                    force: true,
-                    directoryUrl,
-                    fileUrl: new URL(".DS_Store", directoryUrl).href
+                    force: false,
+                    directoryUrl: normalized,
+                    fileUrl: new URL(".DS_Store", normalized).href
                 });
             } catch {
                 this.stats.directoriesWithoutStore++;
@@ -318,20 +334,98 @@
             }
         }
 
-        getKnownDirectories() {
-            const output = new Set([location.origin + "/"]);
-            const stores = globalThis.AnonymousInspectorWebStructure?.stores;
-            const store = stores?.get(location.origin);
-            if (store instanceof Map) {
-                for (const record of store.values()) {
-                    if (record.type === "directory" && record.url) {
-                        try {
-                            output.add(this.normalizeDirectory(record.url));
-                        } catch { }
-                    }
+        getWebStructureChildren(directoryUrl) {
+            const result = {
+                directories: new Map(),
+                files: new Map()
+            };
+            const store = globalThis.AnonymousInspectorWebStructure
+                ?.stores?.get(location.origin);
+
+            if (!(store instanceof Map)) return result;
+
+            const parent = this.normalizeDirectory(directoryUrl);
+            const parentPath = new URL(parent).pathname;
+
+            for (const record of store.values()) {
+                if (!record?.url) continue;
+
+                let url;
+                try {
+                    url = new URL(record.url, location.origin);
+                } catch {
+                    continue;
+                }
+
+                if (url.origin !== location.origin) continue;
+                url.search = "";
+                url.hash = "";
+
+                const isDirectory = record.type === "directory";
+                let childPath = url.pathname;
+                if (isDirectory && !childPath.endsWith("/")) {
+                    childPath += "/";
+                }
+
+                if (!childPath.startsWith(parentPath)) continue;
+
+                let relative = childPath.slice(parentPath.length);
+                if (!relative || relative.includes("/")) continue;
+                if (relative.endsWith("/")) relative = relative.slice(0, -1);
+                if (!relative) continue;
+
+                let name = relative;
+                try { name = decodeURIComponent(relative); } catch { }
+
+                const entry = {
+                    name,
+                    url: new URL(encodeURIComponent(name), parent),
+                    record
+                };
+
+                const key = entry.url.pathname;
+                if (isDirectory) {
+                    result.directories.set(key, entry);
+                } else if (!["endpoint", "web-address", "route"].includes(record.type)) {
+                    result.files.set(key, entry);
                 }
             }
-            return [...output];
+
+            return result;
+        }
+
+        async registerDsStoreFile(directoryUrl, parsed) {
+            if (!parsed || !Array.isArray(parsed.records)) return;
+
+            const fileUrl = new URL(".DS_Store", directoryUrl);
+            const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
+            if (!analyzer) return;
+
+            const record = new analyzer().analyze(
+                fileUrl.href,
+                "DS_Store_Scanner",
+                { status: "verified", contentType: "application/x-apple-ds-store" }
+            );
+            if (!record) return;
+
+            record.type = "binary";
+            record.status = "verified";
+            record.httpStatus = 200;
+            record.contentType = "application/x-apple-ds-store";
+            record.sources = [...new Set([...(record.sources || []), "DS_Store_Scanner"])];
+            record.tags = [...new Set([
+                ...(record.tags || []),
+                "ds-store-file",
+                "ds-store-parsed"
+            ])];
+            record.metadata = {
+                ...(record.metadata || {}),
+                parsed: true,
+                directoryUrl: this.normalizeDirectory(directoryUrl),
+                scannedAt: parsed.scannedAt || new Date().toISOString()
+            };
+
+            await this.saveTreeRecord(record);
         }
 
         async scan(context = {}) {
@@ -351,11 +445,10 @@
                 invalid: 0,
                 duplicates: 0,
                 filesQueued: 0,
-                filesInspected: 0
+                filesInspected: 0,
+                cachedStoresUsed: 0
             };
 
-            // Tree mode always starts at the origin root. Current mode is
-            // restricted to the requested directory.
             const start = this.normalizeDirectory(
                 mode === "tree"
                     ? location.origin + "/"
@@ -365,7 +458,7 @@
             const entriesSeen = new Set();
             const postOrder = [];
 
-            const discoverRecursively = async directory => {
+            const discoverRecursively = async (directory, seedResult = null) => {
                 if (
                     this.cancelled ||
                     visited.size >= this.maxDirectories ||
@@ -387,119 +480,147 @@
                 visited.add(normalized);
                 this.stats.directoriesVisited++;
 
-                const parsed = await this.parseDirectory(normalized);
+                const parsed = await this.parseDirectory(normalized, seedResult);
                 const files = [];
 
-                if (parsed && Array.isArray(parsed.records)) {
-                    this.stats.directoriesWithStore++;
-
-                    // DS_Store structureType is Finder metadata, not a
-                    // reliable file/folder discriminator. To avoid requesting
-                    // ordinary files as directories (for example sample.php),
-                    // only probe explicitly recognized directory names.
-                    // Unknown directory names are intentionally skipped as
-                    // recursion candidates; their paths are still recorded.
-                    const candidates = [];
-                    const directoryCandidates = [];
-
-                    for (const item of parsed.records) {
-                        const name = String(item.name || "").trim();
-                        const url = this.makeEntryUrl(normalized, name);
-                        if (!url) continue;
-
-                        const key = url.href;
-                        if (entriesSeen.has(key)) {
-                            this.stats.duplicates++;
-                            continue;
-                        }
-                        entriesSeen.add(key);
-                        this.stats.entriesFound++;
-
-                        const entry = {
-                            name,
-                            url,
-                            property: String(item.property || "")
-                        };
-
-                        if (this.directoryNames.has(name.toLowerCase())) {
-                            directoryCandidates.push(entry);
-                        } else {
-                            candidates.push(entry);
-                        }
-
-                        if (entriesSeen.size >= this.maxEntries) break;
-                    }
-
-                    // Recurse only into known directory names (including
-                    // special dot-directories such as .git and .well-known).
-                    // Files, especially names with extensions, are never
-                    // probed as directories and are deferred to phase 2.
-                    for (const candidate of directoryCandidates) {
-                        if (this.cancelled ||
-                            visited.size >= this.maxDirectories) break;
-
-                        const directoryUrl = new URL(candidate.url.href);
-                        if (!directoryUrl.pathname.endsWith("/")) {
-                            directoryUrl.pathname += "/";
-                        }
-
-                        if (await this.verifyDirectory(directoryUrl)) {
-                            // Both modes recurse: "current" starts at the
-                            // selected DS_Store directory, while "tree"
-                            // starts at the origin root.
-                            await discoverRecursively(directoryUrl.href);
-                        }
-                    }
-
-                    for (const candidate of candidates) {
-                        const extension = this.getExtension(candidate.name);
-                        const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
-                        const policy = analyzer
-                            ? new analyzer().getInspectionPolicy(candidate.url.href)
-                            : { kind: "unknown" };
-                        const binary = policy.kind === "binary";
-                        const inferredType = analyzer
-                            ? new analyzer().analyze(candidate.url.href, "ds-store-crawler")
-                            : null;
-                        const fileType = binary
-                            ? "binary"
-                            : (inferredType?.type && inferredType.type !== "endpoint"
-                                ? inferredType.type
-                                : "file");
-
-                        files.push(candidate);
-                        await this.discoverPath(
-                            candidate.url,
-                            fileType,
-                            [
-                                "not-fetched",
-                                binary
-                                    ? "binary-not-fetched"
-                                    : extension
-                                        ? "awaiting-file-inspection"
-                                        : "unclassified-entry-not-recursed",
-                                candidate.property
-                                    ? "ds-store-property:" + candidate.property
-                                    : "ds-store-property-unknown"
-                            ]
-                        );
-                    }
-                } else {
+                if (!parsed || !Array.isArray(parsed.records)) {
                     this.stats.directoriesWithoutStore++;
+                    postOrder.push({ directory: normalized, files });
+                    return;
                 }
 
-                // A directory is appended only after all its descendants:
-                // this list is therefore ordered deepest-first.
+                this.stats.directoriesWithStore++;
+                if (seedResult === parsed) this.stats.cachedStoresUsed++;
+
+                // Record the .DS_Store file itself in WebStructure. Its parsed
+                // result is also persisted by ModuleManager under this directory.
+                await this.registerDsStoreFile(normalized, parsed);
+
+                const webChildren = this.getWebStructureChildren(normalized);
+                const directoryCandidates = new Map(webChildren.directories);
+                const fileCandidates = new Map(webChildren.files);
+
+                // DS_Store names are not reliable file/folder flags. Match
+                // them against actual WebStructure directories; only known
+                // special directory names are accepted as an additional hint.
+                for (const item of parsed.records) {
+                    const name = String(item.name || "").trim();
+                    const url = this.makeEntryUrl(normalized, name);
+                    if (!url) continue;
+
+                    const key = url.pathname;
+                    if (entriesSeen.has(key)) {
+                        this.stats.duplicates++;
+                        continue;
+                    }
+                    entriesSeen.add(key);
+                    this.stats.entriesFound++;
+
+                    const entry = {
+                        name,
+                        url,
+                        property: String(item.property || "")
+                    };
+
+                    if (
+                        webChildren.directories.has(key) ||
+                        this.directoryNames.has(name.toLowerCase())
+                    ) {
+                        if (!directoryCandidates.has(key)) {
+                            directoryCandidates.set(key, entry);
+                        }
+                        fileCandidates.delete(key);
+                        continue;
+                    }
+
+                    // Unknown extensionless names are deliberately not
+                    // guessed to be folders or files. Extension-bearing
+                    // entries are treated as files and handled in phase 2.
+                    if (this.getExtension(name) || webChildren.files.has(key)) {
+                        if (!fileCandidates.has(key)) {
+                            fileCandidates.set(key, entry);
+                        }
+                    }
+                }
+
+                // Search the .DS_Store inside every known direct child folder.
+                // Never request the folder URL itself.
+                for (const [key, candidate] of directoryCandidates) {
+                    if (this.cancelled || visited.size >= this.maxDirectories) break;
+
+                    const childDirectory = new URL(candidate.url.href);
+                    if (!childDirectory.pathname.endsWith("/")) {
+                        childDirectory.pathname += "/";
+                    }
+
+                    await this.discoverRecursively(childDirectory.href);
+                }
+
+                // Collect file paths once. Text/page resources are validated
+                // once in phase 2; binary resources are only added to the tree.
+                for (const [key, candidate] of fileCandidates) {
+                    if (this.cancelled || entriesSeen.size >= this.maxEntries) break;
+
+                    const url = candidate.url instanceof URL
+                        ? candidate.url
+                        : new URL(candidate.url, normalized);
+
+                    const uniqueKey = url.pathname;
+                    if (files.some(file => file.url.pathname === uniqueKey)) {
+                        this.stats.duplicates++;
+                        continue;
+                    }
+
+                    const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
+                    const policy = analyzer
+                        ? new analyzer().getInspectionPolicy(url.href)
+                        : { kind: "unknown" };
+                    const binary = policy.kind === "binary";
+                    const inferred = analyzer
+                        ? new analyzer().analyze(url.href, "ds-store-crawler")
+                        : null;
+                    const existing = webChildren.files.get(uniqueKey)?.record || null;
+                    const fileType = binary
+                        ? "binary"
+                        : (inferred?.type && inferred.type !== "endpoint"
+                            ? inferred.type
+                            : existing?.type || "file");
+
+                    const file = {
+                        name: candidate.name || decodeURIComponent(url.pathname.split("/").pop() || ""),
+                        url,
+                        property: candidate.property || "",
+                        existing
+                    };
+                    files.push(file);
+
+                    await this.discoverPath(
+                        url,
+                        fileType,
+                        [
+                            "not-fetched",
+                            binary ? "binary-not-fetched" : "awaiting-file-inspection",
+                            candidate.property
+                                ? "ds-store-property:" + candidate.property
+                                : "ds-store-property-unknown"
+                        ]
+                    );
+                }
+
                 postOrder.push({
                     directory: normalized,
                     files
                 });
             };
 
-            await discoverRecursively(start);
+            // A DS_Store viewer supplies its already parsed current result.
+            // This prevents the currently open .DS_Store from being fetched again.
+            await discoverRecursively(
+                start,
+                mode === "current" ? context.seedResult : null
+            );
 
-            // Phase 2: inspect files bottom-up, starting at leaf directories.
-            // Binary and unknown resources remain path-only records.
+            // Phase 2: process files from leaf directories back to the root.
             for (const entry of postOrder) {
                 if (this.cancelled) break;
 
@@ -511,8 +632,23 @@
                         ? new analyzer().getInspectionPolicy(file.url.href)
                         : { kind: "unknown", inspect: false };
 
+                    if (policy.kind === "binary") {
+                        this.stats.unknown++;
+                        continue;
+                    }
+
                     if (!["text", "page"].includes(policy.kind)) {
                         this.stats.unknown++;
+                        continue;
+                    }
+
+                    // A previously validated 200 resource does not need a
+                    // second validation during this crawler run.
+                    if (
+                        file.existing?.httpStatus === 200 &&
+                        ["verified", "confirmed"].includes(file.existing.status)
+                    ) {
+                        this.stats.duplicates++;
                         continue;
                     }
 
