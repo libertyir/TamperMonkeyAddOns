@@ -141,7 +141,7 @@
 
         isErrorPage(html) {
             const text = String(html || "").slice(0, 12000);
-            return /(?:<title[^>]*>[^<]*(?:404|403|not found|access denied|forbidden)|(?:404\\s*(?:not found|error)|page not found|file not found|access denied|you do not have permission|permission denied))/i
+            return /(?:<title[^>]*>[^<]*(?:404|403|not found|access denied|forbidden)|(?:404\s*(?:not found|error)|page not found|file not found|access denied|you do not have permission|permission denied))/i
                 .test(text);
         }
 
