@@ -121,10 +121,6 @@
                 validateContent:
                     options.validateContent === true ||
                     options.needContent === true,
-                moduleValidator:
-                    typeof options.moduleValidator === "function"
-                        ? options.moduleValidator
-                        : async () => true,
                 ttl,
                 source: options.source || null,
 
