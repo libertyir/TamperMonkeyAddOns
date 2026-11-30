@@ -486,10 +486,7 @@
                         needContent: true,
                         validateContent: true,
                         source: "Module",
-                        force: true,
-                        ...(typeof requestOptions.moduleValidator === "function"
-                            ? { moduleValidator: requestOptions.moduleValidator }
-                            : {})
+                        force: true
                     }]);
 
                     const semanticStatus =
