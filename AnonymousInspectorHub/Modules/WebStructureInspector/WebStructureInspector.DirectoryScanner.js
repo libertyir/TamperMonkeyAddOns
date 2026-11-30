@@ -307,7 +307,9 @@
 
                     if (
                         record.httpStatus === 404 ||
-                        record.status === "not-found"
+                        record.status === "not-found" ||
+                        record.status === "soft-not-found" ||
+                        record.semanticStatus === "soft-404"
                     ) {
                         missingUrls.push(entry.url);
                         continue;
