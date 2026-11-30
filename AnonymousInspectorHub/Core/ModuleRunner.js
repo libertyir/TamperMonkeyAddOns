@@ -775,31 +775,31 @@
         async refreshScan() {
             await this.stopScan();
 
+            this.scanStatus = "refreshing";
+            this.scanPaused = true;
+
+            this.kernel.uiManager.setScanState({
+                status: "refreshing"
+            });
+            this.kernel.uiManager.showProgress(
+                "Clearing all stored data for this website..."
+            );
+
+            // Clear first. Starting modules before this point can restore
+            // stale module results and sensitive findings into memory.
+            await this.clearWebsiteCache();
+
             if (!this.kernel.modulesStarted) {
                 await this.kernel.startModules();
             }
 
             await this.buildScannerQueue(
                 this.kernel.allowedModuleIds || [],
-                { includeCached: true }
+                { force: true }
             );
-
-            this.scanStatus = "refreshing";
-
-            this.kernel.uiManager.setScanState({
-                status: "refreshing"
-            });
-
-            this.kernel.uiManager.showProgress(
-                "Clearing this website's cache..."
-            );
-
-            await this.clearWebsiteCache();
-            await this.buildScannerQueue();
 
             this.scanPaused = false;
             this.scanStatus = "idle";
-
             this.kernel.siteIntelligenceService?.resumeScanning?.();
 
             return this.playScan();
@@ -809,46 +809,135 @@
             const kernel = this.kernel;
             const manager = kernel.moduleManager;
             const service = kernel.siteIntelligenceService;
+            const storage = kernel.Framework.Storage;
             const origin = location.origin;
+            const cleared = new Set();
 
+            const clearModuleScope = async (moduleId, scope) => {
+                const normalizedScope = manager.normalizeScope(scope);
+                const moduleKey = [
+                    "module-result",
+                    moduleId,
+                    encodeURIComponent(normalizedScope)
+                ].join(":");
+                const scanKey = manager.createScanMetadataKey(
+                    moduleId,
+                    normalizedScope
+                );
+                const scanRecord = await manager.getScanRecord(
+                    moduleId,
+                    normalizedScope
+                );
+
+                if (scanRecord?.resultGuid) {
+                    await storage.deleteResult(scanRecord.resultGuid);
+                }
+                if (scanRecord?.executionGuid) {
+                    await storage.deleteExecution(scanRecord.executionGuid);
+                }
+
+                await storage.deleteMetadata(moduleKey);
+                await storage.deleteMetadata(scanKey);
+                cleared.add(moduleId + "::" + normalizedScope);
+            };
+
+            // Remove temporary response bodies and the central resource index.
             if (service?.scanner) {
                 await service.scanner.clearTemporaryCache(origin);
             }
-
             if (service?.repository) {
                 await service.repository.clear();
             }
-
-            for (const item of this.scannerQueue) {
-                const resultKey = [
-                    "module-result",
-                    item.id,
-                    encodeURIComponent(item.context.scope)
-                ].join(":");
-
-                await kernel.Framework.Storage.deleteMetadata(resultKey);
-
-                const scanKey = manager.createScanMetadataKey(
-                    item.id,
-                    item.context.scope
-                );
-
-                await kernel.Framework.Storage.deleteMetadata(scanKey);
+            if (service?.structure) {
+                await service.structure.refresh();
             }
 
-            await kernel.Framework.Storage.deleteMetadata(
-                "web-structure-tree:" + origin
-            );
+            // Clear every scanner scope declared by the loaded descriptors,
+            // not only the entries left in the previous run queue.
+            for (const descriptorId of kernel.allowedModuleIds || []) {
+                const descriptor = manager.getDescriptor(descriptorId);
+                if (!descriptor) continue;
 
-            const webStructure = manager.getActive(
-                "WebStructureInspector",
-                origin + "/"
-            );
+                for (const component of descriptor.components || []) {
+                    if (component.type !== "module") continue;
+                    const ModuleClass = manager.get(component.id);
+                    if (!ModuleClass) continue;
 
-            if (webStructure?.store) {
-                webStructure.store.records.clear();
-                await webStructure.store.save();
+                    let scopes = [];
+                    try {
+                        scopes = await manager.getModuleScopes(
+                            component.id,
+                            ModuleClass
+                        );
+                    } catch (error) {
+                        console.warn(
+                            "[Anonymous Inspector] Could not resolve refresh scopes:",
+                            component.id,
+                            error
+                        );
+                    }
+
+                    const legacyId = component.id.replace(
+                        /_Scanner$/,
+                        "_Viewer"
+                    );
+
+                    for (const item of scopes) {
+                        await clearModuleScope(component.id, item.scope);
+                        if (legacyId !== component.id) {
+                            await clearModuleScope(legacyId, item.scope);
+                        }
+                    }
+                }
             }
+
+            // Stop and dispose completed scanner instances too; some modules
+            // retain their ResourceStore and findings in memory after a scan.
+            for (const id of [...manager.scannerInstances.keys()]) {
+                await manager.stopScanner(id);
+            }
+
+            // Clear WebStructureInspector's persistent and in-memory tree.
+            const treeKey = "web-structure-tree:" + origin;
+            await storage.deleteMetadata(treeKey);
+
+            const webNamespace = globalThis.AnonymousInspectorWebStructure;
+            const sharedStore = webNamespace?.stores?.get(origin);
+            if (sharedStore) sharedStore.clear();
+
+            for (const instance of manager.getActiveInstances()) {
+                if (instance?.constructor?.id === "WebStructureInspector") {
+                    if (typeof instance.resetForRefresh === "function") {
+                        await instance.resetForRefresh();
+                    } else if (instance.store) {
+                        instance.store.records.clear();
+                        await instance.store.clear?.();
+                    }
+                }
+
+                if (
+                    instance?.constructor?.id === "SensitiveDataInspectorModule" &&
+                    typeof instance.resetForRefresh === "function"
+                ) {
+                    await instance.resetForRefresh();
+                }
+            }
+
+            // This inspector stores its findings separately from the tree.
+            await storage.deleteMetadata(
+                "sensitive-findings:" + origin
+            );
+
+            this.scannerQueue = [];
+            this.nextScannerIndex = 0;
+            this.completedScanners = 0;
+            this.failedScanners = 0;
+            this.activeScannerId = null;
+
+            return {
+                origin,
+                moduleScopesCleared: cleared.size
+            };
         }
 
         getScanStatus() {
