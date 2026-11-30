@@ -124,7 +124,16 @@
                     ...tags
                 ])];
                 treeRecord.metadata = metadata;
-                await store.upsertMany([treeRecord]);
+                const previous = store.get(rawUrl);
+                treeRecord.sources = [...new Set([
+                    ...(previous?.sources || []),
+                    ...(treeRecord.sources || [])
+                ])];
+                treeRecord.tags = [...new Set([
+                    ...(previous?.tags || []),
+                    ...(treeRecord.tags || [])
+                ])];
+                await store.replaceMany([treeRecord]);
             }
 
             this.stats.pathsAdded++;
@@ -360,11 +369,7 @@
 
                         const valid = await this.verifyDirectory(directoryUrl);
                         if (valid) {
-                            await this.discoverPath(
-                                directoryUrl,
-                                "directory",
-                                ["directory", "ds-store-entry"]
-                            );
+                            // verifyDirectory has already registered the path.
                             childDirectories.push(directoryUrl.href);
                         } else {
                             await this.discoverPath(
