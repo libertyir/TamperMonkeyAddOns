@@ -485,9 +485,40 @@
                     const result = await factory.invoke("siteIntelligenceScan", [url, {
                         needContent: method !== "HEAD",
                         source: "Module",
-                        force: true
+                        force: true,
+                        ...(typeof requestOptions.moduleValidator === "function"
+                            ? { moduleValidator: requestOptions.moduleValidator }
+                            : {})
                     }]);
-                    const headers = result.record?.headers || {};
+
+                    const semanticStatus =
+                        result.semanticStatus ||
+                        result.record?.semanticStatus ||
+                        "unknown";
+
+                    let responseStatus = result.status || 0;
+                    if (["not-found", "soft-404"].includes(semanticStatus)) {
+                        responseStatus = 404;
+                    } else if ([
+                        "forbidden",
+                        "soft-403",
+                        "authentication-required"
+                    ].includes(semanticStatus)) {
+                        responseStatus = 403;
+                    } else if (semanticStatus === "invalid-content") {
+                        responseStatus = 422;
+                    }
+
+                    const headers = { ...(result.record?.headers || {}) };
+                    if (result.record?.contentType && !headers["content-type"]) {
+                        headers["content-type"] = result.record.contentType;
+                    }
+                    if (result.record?.contentLength !== null &&
+                        result.record?.contentLength !== undefined &&
+                        !headers["content-length"]) {
+                        headers["content-length"] = String(result.record.contentLength);
+                    }
+
                     const body = method === "HEAD" ? "" : (result.content || "");
                     const headerBag = {
                         get(name) { return headers[String(name).toLowerCase()] ?? null; },
@@ -496,12 +527,17 @@
                             Object.entries(headers).forEach(([key, value]) => callback(value, key));
                         }
                     };
+                    const ok = responseStatus >= 200 && responseStatus < 300;
                     return {
-                        ok: result.status >= 200 && result.status < 300,
-                        status: result.status || 0,
-                        statusText: "",
-                        url: result.url || String(url),
-                        redirected: false,
+                        ok,
+                        status: responseStatus,
+                        statusText: ({
+                            403: "Forbidden",
+                            404: "Not Found",
+                            422: "Unprocessable Content"
+                        })[responseStatus] || "",
+                        url: result.responseClassification?.finalUrl || result.url || String(url),
+                        redirected: Boolean(result.responseClassification?.redirected),
                         type: "basic",
                         headers: headerBag,
                         async text() { return body; },
