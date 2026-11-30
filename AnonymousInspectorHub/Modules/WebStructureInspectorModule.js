@@ -34,6 +34,11 @@
                 path: "WebStructureInspector/WebStructureInspector.js"
             },
             {
+                id: "DS_Store_Crawler",
+                type: "module",
+                path: "DS_Store/DS_Store_Crawler.js"
+            },
+            {
                 id: "WebStructureInspector_Provider",
                 type: "provider",
                 path: "WebStructureInspector/WebStructureInspector_Provider.js"
