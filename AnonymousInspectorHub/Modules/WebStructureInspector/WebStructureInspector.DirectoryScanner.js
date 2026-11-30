@@ -198,7 +198,8 @@
                 const response = await Framework.SiteIntelligence.fetch(directoryUrl.href, {
                     method: "GET",
                     credentials: "same-origin",
-                    cache: "no-store"
+                    cache: "no-store",
+                    maxContentSize: this.maxResponseSize
                 });
 
                 if (!response.ok) {
