@@ -906,6 +906,12 @@
             const sharedStore = webNamespace?.stores?.get(origin);
             if (sharedStore) sharedStore.clear();
 
+            // Delete the old encrypted findings before the active inspector
+            // performs its fresh DOM scan and persists newly discovered values.
+            await storage.deleteMetadata(
+                "sensitive-findings:" + origin
+            );
+
             for (const instance of manager.getActiveInstances()) {
                 if (instance?.constructor?.id === "WebStructureInspector") {
                     if (typeof instance.resetForRefresh === "function") {
@@ -924,10 +930,7 @@
                 }
             }
 
-            // This inspector stores its findings separately from the tree.
-            await storage.deleteMetadata(
-                "sensitive-findings:" + origin
-            );
+
 
             this.scannerQueue = [];
             this.nextScannerIndex = 0;
