@@ -349,7 +349,12 @@
                 for (const result of batchResults) {
                     if (!result) continue;
 
-                    if (result.status === 404) {
+                    if (
+                        result.status === 404 ||
+                        (result.status !== 200 && !result.record)
+                    ) {
+                        // Remove stale "verified" entries after any definitive
+                        // non-200 result, not only 404.
                         missing.push(result.url);
                     } else if (result.record) {
                         results.push(result.record);
