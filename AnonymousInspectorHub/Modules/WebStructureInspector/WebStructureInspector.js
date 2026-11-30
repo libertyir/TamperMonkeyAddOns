@@ -60,6 +60,7 @@
 
             this.operation = null;
             this.lastError = null;
+            this.siteIntelligenceUnsubscribe = null;
         }
 
         async loadDependency(filename) {
@@ -167,6 +168,23 @@
                 await this.store.load();
 
                 const siteIntelligence = Framework.SiteIntelligence;
+                if (this.siteIntelligenceUnsubscribe) {
+                    this.siteIntelligenceUnsubscribe();
+                    this.siteIntelligenceUnsubscribe = null;
+                }
+                if (siteIntelligence?.on) {
+                    this.siteIntelligenceUnsubscribe = siteIntelligence.on(
+                        "resource:scanned",
+                        event => {
+                            this.handleCentralResourceScanned(event).catch(error =>
+                                console.warn(
+                                    "[WebStructureInspector] Resource sync failed:",
+                                    error
+                                )
+                            );
+                        }
+                    );
+                }
 
                 if (!siteIntelligence || typeof siteIntelligence.getAllResources !== "function") {
                     throw new Error("Site Intelligence service is unavailable.");
@@ -258,6 +276,82 @@
 
                 throw error;
             }
+        }
+
+        async handleCentralResourceScanned(event) {
+            if (!this.store || !this.analyzer) return;
+
+            const data = event?.data || {};
+            const result = data.result || {};
+            const central = result.record || data.record || null;
+            const rawUrl = result.url || data.url || central?.url;
+
+            if (!rawUrl) return;
+
+            const semanticStatus =
+                result.semanticStatus ||
+                central?.semanticStatus ||
+                "unknown";
+
+            const status = result.status ?? central?.httpStatus ?? 0;
+            const rejected = new Set([
+                "not-found",
+                "soft-404",
+                "forbidden",
+                "soft-403",
+                "redirect",
+                "soft-redirect",
+                "authentication-required",
+                "invalid-content",
+                "http-error"
+            ]);
+
+            // Keep the tree synchronized with every completed central check.
+            // A previous observation/verified row must not survive a 404,
+            // redirect, denied response, or generic HTTP failure.
+            if (
+                status !== 200 ||
+                central?.httpStatus !== 200 ||
+                central?.status !== "accessible" ||
+                rejected.has(semanticStatus)
+            ) {
+                await this.store.remove(rawUrl);
+                this.uiManager?.refresh();
+                return;
+            }
+
+            let url;
+            try {
+                url = new URL(rawUrl);
+            } catch {
+                return;
+            }
+            if (url.origin !== location.origin) return;
+
+            const inferred = this.analyzer.analyze(
+                url.href,
+                "site-intelligence",
+                {
+                    contentType: central.contentType || null,
+                    size: central.contentLength || null
+                }
+            );
+            if (!inferred) return;
+
+            await this.store.upsertMany([{
+                ...inferred,
+                status: "verified",
+                httpStatus: 200,
+                contentType: central.contentType || null,
+                size: central.contentLength || null,
+                sources: central.sources || ["site-intelligence"],
+                tags: [...new Set([
+                    ...(inferred.tags || []),
+                    ...(central.tags || [])
+                ])]
+            }]);
+
+            this.uiManager?.refresh();
         }
 
         getMetadata() {
@@ -417,6 +511,11 @@
         destroy() {
             if (this.collector) {
                 this.collector.stop();
+            }
+
+            if (this.siteIntelligenceUnsubscribe) {
+                this.siteIntelligenceUnsubscribe();
+                this.siteIntelligenceUnsubscribe = null;
             }
 
             this.available = false;
