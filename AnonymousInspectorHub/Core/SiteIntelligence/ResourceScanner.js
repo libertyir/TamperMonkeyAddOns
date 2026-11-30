@@ -701,25 +701,10 @@
                 }
             }
 
+            // Central request contract: HEAD is preliminary only.
+            // Only an exact HTTP 200 is eligible for the content GET.
             const head = await this.request(url, "HEAD");
-
-            if (
-                head.status === 405 ||
-                head.status === 501
-            ) {
-                this.releaseResponse(head);
-
-                return this.processGetFallback(
-                    url,
-                    options
-                );
-            }
-
-            return this.processHeadResult(
-                url,
-                head,
-                options
-            );
+            return this.processHeadResult(url, head, options);
         }
 
         // --------------------------------------------------
@@ -733,40 +718,13 @@
                 const status = response.status;
                 const headers = response.headers;
 
-                if (status >= 200 && status < 300) {
-                    if (options.validateContent) {
-                        return this.processGet(url, options);
-                    }
-
-                    const classification = {
-                        semanticStatus: "unverified",
-                        confidence: 0,
-                        evidence: ["HEAD response only; response body was not validated."],
-                        finalUrl: response.url || url,
-                        redirected: false
-                    };
-
-                    return this.saveResult(
-                        url,
-                        {
-                            status: "accessible",
-                            httpStatus: status,
-                            contentType: headers["content-type"] || null,
-                            contentLength: this.parseLength(headers["content-length"]),
-                            headers,
-                            source: options.source,
-                            semanticStatus: classification.semanticStatus,
-                            responseClassification: classification
-                        },
-                        null
-                    );
+                if (status === 200) {
+                    return this.processGet(url, options);
                 }
 
-                return this.saveHttpFailure(
-                    url,
-                    response,
-                    options
-                );
+                // Every non-200 HEAD result is terminal. Do not issue GET,
+                // including for 3xx, 403, 404, 405, or 501.
+                return this.saveHttpFailure(url, response, options);
 
             } finally {
                 this.releaseResponse(response);
@@ -792,34 +750,28 @@
                 this.validateFinalUrl(response.url || url);
                 const status = response.status;
 
-                if (status < 200 || status >= 300) {
+                if (status !== 200) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
-                let content = "";
-                let contentComplete = false;
-
-                if (options.needContent || options.validateContent) {
-                    const result = await this.readLimited(
-                        response,
-                        options.maxContentSize
-                    );
-                    content = result.content;
-                    contentComplete = !result.truncated;
-                } else {
-                    await this.cancelResponse(response);
-                }
-
+                // The GET body is always inspected by the shared validator.
+                // It is returned to the module only when needContent is set.
+                const result = await this.readLimited(
+                    response,
+                    options.maxContentSize
+                );
+                const content = result.content;
+                const contentComplete = !result.truncated;
                 const headers = response.headers;
                 let classification = {
                     semanticStatus: "unknown",
                     confidence: 0,
-                    evidence: ["Response body could not be validated."],
+                    evidence: ["Response body could not be fully validated."],
                     finalUrl: response.url || url,
                     redirected: Boolean(response.url && response.url !== url)
                 };
 
-                if (options.validateContent && contentComplete) {
+                if (contentComplete) {
                     classification = await this.classifyResponseContent(
                         url,
                         response,
@@ -845,6 +797,7 @@
                 const validationStatus = {
                     "soft-404": "soft-not-found",
                     "soft-403": "soft-access-denied",
+                    "soft-redirect": "redirect",
                     "authentication-required": "authentication-required",
                     "invalid-content": "invalid-content"
                 }[classification.semanticStatus] || "accessible";
@@ -1236,6 +1189,34 @@
             }
 
             const normalized = this.normalizeResponseContent(content);
+
+            // A server may return HTTP 200 while embedding a redirect in HTML.
+            // Detect explicit browser navigation mechanisms before classifying
+            // ordinary page text or invoking a module-specific validator.
+            const embeddedRedirect =
+                /<meta\\b[^>]*http-equiv\\s*=\\s*["']?refresh["']?[^>]*>/i.test(content) ||
+                /(?:window|top|parent|document)\\s*\\.\\s*location(?:\\s*\\.\\s*(?:href|assign|replace))?\\s*(?:=|\\()/i.test(content) ||
+                /(?:window\\.)?location\\s*=\\s*["']https?:\\/\\//i.test(content) ||
+                /<script\\b[^>]*>[\\s\\S]{0,4000}(?:location\\.href|location\\.replace|location\\.assign|window\\.location)[\\s\\S]{0,4000}<\\/script>/i.test(content) ||
+                /<form\\b[^>]*\\b(?:action|target)\\s*=\\s*["']?_top/i.test(content);
+
+            if (response.url && response.url !== url) {
+                classification.semanticStatus = "soft-redirect";
+                classification.confidence = 1;
+                classification.evidence.push("Final response URL differs from the requested URL.");
+                classification.redirectUrl = response.url;
+                classification.redirected = true;
+                return classification;
+            }
+
+            if (embeddedRedirect) {
+                classification.semanticStatus = "soft-redirect";
+                classification.confidence = 0.94;
+                classification.evidence.push("Embedded HTML/JavaScript redirect mechanism detected.");
+                classification.redirected = true;
+                return classification;
+            }
+
             const headline = [
                 ...(content.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || []).slice(1),
                 ...(content.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || []).slice(1)
