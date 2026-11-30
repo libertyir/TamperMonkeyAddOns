@@ -142,6 +142,7 @@
                 ".env", ".gitignore", ".gitattributes", ".git-credentials",
                 ".htaccess", ".htpasswd", ".npmrc", ".pypirc", ".dockercfg",
                 "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials",
+                "config", "configuration", "settings",
                 "web.config", "local_settings.py", "wp-config.php"
             ]);
             const gitText = /\/\.git\/(?:config|head|description|packed-refs)$/i.test(path);
