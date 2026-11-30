@@ -742,9 +742,13 @@
                 if (
                     options.needContent &&
                     contentComplete &&
-                    classification.semanticStatus !== "soft-404" &&
-                    classification.semanticStatus !== "soft-403" &&
-                    classification.semanticStatus !== "invalid-content"
+                    ![
+                        "soft-404",
+                        "soft-403",
+                        "soft-redirect",
+                        "authentication-required",
+                        "invalid-content"
+                    ].includes(classification.semanticStatus)
                 ) {
                     await this.storeTemporaryContent(
                         url,
