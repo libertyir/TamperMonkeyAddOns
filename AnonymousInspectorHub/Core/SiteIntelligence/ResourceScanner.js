@@ -756,12 +756,12 @@
 
                 // The GET body is always inspected by the shared validator.
                 // It is returned to the module only when needContent is set.
-                const result = await this.readLimited(
+                const bodyRead = await this.readLimited(
                     response,
                     options.maxContentSize
                 );
-                const content = result.content;
-                const contentComplete = !result.truncated;
+                const content = bodyRead.content;
+                const contentComplete = !bodyRead.truncated;
                 const headers = response.headers;
                 let classification = {
                     semanticStatus: "unknown",
