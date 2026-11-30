@@ -157,11 +157,14 @@
             const contentType = String(
                 result.contentType || record.contentType || ""
             ).toLowerCase();
+            const content = typeof result.content === "string"
+                ? result.content
+                : "";
             const isText = /^(?:text\/|application\/(?:json|xml|javascript|x-javascript|x-yaml|yaml|graphql|sql))/i
                 .test(contentType) || (
                     !contentType &&
-                    !result.content.includes("\\u0000") &&
-                    !/[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(result.content)
+                    !content.includes("\\u0000") &&
+                    !/[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(content)
                 );
 
             if (!isText || !result.contentAvailable ||
