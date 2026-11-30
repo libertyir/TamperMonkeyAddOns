@@ -86,15 +86,47 @@
 
         async discoverPath(url, type, tags = [], source = "ds-store-crawler") {
             const service = Framework.SiteIntelligence;
-            await service.discoverMany([{
-                url: url.href || String(url),
+            const rawUrl = url.href || String(url);
+            const metadata = {
+                resourceType: type,
+                contentInspected: false,
+                crawlerMode: this.stats.mode
+            };
+            const discovered = await service.discoverMany([{
+                url: rawUrl,
                 source,
                 tags: ["ds-store-crawler", "not-fetched", ...tags],
-                metadata: {
-                    resourceType: type,
-                    contentInspected: false
-                }
+                metadata
             }]);
+
+            // Discovery events belong to Site Intelligence; mirror the
+            // resulting path into the WSI tree immediately as well.
+            const stores = globalThis.AnonymousInspectorWebStructure?.stores;
+            const store = stores?.get(location.origin);
+            const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
+            const treeRecord = analyzer
+                ? new analyzer().analyze(rawUrl, source, {
+                    status: "observed",
+                    contentType: null
+                })
+                : null;
+
+            if (store && treeRecord) {
+                treeRecord.status = "observed";
+                treeRecord.sources = [...new Set([
+                    ...(treeRecord.sources || []),
+                    source
+                ])];
+                treeRecord.tags = [...new Set([
+                    ...(treeRecord.tags || []),
+                    "ds-store-crawler",
+                    "not-fetched",
+                    ...tags
+                ])];
+                treeRecord.metadata = metadata;
+                await store.upsertMany([treeRecord]);
+            }
+
             this.stats.pathsAdded++;
         }
 
@@ -143,6 +175,26 @@
                     source: "DS_Store_Crawler"
                 }
             );
+            const stores = globalThis.AnonymousInspectorWebStructure?.stores;
+            const store = stores?.get(location.origin);
+            const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
+            if (store && analyzer) {
+                const treeRecord = new analyzer().analyze(
+                    url.href,
+                    "ds-store-crawler",
+                    { status: "verified", contentType }
+                );
+                if (treeRecord) {
+                    treeRecord.status = "verified";
+                    treeRecord.httpStatus = 200;
+                    treeRecord.tags = [...new Set([
+                        ...(treeRecord.tags || []),
+                        "ds-store-crawler",
+                        "text-content-inspected"
+                    ])];
+                    await store.upsertMany([treeRecord]);
+                }
+            }
             this.stats.textFiles++;
         }
 
@@ -169,6 +221,25 @@
             }
 
             this.stats.directoriesVerified++;
+            await this.discoverPath(
+                directoryUrl,
+                "directory",
+                ["directory", "directory-verified"]
+            );
+            const stores = globalThis.AnonymousInspectorWebStructure?.stores;
+            const store = stores?.get(location.origin);
+            if (store) {
+                const existing = store.get(directoryUrl.href);
+                if (existing) {
+                    existing.status = "verified";
+                    existing.httpStatus = 200;
+                    existing.tags = [...new Set([
+                        ...(existing.tags || []),
+                        "directory-verified"
+                    ])];
+                    await store.upsertMany([existing]);
+                }
+            }
             return true;
         }
 
