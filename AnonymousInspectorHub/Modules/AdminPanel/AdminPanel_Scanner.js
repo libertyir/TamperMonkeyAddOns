@@ -73,7 +73,7 @@
 
             // Read the response body so missing routes and access-denied pages
             // cannot be mistaken for a live administrative interface.
-            const responseData = await this.requestPage(target.url, "GET");
+            const responseData = await this.requestPage(target.url);
 
             if (!responseData || responseData.status < 200 || responseData.status >= 300) {
                 return null;
@@ -264,129 +264,22 @@
             ];
         }
 
-        requestPage(url, method = "GET") {
-            return new Promise((resolve, reject) => {
-                if (typeof GM_xmlhttpRequest !== "function") {
-                    // Fetch cannot reliably read a cross-origin admin subdomain
-                    // unless the target server explicitly allows CORS.
-                    if (new URL(url).origin !== location.origin) {
-                        reject(new Error(
-                            "Cross-origin request requires GM_xmlhttpRequest."
-                        ));
-                        return;
-                    }
-
-                    this.fetchPage(url, method).then(resolve).catch(reject);
-                    return;
-                }
-
-                GM_xmlhttpRequest({
-                    method: method,
-                    url: url,
-                    timeout: this.timeout,
-                    headers: {
-                        "Accept": "text/html"
-                    },
-                    onload: response => {
-                        if (
-                            !response.status ||
-                            response.status < 100 ||
-                            response.status >= 600
-                        ) {
-                            reject(new Error(
-                                "Invalid HTTP response status."
-                            ));
-                            return;
-                        }
-
-                        const finalUrl = response.finalUrl || url;
-
-                        try {
-                            if (!this.isAllowedHost(new URL(finalUrl).hostname)) {
-                                resolve(null);
-                                return;
-                            }
-                        } catch (error) {
-                            resolve(null);
-                            return;
-                        }
-
-                        const headers = response.responseHeaders || "";
-                        const contentTypeMatch = headers.match(
-                            /^content-type:\s*([^\r\n]+)/im
-                        );
-
-                        resolve({
-                            status: response.status,
-                            url: finalUrl,
-                            contentType: contentTypeMatch
-                                ? contentTypeMatch[1].trim()
-                                : "",
-                            html: method === "HEAD"
-                                ? ""
-                                : (response.responseText || "").substring(
-                                    0,
-                                    this.maxResponseSize
-                                )
-                        });
-                    },
-                    onerror: () => reject(
-                        new Error("Network request failed.")
-                    ),
-                    ontimeout: () => reject(
-                        new Error("Network request timed out.")
-                    )
-                });
+        async requestPage(url) {
+            const response = await Framework.SiteIntelligence.fetch(url, {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store"
             });
-        }
 
-        async fetchPage(url, method = "GET") {
-            const controller = new AbortController();
+            const finalUrl = new URL(response.url || url);
+            if (!this.isAllowedHost(finalUrl.hostname)) return null;
 
-            const timer = setTimeout(
-                () => controller.abort(),
-                this.timeout
-            );
-
-            try {
-                const response = await Framework.SiteIntelligence.fetch(url, {
-                    method: method,
-                    credentials: "same-origin",
-                    mode: "same-origin",
-                    redirect: "follow",
-                    cache: "no-store",
-                    signal: controller.signal
-                });
-
-                if (response.status < 100 || response.status >= 600) {
-                    throw new Error("Invalid HTTP response status.");
-                }
-
-                const finalUrl = new URL(response.url);
-
-                if (!this.isAllowedHost(finalUrl.hostname)) {
-                    return null;
-                }
-
-                const contentType =
-                    response.headers.get("content-type") || "";
-
-                const html = method === "HEAD"
-                    ? ""
-                    : (await response.text()).substring(
-                        0,
-                        this.maxResponseSize
-                    );
-
-                return {
-                    status: response.status,
-                    url: response.url,
-                    contentType: contentType,
-                    html: html
-                };
-            } finally {
-                clearTimeout(timer);
-            }
+            return {
+                status: response.status,
+                url: finalUrl.href,
+                contentType: response.headers.get("content-type") || "",
+                html: (await response.text()).substring(0, this.maxResponseSize)
+            };
         }
 
         getTargets() {
