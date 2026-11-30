@@ -444,9 +444,10 @@
                         }
 
                         if (await this.verifyDirectory(directoryUrl)) {
-                            if (mode === "tree") {
-                                await discoverRecursively(directoryUrl.href);
-                            }
+                            // Both modes recurse: "current" starts at the
+                            // selected DS_Store directory, while "tree"
+                            // starts at the origin root.
+                            await discoverRecursively(directoryUrl.href);
                         }
                     }
 
