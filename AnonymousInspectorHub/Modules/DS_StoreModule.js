@@ -31,6 +31,11 @@
                 path: "DS_Store/DS_Store_Viewer.js"
             },
             {
+                id: "DS_Store_Crawler",
+                type: "module",
+                path: "DS_Store/DS_Store_Crawler.js"
+            },
+            {
                 id: "DS_Store_Provider",
                 type: "provider",
                 path: "DS_Store/DS_Store_Provider.js"
