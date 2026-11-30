@@ -136,7 +136,7 @@
                 "yml", "yaml", "ini", "conf", "config", "cfg", "env", "log",
                 "sql", "css", "js", "mjs", "cjs", "php", "phtml", "py", "rb",
                 "pl", "sh", "bash", "zsh", "properties", "toml", "graphql",
-                "gql", "map", "lock"
+                "gql", "map", "lock", "pem", "key", "crt", "cer"
             ]);
             const knownTextNames = new Set([
                 ".env", ".gitignore", ".gitattributes", ".git-credentials",
