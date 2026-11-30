@@ -652,6 +652,9 @@
                 temporaryKeys.map(key => gm.deleteValue(key))
             );
 
+            // Soft-error response baselines are also per-site memory cache.
+            this.responseBaselines.clear();
+
             return temporaryKeys.length;
         }
 
