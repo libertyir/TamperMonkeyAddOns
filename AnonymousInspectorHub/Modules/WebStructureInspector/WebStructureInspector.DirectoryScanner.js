@@ -276,17 +276,28 @@
                     }))
                 );
 
-                const validation = await service.scanMany(
-                    entries.map(record => ({
-                        url: record.url,
-                        source: "WebStructureInspector.DirectoryScanner",
-                        needContent: false
-                    })),
-                    {
-                        source: "WebStructureInspector.DirectoryScanner",
-                        force: true
-                    }
-                );
+                const inspectionCandidates = entries
+                    .map(entry => ({
+                        entry,
+                        policy: this.module.analyzer.getInspectionPolicy(entry.url)
+                    }))
+                    .filter(item => item.policy.inspect);
+
+                const validation = inspectionCandidates.length
+                    ? await service.scanMany(
+                        inspectionCandidates.map(({ entry, policy }) => ({
+                            url: entry.url,
+                            source: "WebStructureInspector.DirectoryScanner",
+                            needContent: policy.needContent === true,
+                            validateContent: true,
+                            maxContentSize: 64 * 1024
+                        })),
+                        {
+                            source: "WebStructureInspector.DirectoryScanner",
+                            force: true
+                        }
+                    )
+                    : [];
 
                 const validatedByUrl = new Map(
                     validation.map(result => [result.url, result])
@@ -294,6 +305,16 @@
                 const missingUrls = [];
 
                 for (const entry of entries) {
+                    const policy = this.module.analyzer.getInspectionPolicy(entry.url);
+
+                    if (!policy.inspect) {
+                        // Archives, images, media and unknown extensions are
+                        // path-only resources. Do not issue even a HEAD request.
+                        entry.status = "observed";
+                        entry.tags.push("not-fetched");
+                        continue;
+                    }
+
                     const result = validatedByUrl.get(entry.url);
                     const record = result?.record;
 
@@ -316,10 +337,20 @@
                     }
 
                     if (record.status === "accessible" && record.httpStatus === 200) {
-                        entry.status = "verified";
+                        if (
+                            policy.kind === "text" &&
+                            (
+                                result.contentAvailable !== true ||
+                                !/^(?:text\/|application\/(?:json|xml|javascript|x-yaml|yaml))/i
+                                    .test(record.contentType || "")
+                            )
+                        ) {
+                            entry.status = "observed";
+                            entry.tags.push("content-not-inspected");
+                        } else {
+                            entry.status = "verified";
+                        }
                     } else {
-                        // Preserve explicit denial/redirect/HTTP-error state;
-                        // never label a non-200 response as a valid file.
                         entry.status = record.status || "unverified";
                     }
                 }
