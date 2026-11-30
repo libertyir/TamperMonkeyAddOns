@@ -160,8 +160,12 @@
 
         async fetchPage(rawUrl, redirectCount = 0) {
             const url = new URL(rawUrl);
+            const isCurrentHtmlDocument =
+                url.href === location.href &&
+                /html/i.test(document.contentType || "");
 
             if (!this.isAllowed(url)) return null;
+            if (!this.isPageUrl(url) && !isCurrentHtmlDocument) return null;
 
             const controller = new AbortController();
             const timeoutId = setTimeout(
