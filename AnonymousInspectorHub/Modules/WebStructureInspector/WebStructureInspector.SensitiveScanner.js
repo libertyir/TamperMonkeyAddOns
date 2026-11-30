@@ -279,6 +279,21 @@
                 };
             }
 
+            // A candidate is not a valid file merely because a record
+            // exists. Only an exact HTTP 200 with an accessible central
+            // validation may enter the sensitive-file tree.
+            if (
+                result.status !== 200 ||
+                central.status !== "accessible" ||
+                central.httpStatus !== 200
+            ) {
+                return {
+                    url: url.href,
+                    status: result.status,
+                    record: null
+                };
+            }
+
             const content = typeof result.content === "string"
                 ? result.content
                 : "";
