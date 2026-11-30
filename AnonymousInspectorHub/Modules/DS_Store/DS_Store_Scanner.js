@@ -63,6 +63,11 @@
                     );
                 }
 
+                const declaredSize = Number(validation.record.contentLength);
+                if (Number.isFinite(declaredSize) && declaredSize > 2 * 1024 * 1024) {
+                    throw new Error("The .DS_Store file exceeds the 2 MB safety limit.");
+                }
+
                 if (this.cancelled) {
                     throw new Error("DS_Store scan was cancelled.");
                 }
