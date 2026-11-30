@@ -440,7 +440,8 @@
                                 currentUrl: location.href,
                                 origin: location.origin,
                                 directoryUrl: scopeInfo.scope,
-                                scope: scopeInfo.scope
+                                scope: scopeInfo.scope,
+                                force: options.force === true
                             }
                         });
                     }
