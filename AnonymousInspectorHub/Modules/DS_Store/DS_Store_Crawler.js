@@ -338,8 +338,19 @@
                     this.stats.entriesFound++;
 
                     const extension = this.getExtension(name);
+                    const stores = globalThis.AnonymousInspectorWebStructure?.stores;
+                    const treeStore = stores?.get(location.origin);
+                    const knownTreeDirectory = treeStore?.get?.(
+                        new URL(url.href.endsWith("/") ? url.href : url.href + "/").href
+                    )?.type === "directory";
+
+                    // DS_Store names do not reliably encode file-vs-folder.
+                    // Never probe an ambiguous extensionless item: it may be
+                    // a binary file. Only known folder names or directories
+                    // already classified by WebStructure may be requested.
                     const isDirectoryCandidate =
-                        !extension || this.directoryNames.has(name.toLowerCase());
+                        this.directoryNames.has(name.toLowerCase()) ||
+                        knownTreeDirectory;
 
                     if (isDirectoryCandidate) {
                         const directoryUrl = new URL(url.href);
@@ -377,7 +388,9 @@
                             [
                                 this.binaryExtensions.has(extension)
                                     ? "binary-not-fetched"
-                                    : "unsupported-type"
+                                    : extension
+                                        ? "unsupported-type"
+                                        : "ambiguous-type-not-fetched"
                             ]
                         );
                         this.stats.unknown++;
