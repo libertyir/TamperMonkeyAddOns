@@ -214,9 +214,15 @@
 
                     const failedUrls = centralResources
                         .filter(record =>
-                            record.status !== "accessible" ||
-                            record.httpStatus !== 200 ||
-                            rejectedSemanticStatuses.has(record.semanticStatus)
+                            (
+                                record.validatedAt ||
+                                Number.isInteger(record.httpStatus)
+                            ) &&
+                            (
+                                record.status !== "accessible" ||
+                                record.httpStatus !== 200 ||
+                                rejectedSemanticStatuses.has(record.semanticStatus)
+                            )
                         )
                         .map(record => record.url);
 
