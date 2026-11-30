@@ -507,6 +507,18 @@
                     () => this.execute(() =>
                         this.module.runGrabber(this.currentDirectory)
                     )
+                ),
+                this.button(
+                    "DS_Store Crawl",
+                    () => this.execute(() =>
+                        this.module.runDSStoreCrawler("current")
+                    )
+                ),
+                this.button(
+                    "DS_Store Full Tree",
+                    () => this.execute(() =>
+                        this.module.runDSStoreCrawler("tree")
+                    )
                 )
             );
 
@@ -543,6 +555,22 @@
 
             toolbar.append(search, filter);
             rootElement.appendChild(toolbar);
+
+            if (this.module.dsStoreCrawlerResult) {
+                const result = this.module.dsStoreCrawlerResult;
+                rootElement.appendChild(
+                    this.el(
+                        "div",
+                        { className: "wsi-operation" },
+                        "DS_Store crawler: " +
+                            result.directoriesVisited + " directories, " +
+                            result.entriesFound + " unique entries, " +
+                            result.textFiles + " text files inspected, " +
+                            result.unknown + " path-only entries, " +
+                            result.invalid + " invalid responses."
+                    )
+                );
+            }
 
             if (this.module.operation) {
                 rootElement.appendChild(
