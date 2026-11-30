@@ -177,14 +177,15 @@
                 if (centralResources.length) {
                     const successfulResources = centralResources.filter(record =>
                         record.status === "accessible" &&
-                        record.httpStatus >= 200 &&
-                        record.httpStatus < 300
+                        record.httpStatus === 200 &&
+                        record.semanticStatus === "normal"
                     );
 
                     const failedUrls = centralResources
                         .filter(record =>
                             record.status !== "accessible" ||
-                            !(record.httpStatus >= 200 && record.httpStatus < 300)
+                            record.httpStatus !== 200 ||
+                            record.semanticStatus !== "normal"
                         )
                         .map(record => record.url);
 
