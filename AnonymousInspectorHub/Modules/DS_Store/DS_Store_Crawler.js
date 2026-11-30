@@ -482,7 +482,7 @@
                 visitedDirectories.add(directory);
                 this.stats.directoriesVisited++;
 
-                const parsed = await this.parseDirectory(directory, seedResult);
+                let parsed = await this.parseDirectory(directory, seedResult);
                 if (!parsed || !Array.isArray(parsed.records)) {
                     this.stats.directoriesWithoutStore++;
                     return;
@@ -540,6 +540,11 @@
                         childFiles.set(key, entry);
                     }
                 }
+
+                // Drop the full parser result before descending. The crawler
+                // keeps only the compact child maps needed for traversal.
+                parsed = null;
+                seedResult = null;
 
                 // Register and recurse into each child directory, but always
                 // stay under the originally selected root.
