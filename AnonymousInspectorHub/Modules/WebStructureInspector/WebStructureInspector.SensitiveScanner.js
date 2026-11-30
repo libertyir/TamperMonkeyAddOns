@@ -437,6 +437,9 @@
             }
 
             const candidateList = [...candidates.values()]
+                .filter(url =>
+                    this.module.analyzer.getInspectionPolicy(url.href).kind === "text"
+                )
                 .slice(0, this.maxCandidates);
 
             const inspected = await this.inspectCandidates(
