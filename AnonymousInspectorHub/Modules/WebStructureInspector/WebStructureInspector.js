@@ -61,7 +61,6 @@
             this.operation = null;
             this.lastError = null;
             this.siteIntelligenceUnsubscribe = null;
-            this.dsStoreCrawlerResult = null;
         }
 
         async loadDependency(filename) {
@@ -450,26 +449,6 @@
                 "grabber",
                 async () => {
                     await this.grabber.run(startUrl);
-                }
-            );
-        }
-
-        async runDSStoreCrawler(mode = "current") {
-            const normalizedMode = mode === "tree" ? "tree" : "current";
-            return this.executeOperation(
-                normalizedMode === "tree"
-                    ? "ds-store-tree-crawl"
-                    : "ds-store-current-crawl",
-                async () => {
-                    const result = await Framework.Scanners.start(
-                        "DS_Store_Crawler",
-                        {
-                            force: true,
-                            mode: normalizedMode,
-                            directoryUrl: this.currentDirectory
-                        }
-                    );
-                    this.dsStoreCrawlerResult = result || null;
                 }
             );
         }
