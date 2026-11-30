@@ -257,7 +257,7 @@ static providerId="Status_Provider";async init(context={}){const result=context&
                         result.status < 100 ||
                         result.status > 599 ||
                         typeof result.statusText !== "string" ||
-                        !["HEAD", "GET"].includes(result.method) ||
+                        result.method !== "GET" ||
                         typeof result.duration !== "number" ||
                         typeof result.contentType !== "string" ||
                         typeof result.contentLength !== "string" ||
