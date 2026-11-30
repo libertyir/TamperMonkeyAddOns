@@ -59,18 +59,15 @@
                 }
 
                 try {
-                    const response = await fetch(url.href, {
-                        method: "POST",
+                    // GraphQL introspection is a read-only query and can
+                    // be sent with GET, allowing the shared response validator
+                    // to reject HTTP/soft errors and embedded redirects first.
+                    url.searchParams.set("query", this.getIntrospectionQuery());
+
+                    const response = await Framework.SiteIntelligence.fetch(url.href, {
+                        method: "GET",
                         credentials: "same-origin",
-                        redirect: "follow",
-                        cache: "no-store",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "Accept": "application/json"
-                        },
-                        body: JSON.stringify({
-                            query: this.getIntrospectionQuery()
-                        })
+                        cache: "no-store"
                     });
 
                     if (
