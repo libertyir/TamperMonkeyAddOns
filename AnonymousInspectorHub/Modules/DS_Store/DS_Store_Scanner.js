@@ -64,8 +64,8 @@
                 }
 
                 const declaredSize = Number(validation.record.contentLength);
-                if (Number.isFinite(declaredSize) && declaredSize > 2 * 1024 * 1024) {
-                    throw new Error("The .DS_Store file exceeds the 2 MB safety limit.");
+                if (Number.isFinite(declaredSize) && declaredSize > 512 * 1024) {
+                    throw new Error("The .DS_Store file exceeds the 512 KB safety limit.");
                 }
 
                 if (this.cancelled) {
@@ -82,7 +82,7 @@
                 if (!buffer || buffer.byteLength < 36) {
                     throw new Error("The .DS_Store file is unavailable or too small.");
                 }
-                if (buffer.byteLength > 2 * 1024 * 1024) {
+                if (buffer.byteLength > 512 * 1024) {
                     throw new Error("The .DS_Store file exceeds the 2 MB safety limit.");
                 }
 
@@ -221,6 +221,7 @@
 
         collectRecords(ds) {
             const results = [];
+            const maxRecords = 2500;
             const body = ds.buddyAllocatorBody;
 
             if (!body || !body.directoryEntries || !body.directories) {
@@ -244,7 +245,7 @@
             const visited = new Set();
 
             const readBlock = block => {
-                if (!block || visited.has(block)) {
+                if (!block || visited.has(block) || results.length >= maxRecords) {
                     return;
                 }
 
@@ -252,6 +253,7 @@
 
                 if (Array.isArray(block.data)) {
                     for (const item of block.data) {
+                        if (results.length >= maxRecords) break;
                         if (item && item.record) {
                             const record = item.record;
                             const filename =
@@ -267,13 +269,13 @@
                             }
                         }
 
-                        if (item && item.block) {
+                        if (item && item.block && results.length < maxRecords) {
                             readBlock(item.block);
                         }
                     }
                 }
 
-                if (block.rightmostBlock) {
+                if (block.rightmostBlock && results.length < maxRecords) {
                     readBlock(block.rightmostBlock);
                 }
             };
