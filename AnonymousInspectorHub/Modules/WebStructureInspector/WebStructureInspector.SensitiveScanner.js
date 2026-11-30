@@ -242,8 +242,8 @@
 
             if (
                 result.status === 404 ||
-                (result.semanticStatus === "soft-404" &&
-                    (result.responseClassification?.confidence || 0) >= 0.9)
+                result.semanticStatus === "not-found" ||
+                result.semanticStatus === "soft-404"
             ) {
                 return {
                     url: url.href,
