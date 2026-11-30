@@ -52,7 +52,7 @@
             for (const path of paths) {
                 const url = new URL(path, base).href;
 
-                if (await this.checkHead(url)) {
+                if (await this.checkPage(url)) {
                     this.swaggerUrl = url;
                     this.available = true;
                     return;
@@ -60,7 +60,7 @@
             }
         }
 
-        async checkHead(url) {
+        async checkPage(url) {
             const controller = new AbortController();
 
             const timer = setTimeout(
