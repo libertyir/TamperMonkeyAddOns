@@ -158,7 +158,11 @@
                 result.contentType || record.contentType || ""
             ).toLowerCase();
             const isText = /^(?:text\/|application\/(?:json|xml|javascript|x-javascript|x-yaml|yaml|graphql|sql))/i
-                .test(contentType);
+                .test(contentType) || (
+                    !contentType &&
+                    !result.content.includes("\\u0000") &&
+                    !/[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(result.content)
+                );
 
             if (!isText || !result.contentAvailable ||
                 typeof result.content !== "string") {
@@ -382,8 +386,12 @@
                         continue;
                     }
 
-                    if (this.binaryExtensions.has(extension) ||
-                        !this.textExtensions.has(extension)) {
+                    const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
+                    const policy = analyzer
+                        ? new analyzer().getInspectionPolicy(url.href)
+                        : { kind: "unknown", inspect: false };
+
+                    if (!["text", "page"].includes(policy.kind)) {
                         const recordType = this.binaryExtensions.has(extension)
                             ? "binary"
                             : "file";
