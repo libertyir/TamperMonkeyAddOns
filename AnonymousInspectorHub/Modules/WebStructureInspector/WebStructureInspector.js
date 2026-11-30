@@ -377,6 +377,21 @@
             };
         }
 
+        async resetForRefresh() {
+            if (this.collector) this.collector.stop();
+            if (this.directoryScanner) this.directoryScanner.stop?.();
+            if (this.grabber) this.grabber.stop?.();
+
+            if (this.store) {
+                await this.store.clear();
+            }
+
+            this.operation = null;
+            this.lastError = null;
+            this.available = true;
+            this.uiManager?.refresh();
+        }
+
         destroy() {
             if (this.collector) {
                 this.collector.stop();
