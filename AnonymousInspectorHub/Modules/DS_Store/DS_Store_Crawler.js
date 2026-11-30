@@ -259,50 +259,6 @@
             this.stats.textFiles++;
         }
 
-        async verifyDirectory(url) {
-            const directoryUrl = new URL(url.href);
-            if (!directoryUrl.pathname.endsWith("/")) {
-                directoryUrl.pathname += "/";
-            }
-
-            const result = await Framework.SiteIntelligence.scan(
-                directoryUrl.href,
-                {
-                    source: "DS_Store_Crawler.Directory",
-                    force: true,
-                    needContent: false,
-                    validateContent: true,
-                    maxContentSize: 16 * 1024
-                }
-            );
-
-            if (!this.isValidResult(result)) {
-                this.stats.directoryProbeFailures++;
-                return false;
-            }
-
-            this.stats.directoriesVerified++;
-            await this.discoverPath(
-                directoryUrl,
-                "directory",
-                ["directory", "directory-verified"]
-            );
-            const stores = globalThis.AnonymousInspectorWebStructure?.stores;
-            const store = stores?.get(location.origin);
-            if (store) {
-                const existing = store.get(new URL(directoryUrl.href).pathname);
-                if (existing) {
-                    existing.status = "verified";
-                    existing.httpStatus = 200;
-                    existing.tags = [...new Set([
-                        ...(existing.tags || []).filter(tag => tag !== "not-fetched"),
-                        "directory-verified"
-                    ])];
-                    await this.saveTreeRecord(existing);
-                }
-            }
-            return true;
-        }
 
         async parseDirectory(directoryUrl, seedResult = null) {
             if (this.cancelled) return null;
