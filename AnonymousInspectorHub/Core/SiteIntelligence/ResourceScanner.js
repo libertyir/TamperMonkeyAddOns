@@ -753,6 +753,7 @@
                             httpStatus: status,
                             contentType: headers["content-type"] || null,
                             contentLength: this.parseLength(headers["content-length"]),
+                            headers,
                             source: options.source,
                             semanticStatus: classification.semanticStatus,
                             responseClassification: classification
@@ -831,7 +832,8 @@
                     options.needContent &&
                     contentComplete &&
                     classification.semanticStatus !== "soft-404" &&
-                    classification.semanticStatus !== "soft-403"
+                    classification.semanticStatus !== "soft-403" &&
+                    classification.semanticStatus !== "invalid-content"
                 ) {
                     await this.storeTemporaryContent(
                         url,
@@ -854,6 +856,7 @@
                         httpStatus: status,
                         contentType: headers["content-type"] || null,
                         contentLength: this.parseLength(headers["content-length"]),
+                        headers,
                         source: options.source,
                         semanticStatus: classification.semanticStatus,
                         responseClassification: classification
@@ -924,6 +927,7 @@
                     httpStatus: status,
                     contentType: response.headers?.["content-type"] || null,
                     contentLength: this.parseLength(response.headers?.["content-length"]),
+                    headers: response.headers || {},
                     source: options.source,
                     semanticStatus,
                     responseClassification: classification
