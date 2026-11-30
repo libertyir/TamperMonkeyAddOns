@@ -282,25 +282,55 @@
                         source: "WebStructureInspector.DirectoryScanner",
                         needContent: false
                     })),
-                    { source: "WebStructureInspector.DirectoryScanner" }
+                    {
+                        source: "WebStructureInspector.DirectoryScanner",
+                        force: true
+                    }
                 );
 
                 const validatedByUrl = new Map(
                     validation.map(result => [result.url, result])
                 );
+                const missingUrls = [];
 
                 for (const entry of entries) {
                     const result = validatedByUrl.get(entry.url);
-                    if (result?.record) {
-                        entry.status = result.record.status === "accessible"
-                            ? "verified"
-                            : result.record.status;
-                        entry.httpStatus = result.record.httpStatus;
-                        entry.contentType = result.record.contentType || null;
+                    const record = result?.record;
+
+                    if (!record) {
+                        entry.status = "unverified";
+                        continue;
+                    }
+
+                    entry.httpStatus = record.httpStatus;
+                    entry.contentType = record.contentType || null;
+
+                    if (
+                        record.httpStatus === 404 ||
+                        record.status === "not-found"
+                    ) {
+                        missingUrls.push(entry.url);
+                        continue;
+                    }
+
+                    if (record.status === "accessible" && record.httpStatus === 200) {
+                        entry.status = "verified";
+                    } else {
+                        // Preserve explicit denial/redirect/HTTP-error state;
+                        // never label a non-200 response as a valid file.
+                        entry.status = record.status || "unverified";
                     }
                 }
 
-                await this.module.store.upsertMany(discovered);
+                if (missingUrls.length) {
+                    await this.module.store.removeMany(missingUrls);
+                }
+
+                const currentDiscovered = [
+                    directoryRecord,
+                    ...entries.filter(entry => !missingUrls.includes(entry.url))
+                ];
+                await this.module.store.upsertMany(currentDiscovered);
 
                 return {
                     directory: finalUrl.href,
