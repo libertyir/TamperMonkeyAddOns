@@ -33,7 +33,7 @@
 
             this.allowedMethods =
                 new Set(
-                    options.allowedMethods || ["GET", "HEAD"]
+                    options.allowedMethods || ["GET"]
                 );
 
             this.requestCount = 0;
@@ -438,11 +438,8 @@
             });
         }
 
-        async head(url, options = {}) {
-            return this.request(url, {
-                ...options,
-                method: "HEAD"
-            });
+        async head() {
+            throw new Error("HEAD requests are disabled. Use GET through the shared request pipeline.");
         }
 
         // ==================================================
