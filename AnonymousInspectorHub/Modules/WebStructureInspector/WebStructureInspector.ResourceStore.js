@@ -99,6 +99,10 @@
         }
 
         async load() {
+            // This map is shared by origin; never retain data when no
+            // persisted snapshot exists (especially after Refresh).
+            this.records.clear();
+
             const saved = await this.Framework.Storage.getMetadata(
                 this.storageKey
             );
@@ -110,8 +114,6 @@
             ) {
                 return;
             }
-
-            this.records.clear();
 
             for (const record of saved.records.slice(-this.maxRecords)) {
                 this.loadRecord(record);
@@ -299,6 +301,12 @@
                 );
             }
 
+            return true;
+        }
+
+        async clear() {
+            this.records.clear();
+            await this.Framework.Storage.deleteMetadata(this.storageKey);
             return true;
         }
 
