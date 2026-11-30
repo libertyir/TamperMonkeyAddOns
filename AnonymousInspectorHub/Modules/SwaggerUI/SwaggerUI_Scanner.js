@@ -96,10 +96,6 @@
                     return false;
                 }
 
-                if (!response.ok) {
-                    return false;
-                }
-
                 const contentType = (
                     response.headers.get("content-type") || ""
                 ).toLowerCase();
