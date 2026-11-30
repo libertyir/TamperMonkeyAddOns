@@ -254,6 +254,18 @@
             }
 
             if (
+                result.semanticStatus === "soft-redirect" ||
+                result.semanticStatus === "redirect"
+            ) {
+                return {
+                    url: url.href,
+                    status: 302,
+                    semanticStatus: "redirect",
+                    record: null
+                };
+            }
+
+            if (
                 result.status === 403 ||
                 result.semanticStatus === "soft-403" ||
                 result.semanticStatus === "authentication-required"
