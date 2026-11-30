@@ -482,12 +482,23 @@
                     if (method !== "GET") {
                         throw new Error("Site Intelligence module requests must use GET.");
                     }
-                    const result = await factory.invoke("siteIntelligenceScan", [url, {
+                    const scanOptions = {
                         needContent: true,
                         validateContent: true,
                         source: "Module",
                         force: true
-                    }]);
+                    };
+                    if (Number.isFinite(requestOptions.maxContentSize)) {
+                        scanOptions.maxContentSize = Math.min(
+                            2 * 1024 * 1024,
+                            Math.max(1024, Math.floor(requestOptions.maxContentSize))
+                        );
+                    }
+
+                    const result = await factory.invoke(
+                        "siteIntelligenceScan",
+                        [url, scanOptions]
+                    );
 
                     const semanticStatus =
                         result.semanticStatus ||
