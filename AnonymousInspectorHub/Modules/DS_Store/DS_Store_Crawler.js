@@ -181,16 +181,8 @@
                 return;
             }
 
-            // Site Intelligence emits resource:content for the sensitive-data
-            // inspector; this explicit publish also covers cached/empty bodies.
-            Framework.SiteIntelligence.publishContent(
-                url.href,
-                result.content,
-                {
-                    contentType,
-                    source: "DS_Store_Crawler"
-                }
-            );
+            // Site Intelligence already emitted resource:content for the
+            // sensitive-data inspector as part of the successful scan.
             const stores = globalThis.AnonymousInspectorWebStructure?.stores;
             const store = stores?.get(location.origin);
             const analyzer = globalThis.AnonymousInspectorWebStructure?.ResourceAnalyzer;
@@ -395,14 +387,13 @@
                         : { kind: "unknown", inspect: false };
 
                     if (!["text", "page"].includes(policy.kind)) {
-                        const recordType = this.binaryExtensions.has(extension)
-                            ? "binary"
-                            : "file";
+                        const isBinary = policy.kind === "binary";
+                        const recordType = isBinary ? "binary" : "file";
                         await this.discoverPath(
                             url,
                             recordType,
                             [
-                                this.binaryExtensions.has(extension)
+                                isBinary
                                     ? "binary-not-fetched"
                                     : extension
                                         ? "unsupported-type"
