@@ -30,12 +30,12 @@
                 return false;
             }
 
-            if (/^\\s*(?:<!doctype\\s+html|<html|<head|<body)/i.test(content)) {
+            if (/^\s*(?:<!doctype\s+html|<html|<head|<body)/i.test(content)) {
                 return false;
             }
 
-            return content.split(/\\r?\\n/).some(line =>
-                /^\\s*(?:export\\s+)?[A-Za-z_][A-Za-z0-9_]*\\s*=/.test(line)
+            return content.split(/\r?\n/).some(line =>
+                /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=/.test(line)
             );
         }
 
