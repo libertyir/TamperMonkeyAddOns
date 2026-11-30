@@ -65,14 +65,7 @@
         }
 
         async checkUrl(url) {
-            let result = await this.request(url, "HEAD");
-
-            // Some servers do not support HEAD.
-            if (result.status === 405 || result.status === 501) {
-                result = await this.request(url, "GET");
-            }
-
-            return result;
+            return this.request(url, "GET");
         }
 
         async request(url, method) {
