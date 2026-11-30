@@ -663,49 +663,9 @@
         // --------------------------------------------------
 
         async processResource(url, options) {
-            if (!options.force && options.needContent) {
-                const temporary = await this.getTemporaryContent(url);
-                if (temporary) {
-                    const cachedRecord = await this.repository.get(url);
-                    return { url, source: "temporary-cache", status: cachedRecord?.httpStatus ?? 200, record: cachedRecord, content: temporary.content, contentAvailable: true, contentType: temporary.contentType };
-                }
-            }
-
-            const previous = await this.repository.get(url);
-
-            if (!options.force && previous) {
-                const valid = this.repository.isFresh(
-                    previous,
-                    "validation",
-                    options.ttl
-                );
-
-                const hasFreshContentValidation =
-                    previous.semanticStatus &&
-                    previous.semanticStatus !== "unverified" &&
-                    previous.responseClassification;
-
-                if (
-                    valid &&
-                    !options.needContent &&
-                    (!options.validateContent || hasFreshContentValidation)
-                ) {
-                    return {
-                        url,
-                        source: "cache",
-                        status: previous.httpStatus,
-                        semanticStatus: previous.semanticStatus || "unverified",
-                        responseClassification: previous.responseClassification || null,
-                        record: previous,
-                        content: null,
-                        contentAvailable: false,
-                        contentValidated: Boolean(hasFreshContentValidation)
-                    };
-                }
-            }
-
-            // Central request contract: HEAD is preliminary only.
-            // Only an exact HTTP 200 is eligible for the content GET.
+            // Every resource validation must reach the network. Cached records
+            // and temporary bodies are storage optimizations only; they must
+            // never bypass the HEAD gate or hide a newly returned 404/403.
             const head = await this.request(url, "HEAD");
             return this.processHeadResult(url, head, options);
         }
