@@ -176,19 +176,22 @@
             );
 
             try {
-                const response = await fetch(url.href, {
-                    method: "GET",
-                    credentials:
-                        url.origin === location.origin
-                            ? "same-origin"
-                            : "omit",
-                    redirect: "manual",
-                    cache: "no-store",
-                    signal: controller.signal,
-                    headers: {
-                        "Accept": "text/html"
-                    }
-                });
+                const response = url.origin === location.origin
+                    ? await Framework.SiteIntelligence.fetch(url.href, {
+                        method: "GET",
+                        credentials: "same-origin",
+                        cache: "no-store"
+                    })
+                    : await fetch(url.href, {
+                        method: "GET",
+                        credentials: "omit",
+                        redirect: "manual",
+                        cache: "no-store",
+                        signal: controller.signal,
+                        headers: {
+                            "Accept": "text/html"
+                        }
+                    });
 
                 if ([301, 302, 303, 307, 308].includes(response.status)) {
                     const locationHeader = response.headers.get("location");
@@ -222,8 +225,10 @@
 
                 if (!/text\/html/i.test(contentType)) return null;
 
-                const html = await this.readLimited(response);
-                if (!html) return null;
+                const html = await response.text();
+                if (!html || new TextEncoder().encode(html).byteLength > this.maxPageSize) {
+                    throw new Error("Page response is empty or exceeds the maximum allowed size.");
+                }
 
                 // Grabber uses its own bounded fetch pipeline, so explicitly
                 // publish the fetched page to the shared sensitive-data monitor.
