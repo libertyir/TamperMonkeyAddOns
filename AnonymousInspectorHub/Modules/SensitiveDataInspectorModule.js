@@ -339,6 +339,23 @@
             this.panelRoot = fresh;
         }
 
+        async resetForRefresh() {
+            // Drain pending writes first so an older snapshot cannot be
+            // recreated after its metadata key has been deleted.
+            await this.persistPromise.catch(() => {});
+            this.findingsByPage.clear();
+            await Framework.Storage.deleteMetadata(this.storageKey);
+
+            if (this.running) {
+                this.scanPage();
+            } else {
+                this.refreshPanel();
+            }
+
+            await this.persistPromise.catch(() => {});
+            return true;
+        }
+
         startMonitoring() {
             if (this.running) return;
             this.running = true;
