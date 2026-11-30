@@ -1194,11 +1194,9 @@
             // Detect explicit browser navigation mechanisms before classifying
             // ordinary page text or invoking a module-specific validator.
             const embeddedRedirect =
-                /<meta\\b[^>]*http-equiv\\s*=\\s*["']?refresh["']?[^>]*>/i.test(content) ||
-                /(?:window|top|parent|document)\\s*\\.\\s*location(?:\\s*\\.\\s*(?:href|assign|replace))?\\s*(?:=|\\()/i.test(content) ||
-                /(?:window\\.)?location\\s*=\\s*["']https?:\\/\\//i.test(content) ||
-                /<script\\b[^>]*>[\\s\\S]{0,4000}(?:location\\.href|location\\.replace|location\\.assign|window\\.location)[\\s\\S]{0,4000}<\\/script>/i.test(content) ||
-                /<form\\b[^>]*\\b(?:action|target)\\s*=\\s*["']?_top/i.test(content);
+                /<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/i.test(content) ||
+                /(?:window|top|parent|document)\s*\.\s*location(?:\s*\.\s*(?:href|assign|replace))?\s*(?:=|\()/i.test(content) ||
+                /<script\b[^>]*>[\s\S]{0,4000}(?:location\s*\.\s*(?:replace|assign)\s*\(|(?:window\s*\.\s*)?location(?:\s*\.\s*href)?\s*=\s*["'])[\s\S]{0,4000}<\/script>/i.test(content)
 
             if (response.url && response.url !== url) {
                 classification.semanticStatus = "soft-redirect";
