@@ -118,8 +118,11 @@
                 return /^(?:text\/|application\/(?:json|xml|javascript|x-javascript|x-yaml|yaml|sql))/i
                     .test(contentType);
             }
-            return !text.includes("\\u0000") &&
-                !/[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(text);
+            return !Array.from(text).some(character => {
+                const code = character.charCodeAt(0);
+                return code === 0 ||
+                    (code < 32 && ![9, 10, 13].includes(code));
+            });
         }
 
         hasSensitiveContent(name, contentType, text) {
