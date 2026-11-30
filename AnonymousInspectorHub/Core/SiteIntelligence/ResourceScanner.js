@@ -1264,29 +1264,8 @@
                 }
             }
 
-            if (classification.semanticStatus === "normal") {
-                try {
-                    const accepted = await options.moduleValidator({
-                        url,
-                        content,
-                        contentType,
-                        status: response.status,
-                        finalUrl
-                    });
-                    if (accepted === false) {
-                        classification.semanticStatus = "invalid-content";
-                        classification.confidence = 0.9;
-                        classification.evidence.push("Module-specific content validator rejected the response.");
-                    } else {
-                        classification.evidence.push("Module-specific content validator accepted the response.");
-                    }
-                } catch (error) {
-                    classification.semanticStatus = "unknown";
-                    classification.confidence = 0.25;
-                    classification.evidence.push("Module-specific content validator failed: " +
-                        (error?.message || String(error)));
-                }
-            }
+            // Module-specific content validation belongs to the caller.
+            // This layer only rejects generic HTTP/error/redirect responses.
 
             if (!classification.evidence.length) {
                 classification.evidence.push("Text response received; no generic error signature detected.");
