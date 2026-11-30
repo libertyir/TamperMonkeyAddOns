@@ -1258,7 +1258,7 @@
                 classification.evidence.push("Access-denied language detected near the start of HTTP 2xx content.");
             }
 
-            const notFound = /(?:404\s*(?:not found|error)|page not found|resource not found|file not found|the requested url was not found|the page you requested could not be found|no route matches)/i.test(headline + " " + leadingText);
+            const notFound = /(?:\b404\b[\s\S]{0,80}\b(?:not found|error)\b|\b(?:not found|error)\b[\s\S]{0,80}\b404\b|\bnot found\b|no route matches)/i.test(headline + " " + leadingText);
             if (notFound && classification.semanticStatus === "normal") {
                 classification.semanticStatus = "soft-404";
                 classification.confidence = 0.86;
