@@ -506,6 +506,8 @@
                         "authentication-required"
                     ].includes(semanticStatus)) {
                         responseStatus = 403;
+                    } else if (semanticStatus === "soft-redirect" || semanticStatus === "redirect") {
+                        responseStatus = 302;
                     } else if (semanticStatus === "invalid-content") {
                         responseStatus = 422;
                     }
@@ -535,6 +537,7 @@
                         statusText: ({
                             403: "Forbidden",
                             404: "Not Found",
+                            302: "Found",
                             422: "Unprocessable Content"
                         })[responseStatus] || "",
                         url: result.responseClassification?.finalUrl || result.url || String(url),
