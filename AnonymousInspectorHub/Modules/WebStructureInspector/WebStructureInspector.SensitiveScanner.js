@@ -113,6 +113,15 @@
             );
         }
 
+        isTextContent(contentType, text) {
+            if (contentType) {
+                return /^(?:text\/|application\/(?:json|xml|javascript|x-javascript|x-yaml|yaml|sql))/i
+                    .test(contentType);
+            }
+            return !text.includes("\\u0000") &&
+                !/[\\u0001-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(text);
+        }
+
         hasSensitiveContent(name, contentType, text) {
             const lower = name.toLowerCase();
 
@@ -219,6 +228,16 @@
         }
 
         async inspectFile(url, mode) {
+            const policy = this.module.analyzer.getInspectionPolicy(url.href);
+            if (policy.kind !== "text") {
+                return {
+                    url: url.href,
+                    status: 0,
+                    skipped: true,
+                    record: null
+                };
+            }
+
             const service = Framework.SiteIntelligence;
 
             if (!service || typeof service.scan !== "function") {
@@ -304,6 +323,7 @@
                 (mode === "content" || mode === "both") &&
                 result.contentAvailable &&
                 content &&
+                this.isTextContent(contentType, content) &&
                 !this.isHtml(contentType, content)
             );
 
@@ -347,7 +367,7 @@
                 );
 
                 for (const result of batchResults) {
-                    if (!result) continue;
+                    if (!result || result.skipped) continue;
 
                     if (
                         result.status === 404 ||
