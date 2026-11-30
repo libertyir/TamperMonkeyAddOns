@@ -63,6 +63,69 @@
                     "Directory metadata extracted from the exposed DS_Store file."
             });
 
+            const crawlerSection = Framework.createElement("section", {
+                style: "margin:12px 0;padding:10px;border:1px solid #555;border-radius:6px"
+            });
+            const crawlerTitle = Framework.createElement("h3", {
+                textContent: "Safe directory crawler"
+            });
+            const crawlerInfo = Framework.createElement("p", {
+                textContent:
+                    "Inspect small text files only. Archives, images, media and unknown files are added as paths without requesting their contents."
+            });
+            const crawlerStatus = Framework.createElement("p", {
+                textContent: "Crawler is idle."
+            });
+            const runCurrent = Framework.createElement("button", {
+                type: "button",
+                textContent: "Scan this directory"
+            });
+            const runTree = Framework.createElement("button", {
+                type: "button",
+                textContent: "Scan all WebStructure directories"
+            });
+
+            const runCrawler = async mode => {
+                runCurrent.disabled = true;
+                runTree.disabled = true;
+                crawlerStatus.textContent = "Crawler is running...";
+                try {
+                    const result = await Framework.Scanners.start(
+                        "DS_Store_Crawler",
+                        {
+                            force: true,
+                            mode,
+                            directoryUrl: this.result.directoryUrl
+                        }
+                    );
+                    crawlerStatus.textContent = result
+                        ? "Completed: " + result.directoriesVisited +
+                            " directories, " + result.entriesFound +
+                            " unique entries, " + result.textFiles +
+                            " text files inspected, " + result.unknown +
+                            " path-only entries, " + result.invalid +
+                            " invalid responses."
+                        : "No crawler result was returned.";
+                } catch (error) {
+                    crawlerStatus.textContent =
+                        "Crawler failed: " + (error.message || String(error));
+                } finally {
+                    runCurrent.disabled = false;
+                    runTree.disabled = false;
+                }
+            };
+
+            runCurrent.addEventListener("click", () => runCrawler("current"));
+            runTree.addEventListener("click", () => runCrawler("tree"));
+            crawlerSection.append(
+                crawlerTitle,
+                crawlerInfo,
+                runCurrent,
+                document.createTextNode(" "),
+                runTree,
+                crawlerStatus
+            );
+
             const fileLink = Framework.createElement("a", {
                 href: this.result.fileUrl,
                 target: "_blank",
@@ -154,6 +217,7 @@
             container.append(
                 heading,
                 description,
+                crawlerSection,
                 fileLink,
                 document.createTextNode(" "),
                 copyButton,
