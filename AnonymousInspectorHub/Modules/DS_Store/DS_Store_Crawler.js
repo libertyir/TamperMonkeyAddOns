@@ -76,7 +76,7 @@
             await service.discoverMany([{
                 url: rawUrl,
                 source,
-                tags: ["ds-store-crawler", "not-fetched", ...tags],
+                tags: ["ds-store-crawler", ...tags],
                 metadata
             }]);
 
@@ -93,6 +93,14 @@
                 : null;
 
             if (store && treeRecord) {
+                if (type === "directory") {
+                    treeRecord.type = "directory";
+                } else if (
+                    ["file", "binary"].includes(type) &&
+                    treeRecord.type === "endpoint"
+                ) {
+                    treeRecord.type = type;
+                }
                 treeRecord.status = "observed";
                 treeRecord.sources = [...new Set([
                     ...(treeRecord.sources || []),
@@ -176,6 +184,11 @@
                 if (treeRecord) {
                     treeRecord.status = "verified";
                     treeRecord.httpStatus = 200;
+                    treeRecord.metadata = {
+                        crawlerMode: this.stats.mode,
+                        contentInspected: true,
+                        contentType
+                    };
                     treeRecord.tags = [...new Set([
                         ...(treeRecord.tags || []),
                         "ds-store-crawler",
@@ -223,7 +236,7 @@
                     existing.status = "verified";
                     existing.httpStatus = 200;
                     existing.tags = [...new Set([
-                        ...(existing.tags || []),
+                        ...(existing.tags || []).filter(tag => tag !== "not-fetched"),
                         "directory-verified"
                     ])];
                     await store.upsertMany([existing]);
@@ -374,6 +387,7 @@
                             url,
                             recordType,
                             [
+                                "not-fetched",
                                 isBinary
                                     ? "binary-not-fetched"
                                     : extension
