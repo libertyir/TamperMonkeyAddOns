@@ -43,7 +43,7 @@
                     fileUrl,
                     {
                         source: "DS_Store_Scanner",
-                        force: true,
+                        force: false,
                         needContent: false,
                         validateContent: true,
                         maxContentSize: 16 * 1024
