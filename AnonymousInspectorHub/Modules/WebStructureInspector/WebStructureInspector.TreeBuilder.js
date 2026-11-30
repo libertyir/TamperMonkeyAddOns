@@ -85,6 +85,38 @@
 
             rootNode.status = "root";
 
+            // Precompute paths that are proven directories. Any discovered
+            // file (including binary/media assets) proves every parent path
+            // is a directory, independent of record order.
+            const provenDirectories = new Set(["/"]);
+
+            for (const record of records) {
+                if (!record || typeof record.path !== "string") continue;
+                if (!record.path.startsWith("/")) continue;
+
+                const segments = record.path.split("/").filter(Boolean);
+                if (!segments.length || segments.some(segment =>
+                    segment === "." ||
+                    segment === ".." ||
+                    segment.includes("\\\\")
+                )) continue;
+
+                const type = record.type || "endpoint";
+                const provesDirectory = type === "directory" ||
+                    this.isFileType(type);
+                if (!provesDirectory) continue;
+
+                let parentPath = "";
+                for (let i = 0; i < segments.length - 1; i++) {
+                    parentPath += "/" + segments[i];
+                    provenDirectories.add(parentPath);
+                }
+
+                if (type === "directory") {
+                    provenDirectories.add("/" + segments.join("/"));
+                }
+            }
+
             for (const record of records) {
                 if (!record || typeof record.path !== "string") continue;
                 if (!record.path.startsWith("/")) continue;
@@ -113,11 +145,14 @@
                     currentPath += "/" + segment;
 
                     const isLast = i === segments.length - 1;
-                    const nodeType = isLast
-                        ? terminalType
-                        : (terminalIsFile || terminalIsDirectory
-                            ? "directory"
-                            : "endpoint");
+                    const isProvenDirectory = provenDirectories.has(currentPath);
+                    const nodeType = isProvenDirectory
+                        ? "directory"
+                        : isLast
+                            ? terminalType
+                            : (terminalIsFile || terminalIsDirectory
+                                ? "directory"
+                                : "endpoint");
 
                     let child = current.children.get(segment);
 
@@ -151,8 +186,19 @@
                     }
 
                     if (isLast) {
-                        child.type = terminalType;
+                        // An endpoint record must never downgrade a directory
+                        // already proven by a descendant file or directory.
+                        if (!provenDirectories.has(currentPath)) {
+                            child.type = terminalType;
+                        } else {
+                            child.type = "directory";
+                        }
+
                         this.mergeNode(child, record);
+
+                        if (child.type === "directory") {
+                            if (!child.url.endsWith("/")) child.url += "/";
+                        }
                     }
 
                     current = child;
