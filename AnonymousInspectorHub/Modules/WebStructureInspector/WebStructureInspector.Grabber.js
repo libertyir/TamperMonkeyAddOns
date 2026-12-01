@@ -169,8 +169,38 @@
                 requestedDocumentUrl.href === currentDocumentUrl.href &&
                 /html/i.test(document.contentType || "");
 
-            if (!this.isAllowed(url)) return null;
-            if (!this.isPageUrl(url) && !isCurrentHtmlDocument) return null;
+            if (!this.isAllowed(url)) {
+                throw new Error("Page is outside the configured Grabber scope.");
+            }
+
+            // The current tab already has the authoritative HTML document.
+            // Re-fetching it can fail on redirects, anti-bot rules, or a
+            // non-HTML response despite the page being visibly rendered.
+            if (isCurrentHtmlDocument) {
+                const currentUrl = new URL(location.href);
+                currentUrl.hash = "";
+                const links = this.extractLinks(document, currentUrl.href);
+                const resources = this.extractResources(document, currentUrl.href);
+
+                Framework.SiteIntelligence?.publishContent?.(
+                    currentUrl.href,
+                    document.documentElement?.outerHTML || "",
+                    {
+                        source: "WebStructureInspector.Grabber",
+                        contentType: document.contentType || "text/html"
+                    }
+                );
+
+                return {
+                    url: currentUrl.href,
+                    links,
+                    resources
+                };
+            }
+
+            if (!this.isPageUrl(url)) {
+                throw new Error("URL is not classified as an HTML page or directory.");
+            }
 
             const controller = new AbortController();
             const timeoutId = setTimeout(
@@ -184,7 +214,7 @@
                     credentials: url.origin === location.origin
                         ? "same-origin"
                         : "omit",
-                    redirect: "manual",
+                    redirect: "follow",
                     cache: "no-store",
                     signal: controller.signal,
                     headers: {
@@ -192,37 +222,22 @@
                     }
                 });
 
-                if ([301, 302, 303, 307, 308].includes(response.status)) {
-                    const locationHeader = response.headers.get("location");
-                    response.body?.cancel().catch(() => {});
-                    if (!locationHeader || redirectCount >= 5) return null;
-
-                    let redirectedUrl;
-                    try {
-                        redirectedUrl = new URL(locationHeader, url.href);
-                    } catch {
-                        return null;
-                    }
-
-                    if (!this.isAllowed(redirectedUrl)) return null;
-                    return this.fetchPage(redirectedUrl.href, redirectCount + 1);
-                }
-
-                if (
-                    response.type === "opaqueredirect" ||
-                    !response.ok
-                ) {
-                    return null;
+                if (!response.ok) {
+                    throw new Error("Page request failed with HTTP " + response.status);
                 }
 
                 const finalUrl = new URL(response.url || url.href);
 
-                if (!this.isAllowed(finalUrl)) return null;
+                if (!this.isAllowed(finalUrl)) {
+                    throw new Error("Redirected page is outside the configured Grabber scope.");
+                }
 
                 const contentType =
                     response.headers.get("content-type") || "";
 
-                if (!/text\/html/i.test(contentType)) return null;
+                if (!/text\/html/i.test(contentType)) {
+                    throw new Error("Response is not HTML (Content-Type: " + (contentType || "missing") + ").");
+                }
 
                 const html = await this.readLimited(response);
                 if (!html) {
