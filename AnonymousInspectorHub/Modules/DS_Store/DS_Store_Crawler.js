@@ -462,151 +462,150 @@
                 return true;
             };
 
-            // Depth-first: parse this directory's .DS_Store, build its child
-            // list, then completely visit each child before the next sibling.
-            // The only network target used for directory discovery is
-            // <child-directory>/.DS_Store; the directory URL is never fetched.
-            const visitDirectory = async (directoryUrl, seedResult = null) => {
-                if (this.cancelled) {
-                    return;
-                }
+            // Iterative depth-first traversal. A single stack replaces recursive
+            // async calls, so parent directory frames and their temporary maps
+            // are not retained while descendants are being processed.
+            const directoryStack = [{
+                url: root,
+                seedResult: context.seedResult || null
+            }];
 
-                const directory = this.normalizeDirectory(directoryUrl);
-                if (!this.isWithinRoot(directory, root)) return;
+            while (directoryStack.length && !this.cancelled) {
+                const current = directoryStack.pop();
+                const directory = this.normalizeDirectory(current.url);
+
+                if (!this.isWithinRoot(directory, root)) continue;
                 if (visitedDirectories.has(directory)) {
                     this.stats.duplicates++;
-                    return;
+                    continue;
                 }
 
                 visitedDirectories.add(directory);
                 this.stats.directoriesVisited++;
 
-                let parsed = await this.parseDirectory(directory, seedResult);
-                if (!parsed || !Array.isArray(parsed.records)) {
-                    this.stats.directoriesWithoutStore++;
-                    return;
-                }
+                const childDirectoryUrls = [];
 
-                this.stats.directoriesWithStore++;
-                if (parsed === seedResult) this.stats.cachedStoresUsed++;
+                {
+                    let parsed = await this.parseDirectory(
+                        directory,
+                        current.seedResult || null
+                    );
 
-                await this.registerDsStoreFile(directory, parsed);
+                    if (!parsed || !Array.isArray(parsed.records)) {
+                        this.stats.directoriesWithoutStore++;
+                        continue;
+                    }
 
-                const webChildren = this.getWebStructureChildren(directory);
-                const childDirectories = new Map();
-                const childFiles = new Map();
+                    this.stats.directoriesWithStore++;
+                    if (parsed === current.seedResult) {
+                        this.stats.cachedStoresUsed++;
+                    }
 
-                // WebStructure is authoritative for entries it has already
-                // classified as direct child directories/files.
-                for (const [key, entry] of webChildren.directories) {
-                    childDirectories.set(key, entry);
-                }
-                for (const [key, entry] of webChildren.files) {
-                    childFiles.set(key, entry);
-                }
+                    await this.registerDsStoreFile(directory, parsed);
 
-                // DS_Store names are merged with WebStructure. Known dot
-                // directories (e.g. .git) and extensionless names are treated
-                // as directory candidates. Names with extensions are files.
-                for (const item of parsed.records) {
-                    const name = String(item.name || "").trim();
-                    const url = this.makeEntryUrl(directory, name);
-                    if (!url) continue;
+                    const webChildren = this.getWebStructureChildren(directory);
+                    const childDirectories = new Map(webChildren.directories);
+                    const childFiles = new Map(webChildren.files);
 
-                    this.stats.entriesFound++;
-                    const key = url.pathname;
-                    const entry = {
-                        name,
-                        url,
-                        property: String(item.property || "")
-                    };
+                    // Merge DS_Store entries with paths already classified by
+                    // WebStructure. Unknown names with extensions remain files.
+                    for (const item of parsed.records) {
+                        const name = String(item.name || "").trim();
+                        const url = this.makeEntryUrl(directory, name);
+                        if (!url) continue;
 
-                    if (
-                        webChildren.directories.has(key) ||
-                        this.directoryNames.has(name.toLowerCase()) ||
-                        !this.getExtension(name)
-                    ) {
-                        const folderUrl = new URL(url.href);
-                        if (!folderUrl.pathname.endsWith("/")) {
-                            folderUrl.pathname += "/";
+                        this.stats.entriesFound++;
+                        const key = url.pathname;
+                        const entry = {
+                            name,
+                            url,
+                            property: String(item.property || "")
+                        };
+
+                        if (
+                            webChildren.directories.has(key) ||
+                            this.directoryNames.has(name.toLowerCase()) ||
+                            !this.getExtension(name)
+                        ) {
+                            const folderUrl = new URL(url.href);
+                            if (!folderUrl.pathname.endsWith("/")) {
+                                folderUrl.pathname += "/";
+                            }
+                            childDirectories.set(folderUrl.pathname, {
+                                ...entry,
+                                url: folderUrl
+                            });
+                            childFiles.delete(key);
+                        } else if (!childFiles.has(key)) {
+                            childFiles.set(key, entry);
                         }
-                        childDirectories.set(folderUrl.pathname, {
-                            ...entry,
-                            url: folderUrl
-                        });
-                        childFiles.delete(key);
-                    } else if (!childFiles.has(key)) {
-                        childFiles.set(key, entry);
-                    }
-                }
-
-                // Drop the full parser result before descending. The crawler
-                // keeps only the compact child maps needed for traversal.
-                parsed = null;
-                seedResult = null;
-
-                // Register and recurse into each child directory, but always
-                // stay under the originally selected root.
-                for (const [key, child] of childDirectories) {
-                    if (this.cancelled) break;
-
-                    const childUrl = new URL(child.url.href);
-                    if (!childUrl.pathname.endsWith("/")) {
-                        childUrl.pathname += "/";
-                    }
-                    if (!this.isWithinRoot(childUrl.href, root)) continue;
-
-                    await addPath(
-                        childUrl,
-                        "directory",
-                        ["directory", "ds-store-directory-candidate"]
-                    );
-
-                    // Recurse only by requesting the child's .DS_Store.
-                    // No GET/validation is performed against childUrl itself.
-                    await visitDirectory(childUrl.href);
-                }
-
-                // Queue file paths only. In discover-only mode they are added
-                // to WebStructure but never validated or downloaded.
-                for (const [key, child] of childFiles) {
-                    if (this.cancelled || discoveredPaths.size >= this.maxEntries) {
-                        break;
                     }
 
-                    const fileUrl = child.url instanceof URL
-                        ? new URL(child.url.href)
-                        : new URL(child.url, directory);
-                    if (!this.isWithinRoot(fileUrl.href, root)) continue;
+                    // Queue files now; content validation remains a distinct
+                    // second phase after discovery of all reachable folders.
+                    for (const [key, child] of childFiles) {
+                        if (this.cancelled ||
+                            discoveredPaths.size >= this.maxEntries) break;
 
-                    const added = await addPath(
-                        fileUrl,
-                        this.getExtension(child.name || fileUrl.pathname)
-                            ? "file"
-                            : (child.record?.type === "binary" ? "binary" : "file"),
-                        [
-                            "ds-store-entry",
+                        const fileUrl = child.url instanceof URL
+                            ? new URL(child.url.href)
+                            : new URL(child.url, directory);
+                        if (!this.isWithinRoot(fileUrl.href, root)) continue;
+
+                        const added = await addPath(
+                            fileUrl,
                             this.getExtension(child.name || fileUrl.pathname)
-                                ? "awaiting-file-inspection"
-                                : "web-structure-file"
-                        ]
-                    );
+                                ? "file"
+                                : (child.record?.type === "binary" ? "binary" : "file"),
+                            [
+                                "ds-store-entry",
+                                this.getExtension(child.name || fileUrl.pathname)
+                                    ? "awaiting-file-inspection"
+                                    : "web-structure-file"
+                            ]
+                        );
 
-                    if (added) {
-                        const existing = child.record || null;
-                        filesToInspect.set(fileUrl.pathname, {
-                            name: child.name || fileUrl.pathname.split("/").pop(),
-                            url: fileUrl,
-                            existingStatus: existing?.status || null,
-                            existingHttpStatus: existing?.httpStatus ?? null
-                        });
+                        if (added) {
+                            const existing = child.record || null;
+                            filesToInspect.set(fileUrl.pathname, {
+                                name: child.name || fileUrl.pathname.split("/").pop(),
+                                url: fileUrl,
+                                existingStatus: existing?.status || null,
+                                existingHttpStatus: existing?.httpStatus ?? null
+                            });
+                        }
                     }
-                }
-            };
 
-            // The root's already-open .DS_Store is passed as seedResult.
-            // It is never fetched again. The traversal cannot visit its parent.
-            await visitDirectory(root, context.seedResult || null);
+                    // Keep only URL strings in the traversal stack, not parser
+                    // records, WebStructure records, or child-entry objects.
+                    for (const child of childDirectories.values()) {
+                        if (this.cancelled) break;
+                        const childUrl = new URL(child.url.href);
+                        if (!childUrl.pathname.endsWith("/")) {
+                            childUrl.pathname += "/";
+                        }
+                        if (!this.isWithinRoot(childUrl.href, root)) continue;
+
+                        await addPath(
+                            childUrl,
+                            "directory",
+                            ["directory", "ds-store-directory-candidate"]
+                        );
+                        childDirectoryUrls.push(childUrl.href);
+                    }
+
+                    parsed = null;
+                    current.seedResult = null;
+                }
+
+                // Reverse push preserves the previous depth-first sibling order.
+                for (let i = childDirectoryUrls.length - 1; i >= 0; i--) {
+                    directoryStack.push({
+                        url: childDirectoryUrls[i],
+                        seedResult: null
+                    });
+                }
+            }
 
             // Validation is deliberately a separate second phase. It starts
             // only after every reachable child .DS_Store has been processed.
