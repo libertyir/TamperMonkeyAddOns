@@ -59,7 +59,7 @@
                 const candidates = new Set();
                 for (const pattern of patterns) {
                     let match;
-                    while ((match = pattern.exec(content)) && candidates.size < 1000) {
+                    while ((match = pattern.exec(content))) {
                         candidates.add((match[1] || match[0]).replace(/[),;]+$/, ""));
                     }
                 }
@@ -92,8 +92,11 @@
             const record = this.module.analyzer.analyze(url.href, "grabber");
             if (!record) return {};
 
-            if (!["text", "page", "directory"].includes(policy.kind)) {
-                record.tags = [...new Set([...(record.tags || []), "grabber-reviewed", "content-not-fetched"])];
+            // Binary resources are the only tree entries excluded from
+            // content inspection. Unknown/extensionless URLs are still sent
+            // through the central scanner instead of being silently skipped.
+            if (policy.kind === "binary") {
+                record.tags = [...new Set([...(record.tags || []), "grabber-reviewed", "binary-skipped", "content-not-fetched"])];
                 return { record };
             }
 
