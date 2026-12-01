@@ -513,7 +513,7 @@
                 this.button(
                     "Grabber",
                     () => this.execute(() =>
-                        this.module.runGrabber(this.currentDirectory)
+                        this.module.runGrabber(location.href)
                     )
                 )
             );
