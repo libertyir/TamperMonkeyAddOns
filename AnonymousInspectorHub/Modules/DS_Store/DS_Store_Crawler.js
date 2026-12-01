@@ -10,7 +10,6 @@
         constructor() {
             super();
             this.cancelled = false;
-            this.maxDirectories = 100;
             this.maxEntries = 2000;
             this.maxTextSize = 64 * 1024;
             this.directoryNames = new Set([
@@ -468,7 +467,7 @@
             // The only network target used for directory discovery is
             // <child-directory>/.DS_Store; the directory URL is never fetched.
             const visitDirectory = async (directoryUrl, seedResult = null) => {
-                if (this.cancelled || visitedDirectories.size >= this.maxDirectories) {
+                if (this.cancelled) {
                     return;
                 }
 
@@ -549,8 +548,7 @@
                 // Register and recurse into each child directory, but always
                 // stay under the originally selected root.
                 for (const [key, child] of childDirectories) {
-                    if (this.cancelled ||
-                        visitedDirectories.size >= this.maxDirectories) break;
+                    if (this.cancelled) break;
 
                     const childUrl = new URL(child.url.href);
                     if (!childUrl.pathname.endsWith("/")) {
@@ -652,8 +650,7 @@
                 ...this.stats,
                 discoveryOrder: "depth-first",
                 inspectionOrder: mode === "inspect" ? "after-discovery" : "disabled",
-                limitReached: visitedDirectories.size >= this.maxDirectories ||
-                    discoveredPaths.size >= this.maxEntries,
+                limitReached: discoveredPaths.size >= this.maxEntries,
                 cancelled: this.cancelled,
                 completedAt: new Date().toISOString()
             };
