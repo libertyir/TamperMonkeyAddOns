@@ -160,8 +160,13 @@
 
         async fetchPage(rawUrl, redirectCount = 0) {
             const url = new URL(rawUrl);
+            const currentDocumentUrl = new URL(location.href);
+            currentDocumentUrl.hash = "";
+            const requestedDocumentUrl = new URL(url.href);
+            requestedDocumentUrl.hash = "";
+
             const isCurrentHtmlDocument =
-                url.href === location.href &&
+                requestedDocumentUrl.href === currentDocumentUrl.href &&
                 /html/i.test(document.contentType || "");
 
             if (!this.isAllowed(url)) return null;
@@ -174,23 +179,18 @@
             );
 
             try {
-                const response = url.origin === location.origin
-                    ? await Framework.SiteIntelligence.fetch(url.href, {
-                        method: "GET",
-                        credentials: "same-origin",
-                        cache: "no-store",
-                        maxContentSize: this.maxPageSize
-                    })
-                    : await fetch(url.href, {
-                        method: "GET",
-                        credentials: "omit",
-                        redirect: "manual",
-                        cache: "no-store",
-                        signal: controller.signal,
-                        headers: {
-                            "Accept": "text/html"
-                        }
-                    });
+                const response = await fetch(url.href, {
+                    method: "GET",
+                    credentials: url.origin === location.origin
+                        ? "same-origin"
+                        : "omit",
+                    redirect: "manual",
+                    cache: "no-store",
+                    signal: controller.signal,
+                    headers: {
+                        "Accept": "text/html"
+                    }
+                });
 
                 if ([301, 302, 303, 307, 308].includes(response.status)) {
                     const locationHeader = response.headers.get("location");
@@ -224,11 +224,9 @@
 
                 if (!/text\/html/i.test(contentType)) return null;
 
-                const html = url.origin === location.origin
-                    ? await response.text()
-                    : await this.readLimited(response);
-                if (!html || new TextEncoder().encode(html).byteLength > this.maxPageSize) {
-                    throw new Error("Page response is empty or exceeds the maximum allowed size.");
+                const html = await this.readLimited(response);
+                if (!html) {
+                    throw new Error("Page response is empty.");
                 }
 
                 // Grabber uses its own bounded fetch pipeline, so explicitly
