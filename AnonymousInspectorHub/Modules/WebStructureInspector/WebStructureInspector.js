@@ -212,17 +212,25 @@
                     );
 
                     const failedUrls = centralResources
-                        .filter(record =>
-                            (
-                                record.validatedAt ||
-                                Number.isInteger(record.httpStatus)
-                            ) &&
-                            (
-                                record.status !== "accessible" ||
-                                record.httpStatus !== 200 ||
-                                rejectedSemanticStatuses.has(record.semanticStatus)
-                            )
-                        )
+                        .filter(record => {
+                            const isForbiddenDirectory =
+                                record.httpStatus === 403 &&
+                                (
+                                    record.metadata?.resourceType === "directory" ||
+                                    this.store.get(record.url)?.type === "directory"
+                                );
+
+                            return !isForbiddenDirectory &&
+                                (
+                                    record.validatedAt ||
+                                    Number.isInteger(record.httpStatus)
+                                ) &&
+                                (
+                                    record.status !== "accessible" ||
+                                    record.httpStatus !== 200 ||
+                                    rejectedSemanticStatuses.has(record.semanticStatus)
+                                );
+                        })
                         .map(record => record.url);
 
                     if (failedUrls.length) {
@@ -320,9 +328,43 @@
                 "http-error"
             ]);
 
-            // Keep the tree synchronized with every completed central check.
-            // A previous observation/verified row must not survive a 404,
-            // redirect, denied response, or generic HTTP failure.
+            // A 403 on a directory means directory browsing is forbidden,
+            // not that the directory is absent. Preserve it as a known folder.
+            const existing = this.store.get(rawUrl);
+            const isDirectory =
+                central?.metadata?.resourceType === "directory" ||
+                existing?.type === "directory" ||
+                new URL(rawUrl, location.href).pathname.endsWith("/");
+
+            if (
+                status === 403 &&
+                central?.httpStatus === 403 &&
+                isDirectory
+            ) {
+                const directoryRecord = this.analyzer.analyze(
+                    rawUrl,
+                    "site-intelligence",
+                    { status: "observed" }
+                );
+                if (directoryRecord) {
+                    directoryRecord.type = "directory";
+                    directoryRecord.status = "browsing-disabled";
+                    directoryRecord.httpStatus = 403;
+                    directoryRecord.directoryListing = false;
+                    directoryRecord.tags = [...new Set([
+                        ...(directoryRecord.tags || []),
+                        "directory",
+                        "directory-browsing-disabled",
+                        "http-403"
+                    ])];
+                    await this.store.upsertMany([directoryRecord]);
+                }
+                this.uiManager?.refresh();
+                return;
+            }
+
+            // 404 means the resource is missing. Other denied/invalid
+            // responses are not treated as successful resources.
             if (
                 status !== 200 ||
                 central?.httpStatus !== 200 ||
