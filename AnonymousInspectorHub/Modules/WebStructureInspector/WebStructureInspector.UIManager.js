@@ -111,6 +111,7 @@
             }
 
             if (this.hasSensitive(node)) return "Sensitive Type";
+            if ((node.tags || []).includes("directory-browsing-disabled")) return "Browsing Disabled (403)";
             if ((node.tags || []).includes("directory-listing")) return "Directory Listing";
             if (node.type === "endpoint" || node.type === "web-address" || node.type === "route") return "Web Address";
             if (node.type === "page") return "Web Page";
@@ -128,6 +129,7 @@
             }
 
             if (this.hasSensitive(node)) return "wsi-warning";
+            if ((node.tags || []).includes("directory-browsing-disabled")) return "wsi-warning";
             if (node.status === "confirmed") return "wsi-success";
             if (node.status === "verified") return "wsi-success";
             if (node.status === "guessed") return "wsi-info";
