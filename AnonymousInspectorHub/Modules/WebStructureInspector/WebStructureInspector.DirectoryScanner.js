@@ -202,6 +202,38 @@
                     maxContentSize: this.maxResponseSize
                 });
 
+                if (response.status === 403) {
+                    // HTTP 403 means the directory exists but listing access is
+                    // denied. Keep it in the tree; it is not a missing resource.
+                    const record = this.module.analyzer.analyze(
+                        directoryUrl.href,
+                        "directory-scan",
+                        { status: "observed" }
+                    );
+
+                    if (record) {
+                        record.type = "directory";
+                        record.status = "browsing-disabled";
+                        record.httpStatus = 403;
+                        record.directoryListing = false;
+                        record.tags = [...new Set([
+                            ...(record.tags || []),
+                            "directory",
+                            "directory-browsing-disabled",
+                            "http-403"
+                        ])];
+                        await this.module.store.upsertMany([record]);
+                    }
+
+                    return {
+                        directory: directoryUrl.href,
+                        entries: 0,
+                        httpStatus: 403,
+                        listingEnabled: false,
+                        scannedAt: new Date().toISOString()
+                    };
+                }
+
                 if (!response.ok) {
                     throw new Error("Directory request returned HTTP " + response.status);
                 }
