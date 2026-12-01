@@ -242,10 +242,84 @@
         }
 
         render() {
-            const root = Framework.createElement("section", {
-                id: "aih-sensitive-inspector",
-                style: "color:#ddd;font:13px sans-serif;max-height:70vh;overflow:auto"
-            });
+            // Render inside Shadow DOM so host-page styles (including
+            // global color, button, font and background rules) cannot leak in.
+            const root = document.createElement("section");
+            root.id = "aih-sensitive-inspector";
+            root.style.cssText = [
+                "all:initial",
+                "display:block",
+                "color-scheme:dark",
+                "background:#111827",
+                "color:#e5e7eb",
+                "font:13px/1.5 Arial,sans-serif",
+                "max-height:70vh",
+                "overflow:auto",
+                "contain:content",
+                "isolation:isolate"
+            ].join(";");
+            const shadow = root.attachShadow({ mode: "open" });
+            const style = document.createElement("style");
+            style.textContent = `
+                :host {
+                    all: initial !important;
+                    display: block !important;
+                    color-scheme: dark !important;
+                    background: #111827 !important;
+                    color: #e5e7eb !important;
+                    font: 13px/1.5 Arial, sans-serif !important;
+                    max-height: 70vh !important;
+                    overflow: auto !important;
+                    contain: content !important;
+                    isolation: isolate !important;
+                }
+                *, *::before, *::after {
+                    box-sizing: border-box !important;
+                    font-family: Arial, sans-serif !important;
+                    color: #e5e7eb !important;
+                    text-shadow: none !important;
+                }
+                button {
+                    appearance: none !important;
+                    background: #374151 !important;
+                    color: #ffffff !important;
+                    border: 1px solid #6b7280 !important;
+                    border-radius: 5px !important;
+                    padding: 6px 10px !important;
+                    font: 13px/1.4 Arial, sans-serif !important;
+                    cursor: pointer !important;
+                }
+                button:hover { background: #4b5563 !important; }
+                button:focus-visible {
+                    outline: 2px solid #60a5fa !important;
+                    outline-offset: 2px !important;
+                }
+                details, summary, p, div, span, code {
+                    color: #e5e7eb !important;
+                }
+                details {
+                    background: #1f2937 !important;
+                    border: 1px solid #4b5563 !important;
+                    border-radius: 5px !important;
+                    padding: 8px !important;
+                    margin: 8px !important;
+                }
+                summary { cursor: pointer !important; }
+                code {
+                    display: block !important;
+                    background: #030712 !important;
+                    border: 1px solid #374151 !important;
+                    border-radius: 4px !important;
+                    padding: 8px !important;
+                    margin-top: 6px !important;
+                    white-space: pre-wrap !important;
+                    overflow-wrap: anywhere !important;
+                }
+            `;
+            shadow.appendChild(style);
+            const panel = document.createElement("div");
+            panel.style.cssText = "display:block!important;background:#111827!important;color:#e5e7eb!important;padding:8px!important;font:13px/1.5 Arial,sans-serif!important;";
+            shadow.appendChild(panel);
             const header = Framework.createElement("div", {
                 style: "display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#181818;padding:10px;z-index:2"
             });
@@ -273,7 +347,7 @@
                 if (this.running) this.scanPage();
             });
             header.append(state, toggle, clear);
-            root.appendChild(header);
+            panel.appendChild(header);
 
             const total = [...this.findingsByPage.values()]
                 .reduce((sum, records) => sum + records.size, 0);
@@ -283,7 +357,7 @@
                     : "No matching secrets or credentials found on this page yet."
             });
             summary.style.padding = "0 10px";
-            root.appendChild(summary);
+            panel.appendChild(summary);
 
             for (const [pageUrl, records] of [...this.findingsByPage.entries()].reverse()) {
                 const group = Framework.createElement("details", {
@@ -321,7 +395,7 @@
                     row.append(meta, value, reveal);
                     group.appendChild(row);
                 }
-                root.appendChild(group);
+                panel.appendChild(group);
             }
             this.panelRoot = root;
             return root;
