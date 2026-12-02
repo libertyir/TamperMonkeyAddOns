@@ -958,6 +958,13 @@
             "required": false
         },
         {
+            "id": "Modules_ApiAnalyzerModule",
+            "path": "Modules/ApiAnalyzerModule.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Settings_CloudStorageUI",
             "path": "Settings/CloudStorageUI.js",
             "version": "1.0.0",
@@ -1033,6 +1040,13 @@
             "version": "1.0.0",
             "type": "javascript",
             "required": true
+        },
+        {
+            "id": "Modules_APIAnalyzer_NetworkMonitor",
+            "path": "Modules/APIAnalyzer/APIAnalyzer.NetworkMonitor.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
         }
     ]
 }
