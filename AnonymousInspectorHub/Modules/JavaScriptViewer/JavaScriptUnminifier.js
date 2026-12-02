@@ -1,10 +1,10 @@
-(function (root) {
+(function (root, Framework) {
     "use strict";
 
     const VERSION = "1.0.0";
     const KEY_PREFIX = "aih_js_unminified:v1:";
 
-    function sha256(value) {
+    async function sha256(value) {
         const bytes = new TextEncoder().encode(String(value));
         const digest = await crypto.subtle.digest("SHA-256", bytes);
         return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -152,5 +152,12 @@
         static isMinified(source) { return isMinified(source); }
     }
 
+    class JavaScriptUnminifierModule extends Framework.BaseModule {
+        static id = "JavaScriptUnminifier";
+        async init() { this.available = true; }
+        render() { return null; }
+    }
+
     root.AnonymousInspectorJavaScriptUnminifier = JavaScriptUnminifier;
-})(globalThis);
+    Framework.register(JavaScriptUnminifierModule.id, JavaScriptUnminifierModule);
+})(globalThis, Framework);
