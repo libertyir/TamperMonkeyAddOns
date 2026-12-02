@@ -287,10 +287,11 @@
         }
 
         getSensitive() {
+            // The Sensitive Data view is for confirmed findings only.
+            // Filename/type heuristics remain visible as tree metadata, but
+            // must not open a file in the findings viewer without a finding.
             return this.getAll().filter(record =>
-                (record.tags || []).some(tag =>
-                    tag.startsWith("sensitive")
-                )
+                (record.tags || []).includes("sensitive-confirmed")
             );
         }
 
