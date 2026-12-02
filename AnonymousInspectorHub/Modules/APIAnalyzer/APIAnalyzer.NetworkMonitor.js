@@ -160,7 +160,8 @@
 
         getSafeUrl(url) {
             const safe = new URL(url.href);
-            const params = [...safe.searchParams.entries()];
+            const params = [];
+            safe.searchParams.forEach((value, name) => params.push([name, value]));
             safe.search = "";
             for (const [name, value] of params) {
                 safe.searchParams.append(name, this.redact(name, value));
@@ -169,10 +170,11 @@
         }
 
         getQueryParams(url) {
-            return [...url.searchParams.entries()].map(([name, value]) => ({
-                name,
-                value: this.redact(name, value)
-            }));
+            const params = [];
+            url.searchParams.forEach((value, name) => {
+                params.push({ name, value: this.redact(name, value) });
+            });
+            return params;
         }
 
         capture(details) {
