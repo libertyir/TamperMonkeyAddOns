@@ -174,7 +174,11 @@
                 ? extensionMatch[1].toLowerCase()
                 : "";
 
-            const isDirectory = path.endsWith("/") || name === "/";
+            // A trailing slash is URL syntax, not proof of a physical
+            // directory. Extensionless routes such as /about/ are commonly
+            // served as pages; only explicit directory scanners/listings may
+            // promote a record to the directory type.
+            const isDirectory = path === "/";
             const pageExtensions = new Set([
                 "html", "htm", "php", "phtml", "asp", "aspx",
                 "jsp", "jspx", "do", "action", "cfm", "shtml"
