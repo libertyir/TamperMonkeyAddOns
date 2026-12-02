@@ -261,6 +261,15 @@
                     max-height:65vh;
                 }
 
+                .wsi-api-results {
+                    margin:12px 0;
+                    padding:9px;
+                    border:1px solid rgba(105,168,223,.35);
+                    border-radius:6px;
+                    overflow-wrap:anywhere;
+                }
+                .wsi-api-results code { font-family:monospace; }
+                .wsi-muted { opacity:.7; }
                 .wsi-error {
                     color:#ff7777;
                     margin:8px 0;
@@ -515,6 +524,10 @@
                     () => this.execute(() =>
                         this.module.runGrabber(location.href)
                     )
+                ),
+                this.button(
+                    "API Discovery",
+                    () => this.execute(() => this.module.runAPIDiscovery())
                 )
             );
 
@@ -578,6 +591,34 @@
                         className: "wsi-operation"
                     }, details.join("\n"))
                 );
+            }
+
+            const apiResults = this.module.apiInspector?.getResults?.() || [];
+            if (apiResults.length) {
+                const apiPanel = this.el("section", { className: "wsi-api-results" });
+                apiPanel.appendChild(this.el("strong", {},
+                    "API / Data Exchange Findings: " + apiResults.length));
+                for (const item of apiResults) {
+                    const row = this.el("div", { className: "wsi-node-row" });
+                    row.append(
+                        this.el("span", { className: "wsi-tag wsi-info" }, item.method),
+                        this.el("code", { title: item.source + (item.line ? ":" + item.line : "") },
+                            item.endpoint),
+                        this.el("span", { className: "wsi-muted" },
+                            item.kind + " · " + item.confidence +
+                            (item.line ? " · line " + item.line : ""))
+                    );
+                    if (item.fields?.length) {
+                        row.appendChild(this.el("span", { className: "wsi-muted" },
+                            "Fields: " + item.fields.join(", ")));
+                    }
+                    apiPanel.appendChild(row);
+                }
+                if (this.module.apiInspector.lastScan) {
+                    apiPanel.appendChild(this.el("div", { className: "wsi-muted" },
+                        "Last scan: " + this.module.apiInspector.lastScan));
+                }
+                rootElement.appendChild(apiPanel);
             }
 
             if (this.module.lastError) {
