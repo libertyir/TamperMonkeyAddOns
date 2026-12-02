@@ -133,6 +133,21 @@
         // RESPONSE ANALYSIS
         // ==================================================
 
+        extractErrorLocation(value) {
+            const text = String(value || "");
+            const patterns = [
+                new RegExp("((?:https?|file):\\/\\/[^\\s)<>]+?:\\d+:\\d+)", "i"),
+                new RegExp("((?:\\/|[A-Z]:\\\\)[^\\s)<>]+?\\.(?:js|cjs|mjs|json):\\d+:\\d+)", "i")
+            ];
+
+            for (const pattern of patterns) {
+                const match = text.match(pattern);
+                if (match) return match[1];
+            }
+
+            return null;
+        }
+
         analyzeResponse(body, sourceUrl) {
             if (typeof body !== "string" || !body) {
                 return [];
@@ -155,6 +170,7 @@
                     confidence: pattern.confidence,
                     description: pattern.description,
                     value: match[0].slice(0, 500),
+                    location: this.extractErrorLocation(match[0]),
                     source: "HTTP GET response",
                     url: sourceUrl
                 });
