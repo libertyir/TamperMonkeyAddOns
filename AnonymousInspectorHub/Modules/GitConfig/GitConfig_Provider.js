@@ -69,7 +69,9 @@
                 record.moduleId !== "GitConfig_Scanner" ||
                 record.scope !== directoryUrl ||
                 record.schemaVersion !== 1 ||
+                record.unavailable === true ||
                 !record.data ||
+                record.data.available === false ||
                 typeof record.data.content !== "string" ||
                 record.data.fileName !== ".git/config" ||
                 record.data.directoryUrl !== directoryUrl ||
