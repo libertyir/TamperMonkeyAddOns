@@ -7,6 +7,7 @@
     class NetworkMonitor {
         constructor(Framework, onRecord) {
             this.Framework = Framework;
+            this.page = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
             this.onRecord = onRecord;
             this.storageKey = "api-analyzer-network:" + location.origin;
             this.records = [];
@@ -32,7 +33,7 @@
             this.installBeacon();
             this.installPerformanceObserver();
             this.active = true;
-            window.addEventListener("aih:webstructure-ready", this.webStructureHandler);
+            this.page.addEventListener("aih:webstructure-ready", this.webStructureHandler);
             this.publishAllEndpoints();
             return this;
         }
@@ -86,7 +87,7 @@
                     const entries = [...params.entries()];
                     if (entries.length) return Object.fromEntries(entries.map(([k, v]) => [k, this.redact(k, v)]));
                 } catch { }
-                return text;
+                return this.scrubText(text);
             }
             if (typeof URLSearchParams !== "undefined" && body instanceof URLSearchParams) {
                 return Object.fromEntries([...body.entries()].map(([k, v]) => [k, this.redact(k, v)]));
@@ -104,6 +105,12 @@
                 try { return this.sanitizeObject(body); } catch { return "[Unserializable body]"; }
             }
             return "[Binary body omitted]";
+        }
+
+        scrubText(value) {
+            return String(value || "")
+                .replace(/(Bearer\\s+)[A-Za-z0-9._~+\\/-]+/gi, "$1[REDACTED]")
+                .replace(/((?:token|secret|password|api[-_]?key)=)[^&\\s]+/gi, "$1[REDACTED]");
         }
 
         sanitizeObject(value, depth = 0) {
@@ -240,10 +247,11 @@
         }
 
         installFetch() {
-            if (typeof window.fetch !== "function") return;
+            const page = this.page;
+            if (typeof page.fetch !== "function") return;
             const monitor = this;
-            this.originals.fetch = window.fetch;
-            window.fetch = function (input, init = {}) {
+            this.originals.fetch = page.fetch;
+            page.fetch = function (input, init = {}) {
                 const request = typeof Request !== "undefined" && input instanceof Request
                     ? input
                     : null;
@@ -290,9 +298,10 @@
         }
 
         installXHR() {
-            if (typeof XMLHttpRequest === "undefined") return;
+            const page = this.page;
+            if (!page.XMLHttpRequest) return;
             const monitor = this;
-            const prototype = XMLHttpRequest.prototype;
+            const prototype = page.XMLHttpRequest.prototype;
             this.originals.xhrOpen = prototype.open;
             this.originals.xhrSend = prototype.send;
             this.originals.xhrSetRequestHeader = prototype.setRequestHeader;
@@ -369,11 +378,12 @@
         }
 
         installWebSocket() {
-            if (typeof window.WebSocket !== "function") return;
+            const page = this.page;
+            if (typeof page.WebSocket !== "function") return;
             const monitor = this;
-            const Original = window.WebSocket;
+            const Original = page.WebSocket;
             this.originals.WebSocket = Original;
-            window.WebSocket = class extends Original {
+            page.WebSocket = class extends Original {
                 constructor(url, protocols) {
                     super(url, protocols);
                     monitor.capture({ url, method: "CONNECT", kind: "websocket", initiator: "WebSocket" });
@@ -401,11 +411,12 @@
         }
 
         installEventSource() {
-            if (typeof window.EventSource !== "function") return;
+            const page = this.page;
+            if (typeof page.EventSource !== "function") return;
             const monitor = this;
-            const Original = window.EventSource;
+            const Original = page.EventSource;
             this.originals.EventSource = Original;
-            window.EventSource = class extends Original {
+            page.EventSource = class extends Original {
                 constructor(url, options) {
                     super(url, options);
                     monitor.capture({ url, method: "SUBSCRIBE", kind: "eventsource", initiator: "EventSource" });
@@ -423,10 +434,11 @@
         }
 
         installBeacon() {
-            if (!navigator.sendBeacon) return;
+            const pageNavigator = this.page.navigator;
+            if (!pageNavigator?.sendBeacon) return;
             const monitor = this;
-            this.originals.sendBeacon = navigator.sendBeacon;
-            navigator.sendBeacon = function (url, data) {
+            this.originals.sendBeacon = pageNavigator.sendBeacon;
+            pageNavigator.sendBeacon = function (url, data) {
                 const accepted = monitor.capture({
                     url,
                     method: "POST",
@@ -439,9 +451,10 @@
         }
 
         installPerformanceObserver() {
-            if (typeof PerformanceObserver !== "function") return;
+            const Observer = this.page.PerformanceObserver;
+            if (typeof Observer !== "function") return;
             try {
-                this.observer = new PerformanceObserver(list => {
+                this.observer = new Observer(list => {
                     for (const entry of list.getEntries()) {
                         if (!["fetch", "xmlhttprequest"].includes(entry.initiatorType)) continue;
                         const url = this.normalizeUrl(entry.name);
@@ -512,15 +525,16 @@
             clearTimeout(this.flushTimer);
             await this.save();
             document.removeEventListener("submit", this.formHandler, true);
-            window.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
+            this.page.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
             if (this.observer) this.observer.disconnect();
-            if (this.originals.fetch && window.fetch !== this.originals.fetch) window.fetch = this.originals.fetch;
-            if (this.originals.xhrOpen) XMLHttpRequest.prototype.open = this.originals.xhrOpen;
-            if (this.originals.xhrSend) XMLHttpRequest.prototype.send = this.originals.xhrSend;
-            if (this.originals.xhrSetRequestHeader) XMLHttpRequest.prototype.setRequestHeader = this.originals.xhrSetRequestHeader;
-            if (this.originals.WebSocket) window.WebSocket = this.originals.WebSocket;
-            if (this.originals.EventSource) window.EventSource = this.originals.EventSource;
-            if (this.originals.sendBeacon) navigator.sendBeacon = this.originals.sendBeacon;
+            const page = this.page;
+            if (this.originals.fetch && page.fetch !== this.originals.fetch) page.fetch = this.originals.fetch;
+            if (this.originals.xhrOpen) page.XMLHttpRequest.prototype.open = this.originals.xhrOpen;
+            if (this.originals.xhrSend) page.XMLHttpRequest.prototype.send = this.originals.xhrSend;
+            if (this.originals.xhrSetRequestHeader) page.XMLHttpRequest.prototype.setRequestHeader = this.originals.xhrSetRequestHeader;
+            if (this.originals.WebSocket) page.WebSocket = this.originals.WebSocket;
+            if (this.originals.EventSource) page.EventSource = this.originals.EventSource;
+            if (this.originals.sendBeacon) page.navigator.sendBeacon = this.originals.sendBeacon;
         }
 
         getRecords() {
