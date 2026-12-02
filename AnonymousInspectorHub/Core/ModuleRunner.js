@@ -17,6 +17,14 @@
             this.scanPaused = false;
             this.scanStatus = "idle";
             this.menuEntries = [];
+            this.onDynamicMenuChange = () => {
+                this.refreshMenuEntries()
+                    .then(() => this.kernel.uiManager?.refreshMenu())
+                    .catch(error => console.warn("[Anonymous Inspector] Dynamic menu refresh failed:", error));
+            };
+            if (typeof window !== "undefined") {
+                window.addEventListener("aih:menu-refresh", this.onDynamicMenuChange);
+            }
         }
 
         async run(moduleIds = [], options = {}) {
@@ -624,6 +632,25 @@
                         });
                     }
                 }
+            }
+
+            // Persistent modules may expose a conditional menu entry without
+            // participating in the scanner/viewer descriptor workflow.
+            for (const instance of manager.getActiveInstances()) {
+                const ModuleClass = instance?.constructor;
+                if (
+                    ModuleClass?.menuVisibility !== "dynamic" ||
+                    typeof instance.shouldShowInMenu !== "function" ||
+                    !instance.shouldShowInMenu() ||
+                    typeof instance.getMetadata !== "function"
+                ) continue;
+
+                const metadata = instance.getMetadata();
+                entries.push({
+                    id: ModuleClass.id || metadata.id,
+                    getMetadata: () => metadata,
+                    open: async () => instance
+                });
             }
 
             this.menuEntries = entries;
