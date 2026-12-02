@@ -76,6 +76,12 @@
         }
 
         build(records) {
+            // Incomplete/over-limit responses are not validated resources.
+            // Keep them in storage for diagnostics, but do not expose them in the site tree.
+            records = (Array.isArray(records) ? records : []).filter(record =>
+                record && record.status !== "unknown"
+            );
+
             const rootNode = this.createNode(
                 location.host,
                 "/",
