@@ -13,9 +13,14 @@
             this.siteRoot = this.getSiteRoot(location.hostname);
             this.records = [];
             this.endpoints = new Set();
-            this.maxRecords = 5000;
-            this.bodyLimit = 4096;
+            // Bound live traffic history; persist endpoint discovery separately.
+            this.maxRecords = 500;
+            this.maxEndpoints = 2000;
+            this.maxWebSocketMessagesPerEndpoint = 12;
+            this.bodyLimit = 1024;
             this.flushTimer = null;
+            this.maxFlushTimer = null;
+            this.recentRequestKeys = new Map();
             this.sequence = 0;
             this.active = false;
             this.originals = {};
@@ -176,8 +181,23 @@
             if (!url) return null;
 
             const method = String(details.method || "GET").toUpperCase();
+            const endpointKey = url.origin + url.pathname;
+            const now = Date.now();
+
+            // PerformanceObserver is only a fallback; discard its duplicate
+            // when fetch/XHR already captured this endpoint moments ago.
+            if (details.kind === "resource-timing") {
+                const capturedAt = this.recentRequestKeys.get(endpointKey) || 0;
+                if (now - capturedAt < 5000) return null;
+            } else {
+                this.recentRequestKeys.set(endpointKey, now);
+                if (this.recentRequestKeys.size > 1000) {
+                    this.recentRequestKeys.delete(this.recentRequestKeys.keys().next().value);
+                }
+            }
+
             const record = {
-                id: url.origin + "|" + Date.now() + "|" + (++this.sequence),
+                id: url.origin + "|" + now + "|" + (++this.sequence),
                 timestamp: new Date().toISOString(),
                 origin: url.origin,
                 url: this.getSafeUrl(url),
@@ -202,14 +222,28 @@
                 error: details.error || null
             };
 
+            if (details.kind === "websocket" && (method === "SEND" || method === "RECEIVE")) {
+                let frameCount = 0;
+                for (let i = this.records.length - 1; i >= 0; i--) {
+                    const item = this.records[i];
+                    if (item.kind === "websocket" && item.url === record.url &&
+                        (item.method === "SEND" || item.method === "RECEIVE")) {
+                        frameCount++;
+                        if (frameCount >= this.maxWebSocketMessagesPerEndpoint) this.records.splice(i, 1);
+                    }
+                }
+            }
+
             this.records.push(record);
             if (this.records.length > this.maxRecords) {
                 this.records.splice(0, this.records.length - this.maxRecords);
             }
 
-            const endpointKey = url.origin + url.pathname;
             const isNewEndpoint = !this.endpoints.has(endpointKey);
             this.endpoints.add(endpointKey);
+            while (this.endpoints.size > this.maxEndpoints) {
+                this.endpoints.delete(this.endpoints.values().next().value);
+            }
             if (isNewEndpoint) this.publishEndpoint(url);
 
             try { this.onRecord?.(record); } catch (error) {
@@ -245,6 +279,11 @@
 
         async readResponseBody(response) {
             try {
+                const contentType = response.headers?.get("content-type") || "";
+                // Do not clone/decode HTML, media, fonts or other non-API payloads.
+                if (!/^(?:application\/(?:json|[^;]+\+json|xml)|text\/(?:plain|xml)|application\/x-www-form-urlencoded)/i.test(contentType)) {
+                    return null;
+                }
                 const reader = response.clone().body?.getReader();
                 if (!reader) return null;
                 const chunks = [];
@@ -492,11 +531,6 @@
                         if (!["fetch", "xmlhttprequest"].includes(entry.initiatorType)) continue;
                         const url = this.normalizeUrl(entry.name);
                         if (!url) continue;
-                        const recent = this.records.some(record =>
-                            record.url === url.href &&
-                            Date.now() - Date.parse(record.timestamp) < 1500
-                        );
-                        if (recent) continue;
                         this.capture({
                             url: url.href,
                             method: "UNKNOWN",
@@ -517,14 +551,15 @@
                 const saved = await this.Framework.Storage.getMetadata(this.storageKey);
                 if (!saved || saved.version !== 1 || saved.origin !== location.origin) return;
                 this.records = Array.isArray(saved.records) ? saved.records.slice(-this.maxRecords) : [];
-                this.endpoints = new Set(
-                    this.records.map(record => {
+                const restoredEndpoints = Array.isArray(saved.endpoints)
+                    ? saved.endpoints
+                    : this.records.map(record => {
                         try {
                             const url = new URL(record.url);
                             return url.origin + url.pathname;
                         } catch { return null; }
-                    }).filter(Boolean)
-                );
+                    }).filter(Boolean);
+                this.endpoints = new Set(restoredEndpoints.slice(-this.maxEndpoints));
             } catch (error) {
                 console.warn("[API Analyzer] Stored requests could not be restored:", error);
             }
@@ -533,16 +568,21 @@
         scheduleSave() {
             clearTimeout(this.flushTimer);
             this.flushTimer = setTimeout(() => this.save(), 600);
+            // Continuous streams must not postpone persistence indefinitely.
+            if (!this.maxFlushTimer) this.maxFlushTimer = setTimeout(() => this.save(), 5000);
         }
 
         async save() {
             clearTimeout(this.flushTimer);
+            clearTimeout(this.maxFlushTimer);
             this.flushTimer = null;
+            this.maxFlushTimer = null;
             try {
                 await this.Framework.Storage.saveMetadata(this.storageKey, {
                     version: 1,
                     origin: location.origin,
                     updatedAt: new Date().toISOString(),
+                    endpoints: [...this.endpoints],
                     records: this.records
                 });
             } catch (error) {
@@ -553,12 +593,14 @@
         async clear() {
             this.records = [];
             this.endpoints.clear();
+            this.recentRequestKeys.clear();
             await this.Framework.Storage.deleteMetadata(this.storageKey);
         }
 
         async destroy() {
             this.active = false;
             clearTimeout(this.flushTimer);
+            clearTimeout(this.maxFlushTimer);
             await this.save();
             document.removeEventListener("submit", this.formHandler, true);
             window.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
