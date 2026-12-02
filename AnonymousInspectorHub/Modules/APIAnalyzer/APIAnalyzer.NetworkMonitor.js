@@ -50,7 +50,12 @@
         normalizeUrl(rawUrl) {
             try {
                 const url = new URL(rawUrl, location.href);
-                if (url.origin !== location.origin ||
+                const isWebSocket = url.protocol === "ws:" || url.protocol === "wss:";
+                const expectedProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+                if (isWebSocket) {
+                    if (url.host !== location.host) return null;
+                    url.protocol = expectedProtocol;
+                } else if (url.origin !== location.origin ||
                     !["http:", "https:"].includes(url.protocol)) return null;
                 url.hash = "";
                 return url;
