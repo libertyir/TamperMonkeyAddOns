@@ -12,15 +12,58 @@
             const origin = new URL(pageUrl).origin;
             const directoryUrl = origin + "/";
             const fileUrl = new URL("/.git/config", origin).href;
-            const content = await Framework.requestText(fileUrl);
+
+            const validation = await Framework.SiteIntelligence.scan(fileUrl, {
+                source: "GitConfig_Scanner",
+                force: false,
+                needContent: true,
+                validateContent: false,
+                maxContentSize: 262144
+            });
+
             if (this.cancelled) throw new Error("Git Config scan was cancelled.");
-            if (typeof content !== "string" || !content.trim() || content.length > 262144)
-                throw new Error("The .git/config file is unavailable or invalid.");
-            if (!/^\s*\[[^\]]+\]/m.test(content) || !/^\s*[\w.-]+\s*=/m.test(content))
-                throw new Error("The response is not a valid Git configuration.");
+
+            const content = validation.content;
+            const validHttpResponse =
+                validation.status === 200 &&
+                validation.record?.httpStatus === 200 &&
+                validation.record?.status === "accessible" &&
+                !["soft-404", "soft-403", "soft-redirect", "redirect",
+                    "authentication-required", "invalid-content", "http-error"]
+                    .includes(validation.semanticStatus);
+
+            if (
+                !validHttpResponse ||
+                !validation.contentAvailable ||
+                typeof content !== "string" ||
+                !content.trim() ||
+                content.length > 262144 ||
+                !/^\\s*\\[[^\\]]+\\]/m.test(content) ||
+                !/^\\s*[\\w.-]+\\s*=/m.test(content)
+            ) {
+                return {
+                    available: false,
+                    page: pageUrl,
+                    directoryUrl,
+                    fileUrl,
+                    fileName: ".git/config",
+                    scannedAt: new Date().toISOString(),
+                    contentLength: 0,
+                    content: null,
+                    unavailableReason: "The .git/config resource is not publicly accessible or did not contain a valid Git configuration.",
+                    httpStatus: validation.status ?? validation.record?.httpStatus ?? null
+                };
+            }
+
             return {
-                page: pageUrl, directoryUrl, fileUrl, fileName: ".git/config",
-                scannedAt: new Date().toISOString(), contentLength: content.length, content
+                available: true,
+                page: pageUrl,
+                directoryUrl,
+                fileUrl,
+                fileName: ".git/config",
+                scannedAt: new Date().toISOString(),
+                contentLength: content.length,
+                content
             };
         }
         stop() { this.cancelled = true; }
