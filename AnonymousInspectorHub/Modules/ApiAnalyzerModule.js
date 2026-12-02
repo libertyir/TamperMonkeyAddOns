@@ -47,6 +47,7 @@
             this.monitor = new Monitor(Framework, this.onRecord);
             await this.monitor.initialize();
             this.available = true;
+            this.refreshView();
             if (this.monitor.getEndpoints().length) this.onMenuRefresh();
         }
 
@@ -71,8 +72,11 @@
             root.appendChild(heading);
 
             const summary = document.createElement("div");
-            summary.textContent = this.monitor.getRecords().length + " exchange(s) · " +
-                this.monitor.getEndpoints().length + " endpoint(s) · " + location.origin;
+            summary.dataset.apiSummary = "1";
+            summary.textContent = this.monitor
+                ? this.monitor.getRecords().length + " exchange(s) · " +
+                    this.monitor.getEndpoints().length + " endpoint(s) · " + location.origin
+                : "Initializing API monitor...";
             summary.style.cssText = "opacity:.75;margin:8px 0 12px;";
             root.appendChild(summary);
 
@@ -115,13 +119,22 @@
             if (!this.rootElement) return;
             const list = this.rootElement.querySelector("[data-api-list]");
             if (list) this.renderRows(list);
-            const summary = this.rootElement.querySelector("h2")?.nextElementSibling;
-            if (summary) summary.textContent = this.monitor.getRecords().length + " exchange(s) · " +
-                this.monitor.getEndpoints().length + " endpoint(s) · " + location.origin;
+            const summary = this.rootElement.querySelector("[data-api-summary]");
+            if (summary) summary.textContent = this.monitor
+                ? this.monitor.getRecords().length + " exchange(s) · " +
+                    this.monitor.getEndpoints().length + " endpoint(s) · " + location.origin
+                : "Initializing API monitor...";
         }
 
         renderRows(container) {
             container.replaceChildren();
+            if (!this.monitor) {
+                const loading = document.createElement("p");
+                loading.textContent = "Initializing API monitor...";
+                loading.style.opacity = ".7";
+                container.appendChild(loading);
+                return;
+            }
             const records = this.monitor.getRecords().filter(record => {
                 if (this.kindFilter !== "all" && record.kind !== this.kindFilter) return false;
                 if (!this.search) return true;
