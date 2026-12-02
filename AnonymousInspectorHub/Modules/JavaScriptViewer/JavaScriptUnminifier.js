@@ -16,7 +16,15 @@
         const canStartRegex = () => !previous || /^(?:\(|\[|\{|,|;|:|=|==|===|!|\?|\?|\?\?|&&|\|\||\+|-|\*|%|&|\||\^|~|return|throw|case|delete|void|typeof|instanceof|in|of|yield|await|=>)$/.test(previous);
         while (i < source.length) {
             const c = source[i];
-            if (/\s/.test(c)) { i++; continue; }
+            if (/\s/.test(c)) {
+                let hasLineBreak = false;
+                while (/\s/.test(source[i] || "")) {
+                    if (source[i] === "\n" || source[i] === "\r") hasLineBreak = true;
+                    i++;
+                }
+                if (hasLineBreak) tokens.push({ type: "linebreak", value: "\\n" });
+                continue;
+            }
             const start = i;
             let type = "punct";
             if (source.startsWith("//", i)) {
@@ -83,6 +91,16 @@
         const wordLike = t => t && ["word", "number", "string", "template", "regex"].includes(t.type);
         for (let n = 0; n < tokens.length; n++) {
             const t = tokens[n], v = t.value, next = tokens[n + 1];
+            if (t.type === "linebreak") {
+                const prior = previous;
+                const following = tokens.slice(n + 1).find(item => item.type !== "linebreak" && item.type !== "comment");
+                const continuation = !prior || !following ||
+                    parens > 0 || brackets > 0 ||
+                    /^(?:=|\+|-|\*|\/|%|==|===|!==|!=|<|>|<=|>=|\|\||&&|\?\?|\?|=>|\+=|-=|\*=|\/=|\*\*|in|of|instanceof|\.|\?\.|,|:|;|\)|\]|\})$/.test(prior.value) ||
+                    /^(?:\.|\?\.|,|;|\)|\]|\(|\+|-|\*|\/|%|&&|\|\||\?\?|\?|:|=>)$/.test(following.value);
+                if (!continuation) newline();
+                continue;
+            }
             if (t.type === "comment") {
                 if (v.startsWith("//")) { space(); write(v); newline(); }
                 else { space(); write(v); space(); }
