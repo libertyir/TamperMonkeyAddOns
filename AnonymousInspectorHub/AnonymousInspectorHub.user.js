@@ -71,7 +71,8 @@
         "HealthCheckModule",
         "AdminPanelModule",
         "PlainTextViewerModule",
-        "ImageFileViewerModule"
+        "ImageFileViewerModule",
+        "JavaScriptViewerModule"
     );
 
 })();
