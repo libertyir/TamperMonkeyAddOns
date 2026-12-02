@@ -32,15 +32,24 @@
                     "authentication-required", "invalid-content", "http-error"]
                     .includes(validation.semanticStatus);
 
-            if (
-                !validHttpResponse ||
-                !validation.contentAvailable ||
-                typeof content !== "string" ||
-                !content.trim() ||
-                content.length > 262144 ||
-                !/^\\s*\\[[^\\]]+\\]/m.test(content) ||
-                !/^\\s*[\\w.-]+\\s*=/m.test(content)
-            ) {
+            const rejectionReasons = [];
+            if (!validHttpResponse) rejectionReasons.push("Central HTTP/semantic validation failed: " + (validation.semanticStatus || validation.record?.status || "unknown"));
+            if (!validation.contentAvailable) rejectionReasons.push("Response content was not available.");
+            if (typeof content !== "string" || !content.trim()) rejectionReasons.push("Response body is empty or not text.");
+            if (typeof content === "string" && content.length > 262144) rejectionReasons.push("Response exceeds the 256 KB limit.");
+            if (typeof content === "string" && content.trim() && !/^\s*\[[^\]]+\]/m.test(content)) rejectionReasons.push("No Git config section header such as [core] was found.");
+            if (typeof content === "string" && content.trim() && !/^\s*[\w.-]+\s*=/m.test(content)) rejectionReasons.push("No Git config key=value assignment was found.");
+
+            if (rejectionReasons.length) {
+                if (validation.status === 200 && validation.record?.httpStatus === 200) {
+                    console.warn("[GitConfig_Scanner] HTTP 200 response rejected:", {
+                        url: fileUrl,
+                        reasons: rejectionReasons,
+                        semanticStatus: validation.semanticStatus,
+                        contentType: validation.record?.contentType,
+                        contentLength: content?.length ?? null
+                    });
+                }
                 return {
                     available: false,
                     page: pageUrl,
