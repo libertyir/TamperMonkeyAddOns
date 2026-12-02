@@ -31,13 +31,24 @@
 
         async initialize() {
             await this.restore();
-            this.installFetch();
-            this.installXHR();
-            this.installForms();
-            this.installWebSocket();
-            this.installEventSource();
-            this.installBeacon();
-            this.installPerformanceObserver();
+
+            // A single unavailable hook must not abort the whole analyzer.
+            for (const [name, install] of [
+                ["Fetch", () => this.installFetch()],
+                ["XHR", () => this.installXHR()],
+                ["Forms", () => this.installForms()],
+                ["WebSocket", () => this.installWebSocket()],
+                ["EventSource", () => this.installEventSource()],
+                ["Beacon", () => this.installBeacon()],
+                ["PerformanceObserver", () => this.installPerformanceObserver()]
+            ]) {
+                try {
+                    install();
+                } catch (error) {
+                    console.warn("[API Analyzer] " + name + " monitoring could not be installed:", error);
+                }
+            }
+
             this.active = true;
             window.addEventListener("aih:webstructure-ready", this.webStructureHandler);
             this.publishAllEndpoints();
@@ -322,11 +333,19 @@
 
         installFetch() {
             const page = this.page;
-            if (typeof page.fetch !== "function") return;
+            // Firefox/Tampermonkey may expose unsafeWindow through an Xray
+            // wrapper whose fetch property is read-only. Patch the underlying
+            // page object when available, exporting the callback into its realm.
+            const target = page?.wrappedJSObject || page;
+            if (typeof target?.fetch !== "function") return;
+
             const monitor = this;
-            this.originals.fetch = page.fetch;
-            page.fetch = function (input, init = {}) {
-                const request = typeof Request !== "undefined" && input instanceof Request
+            const originalFetch = target.fetch;
+            const RequestCtor = target.Request || Request;
+            const HeadersCtor = target.Headers || Headers;
+
+            const wrapper = function (input, init = {}) {
+                const request = typeof RequestCtor === "function" && input instanceof RequestCtor
                     ? input
                     : null;
                 const rawUrl = request ? request.url : input;
@@ -335,7 +354,7 @@
                 const headersSource = init.headers || request?.headers;
                 const headers = [];
                 try {
-                    if (headersSource) new Headers(headersSource).forEach((value, name) => headers.push({ name, value }));
+                    if (headersSource) new HeadersCtor(headersSource).forEach((value, name) => headers.push({ name, value }));
                 } catch { }
                 const started = Date.now();
                 const id = monitor.capture({
@@ -347,7 +366,7 @@
                     initiator: "window.fetch"
                 });
 
-                return monitor.originals.fetch.apply(this, arguments).then(response => {
+                return originalFetch.apply(this, arguments).then(response => {
                     Promise.all([
                         monitor.readResponseBody(response),
                         Promise.resolve([...response.headers.entries()].map(([name, value]) => ({ name, value })))
@@ -369,6 +388,34 @@
                     throw error;
                 });
             };
+
+            let installed = false;
+            const exported = typeof exportFunction === "function"
+                ? exportFunction(wrapper, target, { allowCrossOriginArguments: true })
+                : wrapper;
+
+            try {
+                Object.defineProperty(target, "fetch", {
+                    configurable: true,
+                    enumerable: true,
+                    writable: true,
+                    value: exported
+                });
+                installed = target.fetch === exported;
+            } catch (error) {
+                // Some managers permit assignment but reject defineProperty.
+                try {
+                    target.fetch = exported;
+                    installed = target.fetch === exported;
+                } catch (assignmentError) {
+                    console.warn("[API Analyzer] Fetch hook unavailable in this sandbox:", assignmentError || error);
+                }
+            }
+
+            if (installed) {
+                this.fetchTarget = target;
+                this.originals.fetch = originalFetch;
+            }
         }
 
         installXHR() {
@@ -607,8 +654,20 @@
             document.removeEventListener("submit", this.formHandler, true);
             window.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
             if (this.observer) this.observer.disconnect();
-            const page = this.page;
-            if (this.originals.fetch && page.fetch !== this.originals.fetch) page.fetch = this.originals.fetch;
+            const page = this.fetchTarget || this.page?.wrappedJSObject || this.page;
+            if (this.originals.fetch && page.fetch !== this.originals.fetch) {
+                try {
+                    Object.defineProperty(page, "fetch", {
+                        configurable: true,
+                        enumerable: true,
+                        writable: true,
+                        value: this.originals.fetch
+                    });
+                } catch {
+                    try { page.fetch = this.originals.fetch; } catch { }
+                }
+            }
+            this.fetchTarget = null;
             if (this.originals.xhrOpen) page.XMLHttpRequest.prototype.open = this.originals.xhrOpen;
             if (this.originals.xhrSend) page.XMLHttpRequest.prototype.send = this.originals.xhrSend;
             if (this.originals.xhrSetRequestHeader) page.XMLHttpRequest.prototype.setRequestHeader = this.originals.xhrSetRequestHeader;
