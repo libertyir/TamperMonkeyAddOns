@@ -4,7 +4,7 @@
     class ApiAnalyzerModule extends Framework.BaseModule {
         static id = "ApiAnalyzerModule";
         static title = "API Analyzer";
-        static description = "Monitor and inspect same-origin API and network exchanges";
+        static description = "Monitor and inspect same-site API and network exchanges, including subdomains";
         static icon = "🔌";
         static alwaysInitialize = true;
         static menuVisibility = "dynamic";
