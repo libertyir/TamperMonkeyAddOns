@@ -213,9 +213,10 @@
 
             const priority = child => {
                 if (child.type === "directory") return 0;
-                if (this.isFileType(child.type)) return 1;
-                if (this.isPageType(child.type)) return 2;
-                return 3;
+                if (child.type === "api-endpoint" || (child.tags || []).includes("api-endpoint")) return 1;
+                if (this.isFileType(child.type)) return 2;
+                if (this.isPageType(child.type)) return 3;
+                return 4;
             };
 
             children.sort((a, b) => {
