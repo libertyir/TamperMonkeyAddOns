@@ -311,14 +311,33 @@
             }
         }
 
+        getSiteRoot(hostname) {
+            const host = String(hostname || "").toLowerCase();
+            if (!host || host.includes(":") || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)) return host;
+            const labels = host.split(".").filter(Boolean);
+            if (labels.length <= 2) return host;
+            const multiLabelSuffixes = new Set([
+                "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au",
+                "org.au", "co.nz", "com.br", "com.cn", "com.sg", "com.tr",
+                "co.in", "co.jp", "com.mx", "co.za", "com.tw", "com.hk",
+                "com.my", "com.ar"
+            ]);
+            const suffix = labels.slice(-2).join(".");
+            return labels.slice(-(multiLabelSuffixes.has(suffix) ? 3 : 2)).join(".");
+        }
+
         handleApiEndpoint(detail) {
             if (!this.store || !detail) return null;
             try {
-                if (detail.origin && detail.origin !== location.origin) return null;
                 const raw = detail.url || detail.path;
                 if (typeof raw !== "string" || !raw) return null;
                 const url = new URL(raw, location.origin);
-                if (url.origin !== location.origin || !["http:", "https:"].includes(url.protocol)) return null;
+                const pageRoot = this.getSiteRoot(location.hostname);
+                const host = url.hostname.toLowerCase();
+                if (host !== pageRoot && !host.endsWith("." + pageRoot)) return null;
+                if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol)) return null;
+                if (url.protocol === "ws:") url.protocol = "http:";
+                if (url.protocol === "wss:") url.protocol = "https:";
                 url.search = "";
                 url.hash = "";
                 const path = url.pathname || "/";
@@ -329,7 +348,7 @@
                     type: "api-endpoint",
                     status: "observed",
                     sources: ["api-analyzer"],
-                    tags: ["api-endpoint"]
+                    tags: ["api-endpoint", "api-host:" + host]
                 });
                 this.uiManager?.refresh();
                 return record;
