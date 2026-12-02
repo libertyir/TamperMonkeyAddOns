@@ -50,6 +50,7 @@
         "PhpInfoModule",
         "EnvFileModule",
         "WebStructureInspectorModule",
+        "ApiAnalyzerModule",
 
         "DebugModeInspector",
         "SwaggerUIModule",
