@@ -388,10 +388,13 @@
             // A 403 on a directory means directory browsing is forbidden,
             // not that the directory is absent. Preserve it as a known folder.
             const existing = this.store.get(rawUrl);
+            // Do not infer a directory from a trailing slash: extensionless
+            // application routes (for example /about/) are often real pages.
+            // A 403 is preserved as a directory only when there is explicit
+            // directory evidence from metadata or an existing tree record.
             const isDirectory =
                 central?.metadata?.resourceType === "directory" ||
-                existing?.type === "directory" ||
-                new URL(rawUrl, location.href).pathname.endsWith("/");
+                existing?.type === "directory";
 
             if (
                 status === 403 &&
