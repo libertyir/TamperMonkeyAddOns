@@ -142,6 +142,12 @@
                             typeof item.value !== "string" ||
                             typeof item.type !== "string"
                         ) continue;
+                        // Purge legacy false-positive credential fragments
+                        // when restoring previously persisted findings.
+                        if (
+                            item.type === "Credential assignment" &&
+                            !this.isPlausibleCredentialValue(item.value)
+                        ) continue;
                         findings.set(item.type + "\0" + item.value, item);
                     }
                     if (findings.size) this.findingsByPage.set(page.url, findings);
@@ -187,6 +193,20 @@
             ) return;
 
             const contentType = String(data.contentType || "").toLowerCase();
+            let resourcePath = "";
+            try {
+                resourcePath = new URL(data.url).pathname.toLowerCase();
+            } catch {
+                return;
+            }
+
+            // Stylesheets contain ordinary declarations such as
+            // ::before { content: "..."; } and are not credential stores.
+            if (
+                /(?:text\/css|stylesheet)/i.test(contentType) ||
+                /\.css$/i.test(resourcePath)
+            ) return;
+
             if (
                 contentType &&
                 !/(?:text\/|json|javascript|xml|html|x-www-form-urlencoded)/i.test(contentType)
@@ -204,6 +224,25 @@
                 this.persistFindings();
                 this.refreshPanel();
             }
+        }
+
+        isPlausibleCredentialValue(value) {
+            if (typeof value !== "string") return false;
+            const candidate = value.trim();
+
+            // Reject CSS/JS fragments, markup, URLs, placeholders and
+            // low-information words that are not usable credentials.
+            if (
+                candidate.length < 12 ||
+                candidate.length > 512 ||
+                /[{}<>()[\]\\;:,]/.test(candidate) ||
+                /^(?:true|false|null|undefined|none|content|inherit|initial|unset|auto|before|after|example|changeme|placeholder|password|secret)$/i.test(candidate) ||
+                /^(?:https?:|data:|var\(|url\()/i.test(candidate)
+            ) return false;
+
+            const hasLetter = /[A-Za-z]/.test(candidate);
+            const hasDigit = /\d/.test(candidate);
+            return hasLetter && hasDigit;
         }
 
         inspectText(text, source, findings) {
@@ -224,6 +263,12 @@
                 while ((match = rule.regex.exec(text)) !== null) {
                     const value = match[rule.group || 0];
                     if (!value || value.length < 8 || value.length > 8192) continue;
+
+                    if (
+                        rule.type === "Credential assignment" &&
+                        !this.isPlausibleCredentialValue(value)
+                    ) continue;
+
                     const key = rule.type + "\0" + value;
                     if (!findings.has(key)) {
                         findings.set(key, {
