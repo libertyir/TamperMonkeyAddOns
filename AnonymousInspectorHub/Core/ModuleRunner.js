@@ -597,6 +597,7 @@
                             cached.unavailable === true ||
                             !cached.data ||
                             typeof cached.data !== "object" ||
+                            cached.data.available === false ||
                             !this.isCachedResultValid(
                                 cached,
                                 scannerId,
