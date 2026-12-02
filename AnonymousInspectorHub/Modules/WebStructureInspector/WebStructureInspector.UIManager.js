@@ -91,6 +91,7 @@
         }
 
         getIcon(node) {
+            if ((node.tags || []).includes("api-endpoint")) return "🔌";
             if (this.containsSensitive(node)) return "⚠";
             if (node.type === "directory") return "📁";
             if (node.type === "api-endpoint") return "🔌";
@@ -107,6 +108,7 @@
         }
 
         getStatusLabel(node) {
+            if ((node.tags || []).includes("api-endpoint")) return "API Endpoint";
             if ((node.tags || []).includes("sensitive-confirmed")) {
                 return "Sensitive Confirmed";
             }
