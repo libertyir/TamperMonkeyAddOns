@@ -286,34 +286,6 @@
             "required": false
         },
         {
-            "id": "Modules_DS_Store_DS_Store_Provider",
-            "path": "Modules/DS_Store/DS_Store_Provider.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DS_Store_DS_Store_Scanner",
-            "path": "Modules/DS_Store/DS_Store_Scanner.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DS_Store_DS_Store_Viewer",
-            "path": "Modules/DS_Store/DS_Store_Viewer.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DS_StoreModule",
-            "path": "Modules/DS_StoreModule.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
             "id": "Modules_DebugModeInspector",
             "path": "Modules/DebugModeInspector.js",
             "version": "1.0.0",
@@ -475,6 +447,34 @@
             "required": false
         },
         {
+            "id": "Modules_DS_Store_DS_Store_Provider",
+            "path": "Modules/DS_Store/DS_Store_Provider.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DS_Store_DS_Store_Scanner",
+            "path": "Modules/DS_Store/DS_Store_Scanner.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DS_Store_DS_Store_Viewer",
+            "path": "Modules/DS_Store/DS_Store_Viewer.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DS_StoreModule",
+            "path": "Modules/DS_StoreModule.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_EnvFile_EnvFile_Provider",
             "path": "Modules/EnvFile/EnvFile_Provider.js",
             "version": "1.0.0",
@@ -610,6 +610,13 @@
         {
             "id": "Modules_ImageFileViewerModule",
             "path": "Modules/ImageFileViewerModule.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_JavaScriptViewerModule",
+            "path": "Modules/JavaScriptViewerModule.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
@@ -776,6 +783,13 @@
             "required": false
         },
         {
+            "id": "Modules_SensitiveDataInspectorModule",
+            "path": "Modules/SensitiveDataInspectorModule.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_ServerInfo_ServerInfo_Provider",
             "path": "Modules/ServerInfo/ServerInfo_Provider.js",
             "version": "1.0.0",
@@ -806,13 +820,6 @@
         {
             "id": "Modules_Status_Status_Provider",
             "path": "Modules/Status/Status_Provider.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_SensitiveDataInspectorModule",
-            "path": "Modules/SensitiveDataInspectorModule.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
@@ -867,6 +874,13 @@
             "required": false
         },
         {
+            "id": "Modules_WebStructureInspector_WebStructureInspector",
+            "path": "Modules/WebStructureInspector/WebStructureInspector.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_WebStructureInspector_WebStructureInspector_Collector",
             "path": "Modules/WebStructureInspector/WebStructureInspector.Collector.js",
             "version": "1.0.0",
@@ -888,6 +902,13 @@
             "required": false
         },
         {
+            "id": "Modules_WebStructureInspector_WebStructureInspector_Provider",
+            "path": "Modules/WebStructureInspector/WebStructureInspector_Provider.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_WebStructureInspector_WebStructureInspector_ResourceAnalyzer",
             "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceAnalyzer.js",
             "version": "1.0.0",
@@ -897,6 +918,13 @@
         {
             "id": "Modules_WebStructureInspector_WebStructureInspector_ResourceStore",
             "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceStore.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_WebStructureInspector_WebStructureInspector_Scanner",
+            "path": "Modules/WebStructureInspector/WebStructureInspector_Scanner.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
@@ -918,27 +946,6 @@
         {
             "id": "Modules_WebStructureInspector_WebStructureInspector_UIManager",
             "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_WebStructureInspector_WebStructureInspector",
-            "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_WebStructureInspector_WebStructureInspector_Provider",
-            "path": "Modules/WebStructureInspector/WebStructureInspector_Provider.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_WebStructureInspector_WebStructureInspector_Scanner",
-            "path": "Modules/WebStructureInspector/WebStructureInspector_Scanner.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
@@ -972,6 +979,13 @@
             "required": false
         },
         {
+            "id": "Settings_manifest",
+            "path": "Settings/manifest.json",
+            "version": "1.0.0",
+            "type": "json",
+            "required": true
+        },
+        {
             "id": "Settings_ModulesUI",
             "path": "Settings/ModulesUI.js",
             "version": "1.0.0",
@@ -998,13 +1012,6 @@
             "version": "1.0.0",
             "type": "javascript",
             "required": false
-        },
-        {
-            "id": "Settings_manifest",
-            "path": "Settings/manifest.json",
-            "version": "1.0.0",
-            "type": "json",
-            "required": true
         },
         {
             "id": "Storage_GMStorageAdapter",
