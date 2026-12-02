@@ -10,6 +10,7 @@
             this.page = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
             this.onRecord = onRecord;
             this.storageKey = "api-analyzer-network:" + location.origin;
+            this.siteRoot = this.getSiteRoot(location.hostname);
             this.records = [];
             this.endpoints = new Set();
             this.maxRecords = 5000;
@@ -38,11 +39,31 @@
             return this;
         }
 
+        getSiteRoot(hostname) {
+            const host = String(hostname || "").toLowerCase().replace(/^\\[|\\]$/g, "");
+            if (!host || host.includes(":") || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)) return host;
+            const labels = host.split(".").filter(Boolean);
+            if (labels.length <= 2) return host;
+            const multiLabelSuffixes = new Set([
+                "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au",
+                "org.au", "co.nz", "com.br", "com.cn", "com.sg", "com.tr",
+                "co.in", "co.jp", "com.mx", "co.za", "com.tw", "com.hk",
+                "com.my", "com.ar"
+            ]);
+            const suffix = labels.slice(-2).join(".");
+            return labels.slice(-(multiLabelSuffixes.has(suffix) ? 3 : 2)).join(".");
+        }
+
+        isSameSiteHost(hostname) {
+            const host = String(hostname || "").toLowerCase();
+            return host === this.siteRoot || host.endsWith("." + this.siteRoot);
+        }
+
         isSameOrigin(rawUrl) {
             try {
                 const url = new URL(rawUrl, location.href);
-                return url.origin === location.origin &&
-                    (url.protocol === "http:" || url.protocol === "https:");
+                return this.isSameSiteHost(url.hostname) &&
+                    ["http:", "https:"].includes(url.protocol);
             } catch {
                 return false;
             }
@@ -52,12 +73,13 @@
             try {
                 const url = new URL(rawUrl, location.href);
                 const isWebSocket = url.protocol === "ws:" || url.protocol === "wss:";
-                const expectedProtocol = location.protocol === "https:" ? "wss:" : "ws:";
                 if (isWebSocket) {
-                    if (url.host !== location.host) return null;
-                    url.protocol = expectedProtocol;
-                } else if (url.origin !== location.origin ||
-                    !["http:", "https:"].includes(url.protocol)) return null;
+                    if (!this.isSameSiteHost(url.hostname)) return null;
+                    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+                } else if (
+                    !this.isSameSiteHost(url.hostname) ||
+                    !["http:", "https:"].includes(url.protocol)
+                ) return null;
                 url.hash = "";
                 return url;
             } catch {
@@ -155,9 +177,9 @@
 
             const method = String(details.method || "GET").toUpperCase();
             const record = {
-                id: location.origin + "|" + Date.now() + "|" + (++this.sequence),
+                id: url.origin + "|" + Date.now() + "|" + (++this.sequence),
                 timestamp: new Date().toISOString(),
-                origin: location.origin,
+                origin: url.origin,
                 url: this.getSafeUrl(url),
                 path: url.pathname,
                 method,
@@ -185,8 +207,9 @@
                 this.records.splice(0, this.records.length - this.maxRecords);
             }
 
-            const isNewEndpoint = !this.endpoints.has(url.pathname);
-            this.endpoints.add(url.pathname);
+            const endpointKey = url.origin + url.pathname;
+            const isNewEndpoint = !this.endpoints.has(endpointKey);
+            this.endpoints.add(endpointKey);
             if (isNewEndpoint) this.publishEndpoint(url);
 
             try { this.onRecord?.(record); } catch (error) {
@@ -207,16 +230,16 @@
         publishEndpoint(url) {
             window.dispatchEvent(new CustomEvent("aih:api-endpoint", {
                 detail: {
-                    origin: location.origin,
-                    url: location.origin + url.pathname,
+                    origin: url.origin,
+                    url: url.origin + url.pathname,
                     path: url.pathname
                 }
             }));
         }
 
         publishAllEndpoints() {
-            for (const path of this.endpoints) {
-                this.publishEndpoint(new URL(path, location.origin));
+            for (const endpoint of this.endpoints) {
+                try { this.publishEndpoint(new URL(endpoint)); } catch { }
             }
         }
 
@@ -496,7 +519,10 @@
                 this.records = Array.isArray(saved.records) ? saved.records.slice(-this.maxRecords) : [];
                 this.endpoints = new Set(
                     this.records.map(record => {
-                        try { return new URL(record.url).pathname; } catch { return null; }
+                        try {
+                            const url = new URL(record.url);
+                            return url.origin + url.pathname;
+                        } catch { return null; }
                     }).filter(Boolean)
                 );
             } catch (error) {
