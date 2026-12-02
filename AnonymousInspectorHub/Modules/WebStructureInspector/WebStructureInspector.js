@@ -25,7 +25,6 @@
             "WebStructureInspector.Collector.js",
             "WebStructureInspector.DirectoryScanner.js",
             "WebStructureInspector.SensitiveScanner.js",
-            "WebStructureInspector.APIInspector.js",
             "WebStructureInspector.Grabber.js",
             "WebStructureInspector.TreeBuilder.js",
             "WebStructureInspector.UIManager.js"
@@ -43,7 +42,6 @@
             this.collector = null;
             this.directoryScanner = null;
             this.sensitiveScanner = null;
-            this.apiInspector = null;
             this.grabber = null;
             this.treeBuilder = null;
             this.uiManager = null;
@@ -63,6 +61,13 @@
             this.operation = null;
             this.lastError = null;
             this.siteIntelligenceUnsubscribe = null;
+            this.apiEndpointHandler = event => this.handleApiEndpoint(event?.detail);
+            this.apiAnalyzerReadyHandler = event => {
+                const endpoints = event?.detail?.endpoints;
+                if (Array.isArray(endpoints)) {
+                    for (const path of endpoints) this.handleApiEndpoint({ origin: location.origin, path });
+                }
+            };
         }
 
         async loadDependency(filename) {
@@ -98,7 +103,6 @@
                 "Collector",
                 "DirectoryScanner",
                 "SensitiveScanner",
-                "APIInspector",
                 "Grabber",
                 "TreeBuilder",
                 "UIManager"
@@ -115,7 +119,6 @@
             this.collector = new ns.Collector(this);
             this.directoryScanner = new ns.DirectoryScanner(this);
             this.sensitiveScanner = new ns.SensitiveScanner(this);
-            this.apiInspector = new ns.APIInspector(this);
             this.grabber = new ns.Grabber(this);
             this.treeBuilder = new ns.TreeBuilder();
             this.uiManager = new ns.UIManager(this);
@@ -170,7 +173,6 @@
                 await this.loadDependencies();
                 await this.loadSettings();
                 await this.store.load();
-                await this.apiInspector.load();
 
                 const siteIntelligence = Framework.SiteIntelligence;
                 if (this.siteIntelligenceUnsubscribe) {
@@ -286,6 +288,10 @@
                 await this.collector.collectCurrentPage();
                 this.collector.start();
 
+                window.addEventListener("aih:api-endpoint", this.apiEndpointHandler);
+                window.addEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
+                window.dispatchEvent(new Event("aih:webstructure-ready"));
+
                 this.available = true;
 
             } catch (error) {
@@ -302,6 +308,33 @@
                 );
 
                 throw error;
+            }
+        }
+
+        handleApiEndpoint(detail) {
+            if (!this.store || !detail) return null;
+            try {
+                if (detail.origin && detail.origin !== location.origin) return null;
+                const raw = detail.url || detail.path;
+                if (typeof raw !== "string" || !raw) return null;
+                const url = new URL(raw, location.origin);
+                if (url.origin !== location.origin || !["http:", "https:"].includes(url.protocol)) return null;
+                url.search = "";
+                url.hash = "";
+                const path = url.pathname || "/";
+                const record = this.store.upsert({
+                    url: url.href,
+                    path,
+                    name: path.split("/").filter(Boolean).pop() || "/",
+                    type: "api-endpoint",
+                    status: "observed",
+                    sources: ["api-analyzer"],
+                    tags: ["api-endpoint"]
+                });
+                this.uiManager?.refresh();
+                return record;
+            } catch {
+                return null;
             }
         }
 
@@ -499,13 +532,6 @@
             );
         }
 
-        async runAPIDiscovery() {
-            return this.executeOperation("api-discovery", async () => {
-                await this.apiInspector.run();
-                this.uiManager?.refresh();
-            });
-        }
-
         async runGrabber(startUrl = location.href) {
             return this.executeOperation(
                 "grabber",
@@ -603,6 +629,8 @@
                 this.siteIntelligenceUnsubscribe();
                 this.siteIntelligenceUnsubscribe = null;
             }
+            window.removeEventListener("aih:api-endpoint", this.apiEndpointHandler);
+            window.removeEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
 
             this.available = false;
         }
