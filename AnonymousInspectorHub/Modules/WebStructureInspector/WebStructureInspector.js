@@ -25,6 +25,7 @@
             "WebStructureInspector.Collector.js",
             "WebStructureInspector.DirectoryScanner.js",
             "WebStructureInspector.SensitiveScanner.js",
+            "WebStructureInspector.APIInspector.js",
             "WebStructureInspector.Grabber.js",
             "WebStructureInspector.TreeBuilder.js",
             "WebStructureInspector.UIManager.js"
@@ -42,6 +43,7 @@
             this.collector = null;
             this.directoryScanner = null;
             this.sensitiveScanner = null;
+            this.apiInspector = null;
             this.grabber = null;
             this.treeBuilder = null;
             this.uiManager = null;
@@ -96,6 +98,7 @@
                 "Collector",
                 "DirectoryScanner",
                 "SensitiveScanner",
+                "APIInspector",
                 "Grabber",
                 "TreeBuilder",
                 "UIManager"
@@ -112,6 +115,7 @@
             this.collector = new ns.Collector(this);
             this.directoryScanner = new ns.DirectoryScanner(this);
             this.sensitiveScanner = new ns.SensitiveScanner(this);
+            this.apiInspector = new ns.APIInspector(this);
             this.grabber = new ns.Grabber(this);
             this.treeBuilder = new ns.TreeBuilder();
             this.uiManager = new ns.UIManager(this);
@@ -166,6 +170,7 @@
                 await this.loadDependencies();
                 await this.loadSettings();
                 await this.store.load();
+                await this.apiInspector.load();
 
                 const siteIntelligence = Framework.SiteIntelligence;
                 if (this.siteIntelligenceUnsubscribe) {
@@ -492,6 +497,13 @@
                     await this.sensitiveScanner.scan(rawUrl);
                 }
             );
+        }
+
+        async runAPIDiscovery() {
+            return this.executeOperation("api-discovery", async () => {
+                await this.apiInspector.run();
+                this.uiManager?.refresh();
+            });
         }
 
         async runGrabber(startUrl = location.href) {
