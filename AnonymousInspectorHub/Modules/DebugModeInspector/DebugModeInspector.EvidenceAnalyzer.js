@@ -174,7 +174,8 @@
                     item.classification ??
                     null,
                 source: item.source ?? null,
-                url: item.url ?? null
+                url: item.url ?? null,
+                location: item.location ?? null
             };
         }
 
