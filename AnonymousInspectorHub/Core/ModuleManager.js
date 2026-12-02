@@ -334,7 +334,7 @@
                         schemaVersion: 1,
                         createdAt: state.completedAt,
                         data,
-                        unavailable: !data
+                        unavailable: !data || data.available === false
                     });
                 }
 
