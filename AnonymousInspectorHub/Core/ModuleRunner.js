@@ -378,7 +378,13 @@
                 }
 
                 for (const component of descriptor.components) {
-                    if (component.type !== "module") {
+                    // Only *_Scanner modules belong to the automatic scanner
+                    // queue. Crawlers and other orchestration modules may also
+                    // expose scan(), but are started explicitly by their owners.
+                    if (
+                        component.type !== "module" ||
+                        !component.id.endsWith("_Scanner")
+                    ) {
                         continue;
                     }
 
