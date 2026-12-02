@@ -1230,6 +1230,31 @@
                 ...(content.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || []).slice(1)
             ].join(" ");
             const leadingText = normalized.slice(0, 900);
+            const visibleText = normalized
+                .replace(/<[^>]*>/g, " ")
+                .replace(/&nbsp;|&#160;/gi, " ")
+                .replace(/&amp;/gi, "&")
+                .replace(/&quot;|&#34;/gi, '"')
+                .replace(/&#39;|&apos;/gi, "'")
+                .replace(/\s+/g, " ")
+                .trim();
+
+            // Explicit 404 page labels are stronger evidence than dynamic
+            // error-page similarity. Check the full visible response for the
+            // exact phrase, but scope the broader phrase to early page content.
+            const explicit404Page =
+                /\b404\s*(?:[-:—]\s*)?page\s+not\s+found\b/i.test(visibleText) ||
+                /\bpage\s+not\s+found\b/i.test(
+                    headline + " " + visibleText.slice(0, 2000)
+                );
+            if (explicit404Page && classification.semanticStatus === "normal") {
+                classification.semanticStatus = "soft-404";
+                classification.confidence = 0.99;
+                classification.evidence.push(
+                    'Explicit "404 Page Not Found" text detected in the response.'
+                );
+                return classification;
+            }
 
             const isLoginPage =
                 /<form\b[^>]*(?:login|signin|authenticate)|\b(?:sign in|log in|login required|authentication required)\b/i.test(content) &&
