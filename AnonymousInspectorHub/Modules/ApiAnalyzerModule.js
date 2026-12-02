@@ -18,9 +18,16 @@
             this.kindFilter = "all";
             this.onMenuRefresh = () => window.dispatchEvent(new Event("aih:menu-refresh"));
             this.onRecord = () => {
+                const wasAvailable = this.available;
                 this.available = true;
-                this.refreshView();
-                this.onMenuRefresh();
+                // Throttle UI work under high-frequency API/WebSocket traffic.
+                if (!this.refreshTimer) {
+                    this.refreshTimer = setTimeout(() => {
+                        this.refreshTimer = null;
+                        this.refreshView();
+                    }, 300);
+                }
+                if (!wasAvailable) this.onMenuRefresh();
             };
         }
 
@@ -176,6 +183,8 @@
         }
 
         destroy() {
+            clearTimeout(this.refreshTimer);
+            this.refreshTimer = null;
             this.monitor?.destroy();
             this.monitor = null;
             this.rootElement = null;
