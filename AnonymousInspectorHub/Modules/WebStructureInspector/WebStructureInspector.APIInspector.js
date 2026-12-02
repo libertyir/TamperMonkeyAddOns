@@ -218,51 +218,73 @@
             this.running = true;
             try {
                 const sources = new Map();
-                const scriptUrls = new Set();
-                const html = document.documentElement?.outerHTML || "";
-                sources.set(location.href, { content: html, contentType: "text/html" });
+                const pending = new Set();
+                const htmlExtensions = /\\.(?:html?|xhtml|php|phtml|asp|aspx|jsp|jspx|cfm|shtml)(?:$|\\?)/i;
+                const jsExtensions = /\\.(?:m?js|cjs)(?:$|\\?)/i;
 
+                sources.set(location.href, {
+                    content: document.documentElement?.outerHTML || "",
+                    contentType: "text/html"
+                });
+
+                // Scan HTML and JavaScript resources already present in WebStructure.
+                for (const record of this.module.store.getAll()) {
+                    try {
+                        const url = new URL(record.url);
+                        if (url.origin !== location.origin) continue;
+                        if (record.type === "javascript" || jsExtensions.test(url.href) ||
+                            record.type === "page" || htmlExtensions.test(url.href)) {
+                            pending.add(url.href);
+                        }
+                    } catch { }
+                }
+
+                // Also include scripts attached to the live DOM, even if not yet in the tree.
                 for (const script of document.querySelectorAll("script[src]")) {
                     try {
                         const url = new URL(script.src, location.href);
-                        if (url.origin === location.origin && /\.(?:m?js|cjs)(?:$|\?)/i.test(url.href)) scriptUrls.add(url.href);
+                        if (url.origin === location.origin && jsExtensions.test(url.href)) pending.add(url.href);
                     } catch { }
                 }
-                for (const record of this.module.store.getAll()) {
-                    if (record.type === "javascript" || /\.(?:m?js|cjs)$/i.test(record.path || "")) {
-                        try {
-                            const url = new URL(record.url);
-                            if (url.origin === location.origin) scriptUrls.add(url.href);
-                        } catch { }
-                    }
-                }
 
-                const jobs = [...scriptUrls];
-                let cursor = 0;
-                const workers = Array.from({ length: this.concurrency }, async () => {
-                    while (cursor < jobs.length) {
-                        const url = jobs[cursor++];
+                // Fetch in bounded batches. HTML resources may reveal additional script files.
+                while (pending.size) {
+                    const batch = [...pending].slice(0, this.concurrency);
+                    for (const url of batch) pending.delete(url);
+                    const fetchedItems = await Promise.all(batch.map(async url => {
                         try {
                             const fetched = await this.fetchSource(url);
-                            if (fetched) sources.set(url, fetched);
+                            return fetched ? { url, fetched } : null;
                         } catch (error) {
                             console.warn("[WebStructureInspector] API source skipped:", url, error);
+                            return null;
+                        }
+                    }));
+
+                    for (const item of fetchedItems) {
+                        if (!item || sources.has(item.url)) continue;
+                        sources.set(item.url, item.fetched);
+                        if (/html/i.test(item.fetched.contentType) ||
+                            /^\\s*(?:<!doctype html|<html|<head|<body)/i.test(item.fetched.content)) {
+                            for (const reference of this.parseHtml(item.fetched.content, item.url)) {
+                                if (reference.scriptUrl && !sources.has(reference.scriptUrl)) {
+                                    pending.add(reference.scriptUrl);
+                                }
+                            }
                         }
                     }
-                });
-                await Promise.all(workers);
+                }
 
                 const discovered = [];
                 for (const [sourceUrl, source] of sources) {
                     if (/html/i.test(source.contentType) ||
-                        /^\s*(?:<!doctype html|<html|<head|<body)/i.test(source.content)) {
-                        for (const item of this.parseHtml(source.content, sourceUrl)) {
-                            if (item.scriptUrl) scriptUrls.add(item.scriptUrl);
-                            else discovered.push(item);
-                        }
+                        /^\\s*(?:<!doctype html|<html|<head|<body)/i.test(source.content)) {
+                        discovered.push(...this.parseHtml(source.content, sourceUrl)
+                            .filter(item => !item.scriptUrl));
                     }
                     discovered.push(...this.parseSource(source.content, sourceUrl));
                 }
+
                 this.mergeResults(discovered);
                 this.lastScan = new Date().toISOString();
                 await this.save();
