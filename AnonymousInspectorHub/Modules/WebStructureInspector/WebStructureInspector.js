@@ -228,15 +228,7 @@
                                 );
 
                             return !isForbiddenDirectory &&
-                                (
-                                    record.validatedAt ||
-                                    Number.isInteger(record.httpStatus)
-                                ) &&
-                                (
-                                    record.status !== "accessible" ||
-                                    record.httpStatus !== 200 ||
-                                    rejectedSemanticStatuses.has(record.semanticStatus)
-                                );
+                                this.isDefinitiveResourceFailure(record);
                         })
                         .map(record => record.url);
 
@@ -309,6 +301,19 @@
 
                 throw error;
             }
+        }
+
+        isDefinitiveResourceFailure(record = {}) {
+            const rejectedStatuses = new Set([
+                "not-found", "soft-not-found", "access-denied",
+                "soft-access-denied", "forbidden", "soft-403",
+                "redirect", "soft-redirect", "authentication-required",
+                "invalid-content", "http-error"
+            ]);
+            const httpStatus = Number(record.httpStatus);
+            return rejectedStatuses.has(record.status) ||
+                rejectedStatuses.has(record.semanticStatus) ||
+                (Number.isInteger(httpStatus) && httpStatus > 0 && httpStatus !== 200);
         }
 
         getSiteRoot(hostname) {
@@ -423,15 +428,58 @@
                 return;
             }
 
-            // 404 means the resource is missing. Other denied/invalid
-            // responses are not treated as successful resources.
+            // Remove only confirmed failures. HTTP 200 with an unknown
+            // body classification is not proof that a discovered URL is bad.
+            if (this.isDefinitiveResourceFailure({
+                httpStatus: central?.httpStatus ?? status,
+                status: central?.status,
+                semanticStatus
+            })) {
+                await this.store.remove(rawUrl);
+                this.uiManager?.refresh();
+                return;
+            }
+
+            if (
+                status === 200 &&
+                central?.httpStatus === 200 &&
+                (central?.status !== "accessible" || semanticStatus === "unknown")
+            ) {
+                let url;
+                try { url = new URL(rawUrl); } catch { return; }
+                if (url.origin !== location.origin) return;
+
+                const previous = this.store.get(rawUrl);
+                const inferred = previous || this.analyzer.analyze(
+                    url.href,
+                    "site-intelligence",
+                    {
+                        contentType: central.contentType || null,
+                        size: central.contentLength || null
+                    }
+                );
+                if (inferred) {
+                    await this.store.upsertMany([{
+                        ...inferred,
+                        url: url.href,
+                        status: "observed",
+                        httpStatus: 200,
+                        tags: [...new Set([
+                            ...(inferred.tags || []),
+                            "http-200-unverified"
+                        ])]
+                    }]);
+                }
+                this.uiManager?.refresh();
+                return;
+            }
+
             if (
                 status !== 200 ||
                 central?.httpStatus !== 200 ||
                 central?.status !== "accessible" ||
                 rejected.has(semanticStatus)
             ) {
-                await this.store.remove(rawUrl);
                 this.uiManager?.refresh();
                 return;
             }
