@@ -208,7 +208,7 @@
             window.dispatchEvent(new CustomEvent("aih:api-endpoint", {
                 detail: {
                     origin: location.origin,
-                    url: url.href,
+                    url: location.origin + url.pathname,
                     path: url.pathname
                 }
             }));
