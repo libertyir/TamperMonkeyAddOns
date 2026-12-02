@@ -33,7 +33,7 @@
             this.installBeacon();
             this.installPerformanceObserver();
             this.active = true;
-            this.page.addEventListener("aih:webstructure-ready", this.webStructureHandler);
+            window.addEventListener("aih:webstructure-ready", this.webStructureHandler);
             this.publishAllEndpoints();
             return this;
         }
@@ -131,6 +131,16 @@
             return result;
         }
 
+        getSafeUrl(url) {
+            const safe = new URL(url.href);
+            const params = [...safe.searchParams.entries()];
+            safe.search = "";
+            for (const [name, value] of params) {
+                safe.searchParams.append(name, this.redact(name, value));
+            }
+            return safe.href;
+        }
+
         getQueryParams(url) {
             return [...url.searchParams.entries()].map(([name, value]) => ({
                 name,
@@ -148,7 +158,7 @@
                 id: location.origin + "|" + Date.now() + "|" + (++this.sequence),
                 timestamp: new Date().toISOString(),
                 origin: location.origin,
-                url: url.href,
+                url: this.getSafeUrl(url),
                 path: url.pathname,
                 method,
                 kind: details.kind || "fetch",
@@ -341,7 +351,7 @@
                                 return index > 0 ? { name: line.slice(0, index).trim(), value: line.slice(index + 1).trim() } : null;
                             }).filter(Boolean),
                             responseBody: xhr.responseType === "" || xhr.responseType === "text"
-                                ? String(xhr.responseText || "").slice(0, monitor.bodyLimit)
+                                ? monitor.scrubText(String(xhr.responseText || "").slice(0, monitor.bodyLimit))
                                 : xhr.responseType === "json"
                                     ? monitor.sanitizeObject(xhr.response)
                                     : "[Non-text response omitted]",
@@ -525,7 +535,7 @@
             clearTimeout(this.flushTimer);
             await this.save();
             document.removeEventListener("submit", this.formHandler, true);
-            this.page.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
+            window.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
             if (this.observer) this.observer.disconnect();
             const page = this.page;
             if (this.originals.fetch && page.fetch !== this.originals.fetch) page.fetch = this.originals.fetch;
