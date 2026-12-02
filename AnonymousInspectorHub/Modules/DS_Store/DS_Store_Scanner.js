@@ -34,18 +34,20 @@
                 : new URL(".DS_Store", directoryUrl).href;
 
             let buffer = null;
+            let validation = null;
 
             try {
                 // .DS_Store is the one binary format this module is meant to
                 // parse. Validate it centrally first so 403/404/redirect and
                 // soft-error pages never reach the binary parser.
-                const validation = await Framework.SiteIntelligence.scan(
+                validation = await Framework.SiteIntelligence.scan(
                     fileUrl,
                     {
                         source: "DS_Store_Scanner",
                         force: false,
                         needContent: false,
                         validateContent: true,
+                        expectedFormat: "ds-store",
                         maxContentSize: 16 * 1024
                     }
                 );
@@ -58,6 +60,17 @@
                         "authentication-required", "invalid-content", "http-error"]
                         .includes(validation.semanticStatus)
                 ) {
+                    if (validation.status === 200 && validation.record?.httpStatus === 200) {
+                        console.warn("[DS_Store_Scanner] HTTP 200 response rejected:", {
+                            url: fileUrl,
+                            reason: validation.responseClassification?.evidence?.join(" ") ||
+                                validation.semanticStatus || validation.record?.status ||
+                                "Central validation did not mark the resource accessible.",
+                            semanticStatus: validation.semanticStatus,
+                            recordStatus: validation.record?.status,
+                            contentType: validation.record?.contentType
+                        });
+                    }
                     return {
                         available: false,
                         page: pageUrl,
@@ -113,6 +126,14 @@
                         property: record.property
                     }))
                 };
+            } catch (error) {
+                if (validation?.status === 200 && validation?.record?.httpStatus === 200) {
+                    console.warn("[DS_Store_Scanner] HTTP 200 response failed DS_Store parsing:", {
+                        url: fileUrl,
+                        reason: error?.message || String(error)
+                    });
+                }
+                throw error;
             } finally {
                 buffer = null;
                 this.KaitaiStream = null;
