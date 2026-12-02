@@ -129,6 +129,7 @@
                 ) return;
 
                 this.findingsByPage.clear();
+                let removedLegacyFalsePositives = false;
                 for (const page of data.pages) {
                     if (
                         typeof page?.url !== "string" ||
@@ -147,11 +148,18 @@
                         if (
                             item.type === "Credential assignment" &&
                             !this.isPlausibleCredentialValue(item.value)
-                        ) continue;
+                        ) {
+                            removedLegacyFalsePositives = true;
+                            continue;
+                        }
                         findings.set(item.type + "\0" + item.value, item);
                     }
                     if (findings.size) this.findingsByPage.set(page.url, findings);
                 }
+
+                // Persist the cleaned snapshot so rejected legacy entries do
+                // not reappear on the next page load.
+                if (removedLegacyFalsePositives) await this.persistFindings();
             } catch (error) {
                 console.warn("[SensitiveDataInspector] Stored findings could not be restored:", error);
             }
