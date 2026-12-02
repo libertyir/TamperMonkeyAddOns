@@ -8,6 +8,7 @@
         constructor(Framework, onRecord) {
             this.Framework = Framework;
             this.page = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
+            this.pageTarget = this.page?.wrappedJSObject || this.page;
             this.onRecord = onRecord;
             this.storageKey = "api-analyzer-network:" + location.origin;
             this.siteRoot = this.getSiteRoot(location.hostname);
@@ -419,28 +420,40 @@
         }
 
         installXHR() {
-            const page = this.page;
-            if (!page.XMLHttpRequest) return;
+            const page = this.pageTarget;
+            const XHR = page?.XMLHttpRequest;
+            if (typeof XHR !== "function") return;
             const monitor = this;
-            const prototype = page.XMLHttpRequest.prototype;
+            const prototype = XHR.prototype;
+            const states = new WeakMap();
+            const exportPageFunction = fn =>
+                typeof exportFunction === "function"
+                    ? exportFunction(fn, prototype, { allowCrossOriginArguments: true })
+                    : fn;
+            const defineMethod = (name, fn) => Object.defineProperty(prototype, name, {
+                configurable: true,
+                enumerable: false,
+                writable: true,
+                value: exportPageFunction(fn)
+            });
+
             this.originals.xhrOpen = prototype.open;
             this.originals.xhrSend = prototype.send;
             this.originals.xhrSetRequestHeader = prototype.setRequestHeader;
-            const states = new WeakMap();
-            prototype.setRequestHeader = function (name, value) {
+
+            defineMethod("setRequestHeader", function (name, value) {
                 const state = states.get(this) || { method: "GET", url: "", headers: [] };
                 state.headers.push({ name: String(name), value: String(value) });
                 states.set(this, state);
                 return monitor.originals.xhrSetRequestHeader.apply(this, arguments);
-            };
-
-            prototype.open = function (method, url) {
-                states.set(this, { method: String(method || "GET").toUpperCase(), url, headers: [] });
+            });
+            defineMethod("open", function (method, url) {
+                states.set(this, { method: String(method || "GET").toUpperCase(), url: String(url), headers: [] });
                 return monitor.originals.xhrOpen.apply(this, arguments);
-            };
-            prototype.send = function (body) {
+            });
+            defineMethod("send", function (body) {
                 const xhr = this;
-                const state = states.get(xhr) || { method: "GET", url: "" };
+                const state = states.get(xhr) || { method: "GET", url: "", headers: [] };
                 const started = Date.now();
                 const id = monitor.capture({
                     url: state.url,
@@ -457,7 +470,7 @@
                         monitor.update(id, {
                             status: xhr.status || null,
                             responseType,
-                            responseHeaders: String(xhr.getAllResponseHeaders() || "").trim().split(/[\\r\\n]+/).filter(Boolean).map(line => {
+                            responseHeaders: String(xhr.getAllResponseHeaders() || "").trim().split(/[\r\n]+/).filter(Boolean).map(line => {
                                 const index = line.indexOf(":");
                                 return index > 0 ? { name: line.slice(0, index).trim(), value: line.slice(index + 1).trim() } : null;
                             }).filter(Boolean),
@@ -472,7 +485,7 @@
                     });
                 }
                 return monitor.originals.xhrSend.apply(this, arguments);
-            };
+            });
         }
 
         captureForm(event) {
@@ -499,80 +512,105 @@
         }
 
         installWebSocket() {
-            const page = this.page;
-            if (typeof page.WebSocket !== "function") return;
+            const page = this.pageTarget;
+            const Original = page?.WebSocket;
+            if (typeof Original !== "function") return;
             const monitor = this;
-            const Original = page.WebSocket;
-            this.originals.WebSocket = Original;
-            page.WebSocket = class extends Original {
-                constructor(url, protocols) {
-                    super(url, protocols);
+            const Wrapped = new Proxy(Original, {
+                construct(target, args) {
+                    const socket = Reflect.construct(target, args, target);
+                    const url = args[0];
                     monitor.capture({ url, method: "CONNECT", kind: "websocket", initiator: "WebSocket" });
-                    this.addEventListener("message", event => {
+                    socket.addEventListener("message", event => {
                         monitor.capture({
-                            url,
+                            url: socket.url || url,
                             method: "RECEIVE",
                             body: typeof event.data === "string" ? event.data : "[Binary frame omitted]",
                             kind: "websocket",
                             initiator: "WebSocket message"
                         });
                     });
+                    return socket;
                 }
-                send(data) {
-                    monitor.capture({
-                        url: this.url,
-                        method: "SEND",
-                        body: typeof data === "string" ? data : "[Binary frame omitted]",
-                        kind: "websocket",
-                        initiator: "WebSocket.send"
-                    });
-                    return super.send(data);
-                }
+            });
+            Object.defineProperty(page, "WebSocket", {
+                configurable: true, enumerable: true, writable: true, value: Wrapped
+            });
+            this.originals.WebSocket = Original;
+            this.originals.WebSocketSend = Original.prototype.send;
+            const send = function (data) {
+                monitor.capture({
+                    url: this.url,
+                    method: "SEND",
+                    body: typeof data === "string" ? data : "[Binary frame omitted]",
+                    kind: "websocket",
+                    initiator: "WebSocket.send"
+                });
+                return monitor.originals.WebSocketSend.apply(this, arguments);
             };
+            Object.defineProperty(Original.prototype, "send", {
+                configurable: true, writable: true, value:
+                    typeof exportFunction === "function"
+                        ? exportFunction(send, Original.prototype, { allowCrossOriginArguments: true })
+                        : send
+            });
         }
 
         installEventSource() {
-            const page = this.page;
-            if (typeof page.EventSource !== "function") return;
+            const page = this.pageTarget;
+            const Original = page?.EventSource;
+            if (typeof Original !== "function") return;
             const monitor = this;
-            const Original = page.EventSource;
-            this.originals.EventSource = Original;
-            page.EventSource = class extends Original {
-                constructor(url, options) {
-                    super(url, options);
+            const Wrapped = new Proxy(Original, {
+                construct(target, args) {
+                    const source = Reflect.construct(target, args, target);
+                    const url = args[0];
                     monitor.capture({ url, method: "SUBSCRIBE", kind: "eventsource", initiator: "EventSource" });
-                    this.addEventListener("message", event => {
+                    source.addEventListener("message", event => {
                         monitor.capture({
-                            url,
+                            url: source.url || url,
                             method: "RECEIVE",
                             body: typeof event.data === "string" ? event.data : "",
                             kind: "eventsource",
                             initiator: "EventSource message"
                         });
                     });
+                    return source;
                 }
-            };
+            });
+            Object.defineProperty(page, "EventSource", {
+                configurable: true, enumerable: true, writable: true, value: Wrapped
+            });
+            this.originals.EventSource = Original;
         }
 
         installBeacon() {
-            const pageNavigator = this.page.navigator;
-            if (!pageNavigator?.sendBeacon) return;
+            const page = this.pageTarget;
+            const pageNavigator = page?.navigator;
+            const original = pageNavigator?.sendBeacon;
+            if (typeof original !== "function") return;
             const monitor = this;
-            this.originals.sendBeacon = pageNavigator.sendBeacon;
-            pageNavigator.sendBeacon = function (url, data) {
-                const accepted = monitor.capture({
+            const wrapped = function (url, data) {
+                monitor.capture({
                     url,
                     method: "POST",
                     body: data,
                     kind: "beacon",
                     initiator: "navigator.sendBeacon"
                 });
-                return monitor.originals.sendBeacon.apply(this, arguments);
+                return original.apply(this, arguments);
             };
+            Object.defineProperty(pageNavigator, "sendBeacon", {
+                configurable: true, enumerable: true, writable: true,
+                value: typeof exportFunction === "function"
+                    ? exportFunction(wrapped, pageNavigator, { allowCrossOriginArguments: true })
+                    : wrapped
+            });
+            this.originals.sendBeacon = original;
         }
 
         installPerformanceObserver() {
-            const Observer = this.page.PerformanceObserver;
+            const Observer = this.pageTarget.PerformanceObserver;
             if (typeof Observer !== "function") return;
             try {
                 this.observer = new Observer(list => {
@@ -654,7 +692,7 @@
             document.removeEventListener("submit", this.formHandler, true);
             window.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
             if (this.observer) this.observer.disconnect();
-            const page = this.fetchTarget || this.page?.wrappedJSObject || this.page;
+            const page = this.fetchTarget || this.pageTarget;
             if (this.originals.fetch && page.fetch !== this.originals.fetch) {
                 try {
                     Object.defineProperty(page, "fetch", {
@@ -668,12 +706,13 @@
                 }
             }
             this.fetchTarget = null;
-            if (this.originals.xhrOpen) page.XMLHttpRequest.prototype.open = this.originals.xhrOpen;
-            if (this.originals.xhrSend) page.XMLHttpRequest.prototype.send = this.originals.xhrSend;
-            if (this.originals.xhrSetRequestHeader) page.XMLHttpRequest.prototype.setRequestHeader = this.originals.xhrSetRequestHeader;
-            if (this.originals.WebSocket) page.WebSocket = this.originals.WebSocket;
-            if (this.originals.EventSource) page.EventSource = this.originals.EventSource;
-            if (this.originals.sendBeacon) page.navigator.sendBeacon = this.originals.sendBeacon;
+            if (this.originals.xhrOpen && page.XMLHttpRequest) Object.defineProperty(page.XMLHttpRequest.prototype, "open", { configurable: true, writable: true, value: this.originals.xhrOpen });
+            if (this.originals.xhrSend && page.XMLHttpRequest) Object.defineProperty(page.XMLHttpRequest.prototype, "send", { configurable: true, writable: true, value: this.originals.xhrSend });
+            if (this.originals.xhrSetRequestHeader && page.XMLHttpRequest) Object.defineProperty(page.XMLHttpRequest.prototype, "setRequestHeader", { configurable: true, writable: true, value: this.originals.xhrSetRequestHeader });
+            if (this.originals.WebSocket) Object.defineProperty(page, "WebSocket", { configurable: true, writable: true, value: this.originals.WebSocket });
+            if (this.originals.WebSocketSend && page.WebSocket) Object.defineProperty(page.WebSocket.prototype, "send", { configurable: true, writable: true, value: this.originals.WebSocketSend });
+            if (this.originals.EventSource) Object.defineProperty(page, "EventSource", { configurable: true, writable: true, value: this.originals.EventSource });
+            if (this.originals.sendBeacon && page.navigator) Object.defineProperty(page.navigator, "sendBeacon", { configurable: true, writable: true, value: this.originals.sendBeacon });
         }
 
         getRecords() {
