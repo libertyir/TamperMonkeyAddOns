@@ -61,6 +61,7 @@
                 record.scope !== currentDirectory ||
                 record.schemaVersion !== 1 ||
                 !record.data ||
+                record.data.available === false ||
                 !Array.isArray(record.data.records) ||
                 record.data.directoryUrl !== currentDirectory
             ) {
