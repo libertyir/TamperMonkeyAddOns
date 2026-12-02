@@ -123,6 +123,7 @@
                     options.needContent === true,
                 ttl,
                 source: options.source || null,
+                expectedFormat: options.expectedFormat === "ds-store" ? "ds-store" : null,
 
                 maxContentSize:
                     Number.isInteger(options.maxContentSize)
@@ -730,7 +731,7 @@
                     redirected: Boolean(response.url && response.url !== url)
                 };
 
-                if (contentComplete) {
+                if (contentComplete || options.expectedFormat === "ds-store") {
                     classification = await this.classifyResponseContent(
                         url,
                         response,
@@ -1145,6 +1146,25 @@
                 redirected: finalUrl !== url,
                 fingerprint: this.getContentFingerprint(content)
             };
+
+            // Known binary formats are validated by their own file signature.
+            if (options.expectedFormat === "ds-store") {
+                if (typeof content !== "string" || content.length < 8) {
+                    classification.semanticStatus = "unknown";
+                    classification.confidence = 0.2;
+                    classification.evidence.push("DS_Store signature is unavailable in the response body.");
+                    return classification;
+                }
+                const signature = content.charCodeAt(0) === 0 &&
+                    content.charCodeAt(1) === 0 && content.charCodeAt(2) === 0 &&
+                    content.charCodeAt(3) === 1 && content.slice(4, 8) === "Bud1";
+                classification.semanticStatus = signature ? "normal" : "invalid-content";
+                classification.confidence = signature ? 0.99 : 0.98;
+                classification.evidence.push(signature
+                    ? "Valid DS_Store magic signature detected."
+                    : "Response does not contain the expected DS_Store magic signature.");
+                return classification;
+            }
 
             if (!content || !this.isTextResponse(contentType, content)) {
                 classification.semanticStatus = "unknown";
