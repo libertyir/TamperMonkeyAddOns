@@ -61,9 +61,9 @@
         }
 
         hasSensitive(node) {
-            return (node.tags || []).some(tag =>
-                tag.startsWith("sensitive")
-            );
+            // The Sensitive filter represents confirmed content findings only.
+            // Filename/type heuristics remain metadata, not proof of exposure.
+            return (node.tags || []).includes("sensitive-confirmed");
         }
 
         containsSensitive(node) {
