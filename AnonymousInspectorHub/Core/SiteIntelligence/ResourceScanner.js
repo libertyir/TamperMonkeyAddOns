@@ -27,7 +27,7 @@
             this.maxContentSize =
                 Number.isInteger(options.maxContentSize)
                     ? Math.max(1024, options.maxContentSize)
-                    : 256 * 1024;
+                    : 1024 * 1024;
 
             this.queue = [];
             this.activeCount = 0;
@@ -763,7 +763,7 @@
                     "soft-redirect": "redirect",
                     "authentication-required": "authentication-required",
                     "invalid-content": "invalid-content"
-                }[classification.semanticStatus] || "accessible";
+                }[classification.semanticStatus] || "unknown";
 
                 const result = await this.saveResult(
                     url,
