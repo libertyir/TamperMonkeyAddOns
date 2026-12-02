@@ -109,6 +109,11 @@
                     url: this.normalizeText(
                         item.url,
                         2048
+                    ),
+
+                    location: this.normalizeText(
+                        item.location,
+                        2048
                     )
                 }));
         }
@@ -320,7 +325,11 @@
                 }
 
                 if (item.url) {
-                    lines.push("URL: " + item.url);
+                    lines.push("Response URL: " + item.url);
+                }
+
+                if (item.location) {
+                    lines.push("Error location: " + item.location);
                 }
             }
 
