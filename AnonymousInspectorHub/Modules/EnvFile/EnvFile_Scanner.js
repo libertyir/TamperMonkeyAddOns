@@ -57,15 +57,31 @@
                         this.looksLikeEnvironmentFile(content)
                 });
 
-                if (!response.ok) return;
+                if (!response.ok) {
+                    if (response.status === 422) console.warn("[EnvFile_Scanner] HTTP 200 response rejected by validation:", {
+                        url: url.href,
+                        reason: "Response did not contain a plausible .env KEY=value assignment or was HTML."
+                    });
+                    return;
+                }
 
                 const finalUrl = new URL(response.url);
 
-                if (finalUrl.origin !== location.origin) return;
+                if (finalUrl.origin !== location.origin) {
+                    if (response.status === 200) console.warn("[EnvFile_Scanner] HTTP 200 response rejected:", {
+                        url: url.href, reason: "Final response origin differs from the requested site.", finalUrl: finalUrl.href
+                    });
+                    return;
+                }
 
                 const content = await response.text();
 
-                if (!content.trim()) return;
+                if (!content.trim()) {
+                    if (response.status === 200) console.warn("[EnvFile_Scanner] HTTP 200 response rejected:", {
+                        url: url.href, reason: "Response body is empty."
+                    });
+                    return;
+                }
 
                 this.fileUrl = finalUrl.href;
                 this.fileContent = content;
