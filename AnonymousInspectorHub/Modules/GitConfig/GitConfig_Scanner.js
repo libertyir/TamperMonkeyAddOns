@@ -4,7 +4,7 @@
         static id = "GitConfig_Scanner";
         static title = "Git Config Scanner";
         static description = "Fetch and validate an exposed Git configuration";
-        static scanPolicy = { scope: "origin-root", defaultTTL: "7d" };
+        static scanPolicy = { scope: "origin-root", defaultTTL: "always" };
         constructor() { super(); this.cancelled = false; }
         async scan(context = {}) {
             this.cancelled = false;
@@ -15,7 +15,7 @@
 
             const validation = await Framework.SiteIntelligence.scan(fileUrl, {
                 source: "GitConfig_Scanner",
-                force: false,
+                force: true,
                 needContent: true,
                 validateContent: false,
                 maxContentSize: 262144
