@@ -65,14 +65,16 @@
 
                     const content = await response.text();
 
-                    if (
-                        response.ok &&
-                        content.trim() &&
-                        new URL(response.url).origin === window.location.origin
-                    ) {
-                        this.foundFiles.push({
-                            path,
-                            url: response.url
+                    const sameOrigin =
+                        new URL(response.url).origin === window.location.origin;
+                    if (response.ok && content.trim() && sameOrigin) {
+                        this.foundFiles.push({ path, url: response.url });
+                    } else if (response.status === 200) {
+                        console.warn("[CommonTestFiles_Scanner] HTTP 200 candidate rejected:", {
+                            url: url.href,
+                            reason: !content.trim() ? "Response body is empty." :
+                                !sameOrigin ? "Final response origin differs from the requested site." :
+                                "The wrapped response was not accepted as successful."
                         });
                     }
 
