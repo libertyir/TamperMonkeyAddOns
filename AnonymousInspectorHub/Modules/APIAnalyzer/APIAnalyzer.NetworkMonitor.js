@@ -149,6 +149,11 @@
                 })),
                 status: Number.isInteger(details.status) ? details.status : null,
                 responseType: details.responseType || null,
+                responseHeaders: (details.responseHeaders || []).slice(0, 40).map(header => ({
+                    name: header.name,
+                    value: this.redact(header.name, header.value)
+                })),
+                responseBody: details.responseBody ?? null,
                 durationMs: Number.isFinite(details.durationMs) ? details.durationMs : null,
                 error: details.error || null
             };
@@ -193,6 +198,42 @@
             }
         }
 
+        async readResponseBody(response) {
+            try {
+                const reader = response.clone().body?.getReader();
+                if (!reader) return null;
+                const chunks = [];
+                let total = 0;
+                while (total < this.bodyLimit) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const chunk = value.subarray(0, this.bodyLimit - total);
+                    chunks.push(chunk);
+                    total += chunk.byteLength;
+                    if (chunk.byteLength < value.byteLength || total >= this.bodyLimit) {
+                        await reader.cancel().catch(() => {});
+                        break;
+                    }
+                }
+                const merged = new Uint8Array(total);
+                let offset = 0;
+                for (const chunk of chunks) {
+                    merged.set(chunk, offset);
+                    offset += chunk.byteLength;
+                }
+                const text = new TextDecoder().decode(merged);
+                try {
+                    const parsed = JSON.parse(text);
+                    return this.sanitizeObject(parsed);
+                } catch { }
+                return text
+                    .replace(/(Bearer\\s+)[A-Za-z0-9._~+\\/-]+/gi, "$1[REDACTED]")
+                    .replace(/((?:token|secret|password|api[-_]?key)=)[^&\\s]+/gi, "$1[REDACTED]");
+            } catch {
+                return null;
+            }
+        }
+
         installFetch() {
             if (typeof window.fetch !== "function") return;
             const monitor = this;
@@ -220,10 +261,17 @@
                 });
 
                 return monitor.originals.fetch.apply(this, arguments).then(response => {
-                    monitor.update(id, {
-                        status: response.status,
-                        responseType: response.headers?.get("content-type") || null,
-                        durationMs: Date.now() - started
+                    Promise.all([
+                        monitor.readResponseBody(response),
+                        Promise.resolve([...response.headers.entries()].map(([name, value]) => ({ name, value })))
+                    ]).then(([responseBody, responseHeaders]) => {
+                        monitor.update(id, {
+                            status: response.status,
+                            responseType: response.headers?.get("content-type") || null,
+                            responseHeaders,
+                            responseBody,
+                            durationMs: Date.now() - started
+                        });
                     });
                     return response;
                 }, error => {
@@ -242,10 +290,17 @@
             const prototype = XMLHttpRequest.prototype;
             this.originals.xhrOpen = prototype.open;
             this.originals.xhrSend = prototype.send;
+            this.originals.xhrSetRequestHeader = prototype.setRequestHeader;
             const states = new WeakMap();
+            prototype.setRequestHeader = function (name, value) {
+                const state = states.get(this) || { method: "GET", url: "", headers: [] };
+                state.headers.push({ name: String(name), value: String(value) });
+                states.set(this, state);
+                return monitor.originals.xhrSetRequestHeader.apply(this, arguments);
+            };
 
             prototype.open = function (method, url) {
-                states.set(this, { method: String(method || "GET").toUpperCase(), url });
+                states.set(this, { method: String(method || "GET").toUpperCase(), url, headers: [] });
                 return monitor.originals.xhrOpen.apply(this, arguments);
             };
             prototype.send = function (body) {
@@ -256,6 +311,7 @@
                     url: state.url,
                     method: state.method,
                     body,
+                    headers: state.headers,
                     kind: "xhr",
                     initiator: "XMLHttpRequest"
                 });
@@ -266,6 +322,15 @@
                         monitor.update(id, {
                             status: xhr.status || null,
                             responseType,
+                            responseHeaders: String(xhr.getAllResponseHeaders() || "").trim().split(/[\\r\\n]+/).filter(Boolean).map(line => {
+                                const index = line.indexOf(":");
+                                return index > 0 ? { name: line.slice(0, index).trim(), value: line.slice(index + 1).trim() } : null;
+                            }).filter(Boolean),
+                            responseBody: xhr.responseType === "" || xhr.responseType === "text"
+                                ? String(xhr.responseText || "").slice(0, monitor.bodyLimit)
+                                : xhr.responseType === "json"
+                                    ? monitor.sanitizeObject(xhr.response)
+                                    : "[Non-text response omitted]",
                             durationMs: Date.now() - started,
                             error: xhr.status === 0 ? "Network error or request aborted" : null
                         });
@@ -447,6 +512,7 @@
             if (this.originals.fetch && window.fetch !== this.originals.fetch) window.fetch = this.originals.fetch;
             if (this.originals.xhrOpen) XMLHttpRequest.prototype.open = this.originals.xhrOpen;
             if (this.originals.xhrSend) XMLHttpRequest.prototype.send = this.originals.xhrSend;
+            if (this.originals.xhrSetRequestHeader) XMLHttpRequest.prototype.setRequestHeader = this.originals.xhrSetRequestHeader;
             if (this.originals.WebSocket) window.WebSocket = this.originals.WebSocket;
             if (this.originals.EventSource) window.EventSource = this.originals.EventSource;
             if (this.originals.sendBeacon) navigator.sendBeacon = this.originals.sendBeacon;
