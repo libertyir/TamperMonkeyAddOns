@@ -58,9 +58,18 @@
                         "authentication-required", "invalid-content", "http-error"]
                         .includes(validation.semanticStatus)
                 ) {
-                    throw new Error(
-                        "The .DS_Store file did not pass central HTTP validation."
-                    );
+                    return {
+                        available: false,
+                        page: pageUrl,
+                        directoryUrl,
+                        fileUrl,
+                        scannedAt: new Date().toISOString(),
+                        fileSize: 0,
+                        totalRecords: 0,
+                        records: [],
+                        unavailableReason: "The .DS_Store resource is not publicly accessible or did not pass central HTTP validation.",
+                        httpStatus: validation.status ?? validation.record?.httpStatus ?? null
+                    };
                 }
 
                 const declaredSize = Number(validation.record.contentLength);
