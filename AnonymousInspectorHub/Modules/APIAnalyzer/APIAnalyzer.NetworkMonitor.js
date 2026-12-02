@@ -1,0 +1,465 @@
+(function (root) {
+    "use strict";
+
+    const ns = root.AnonymousInspectorAPIAnalyzer =
+        root.AnonymousInspectorAPIAnalyzer || {};
+
+    class NetworkMonitor {
+        constructor(Framework, onRecord) {
+            this.Framework = Framework;
+            this.onRecord = onRecord;
+            this.storageKey = "api-analyzer-network:" + location.origin;
+            this.records = [];
+            this.endpoints = new Set();
+            this.maxRecords = 5000;
+            this.bodyLimit = 4096;
+            this.flushTimer = null;
+            this.sequence = 0;
+            this.active = false;
+            this.originals = {};
+            this.observer = null;
+            this.formHandler = event => this.captureForm(event);
+            this.webStructureHandler = () => this.publishAllEndpoints();
+        }
+
+        async initialize() {
+            await this.restore();
+            this.installFetch();
+            this.installXHR();
+            this.installForms();
+            this.installWebSocket();
+            this.installEventSource();
+            this.installBeacon();
+            this.installPerformanceObserver();
+            this.active = true;
+            window.addEventListener("aih:webstructure-ready", this.webStructureHandler);
+            this.publishAllEndpoints();
+            return this;
+        }
+
+        isSameOrigin(rawUrl) {
+            try {
+                const url = new URL(rawUrl, location.href);
+                return url.origin === location.origin &&
+                    (url.protocol === "http:" || url.protocol === "https:");
+            } catch {
+                return false;
+            }
+        }
+
+        normalizeUrl(rawUrl) {
+            try {
+                const url = new URL(rawUrl, location.href);
+                if (url.origin !== location.origin ||
+                    !["http:", "https:"].includes(url.protocol)) return null;
+                url.hash = "";
+                return url;
+            } catch {
+                return null;
+            }
+        }
+
+        redact(name, value) {
+            const key = String(name || "");
+            if (/(?:authorization|cookie|token|secret|password|passwd|api[-_]?key|session|csrf)/i.test(key)) {
+                return "[REDACTED]";
+            }
+            const text = String(value ?? "");
+            return text.length > 512 ? text.slice(0, 512) + "…" : text;
+        }
+
+        parseBody(body) {
+            if (body === null || body === undefined) return null;
+            if (typeof body === "string") {
+                const text = body.slice(0, this.bodyLimit);
+                try {
+                    const parsed = JSON.parse(text);
+                    if (parsed && typeof parsed === "object") return this.sanitizeObject(parsed);
+                } catch { }
+                try {
+                    const params = new URLSearchParams(text);
+                    const entries = [...params.entries()];
+                    if (entries.length) return Object.fromEntries(entries.map(([k, v]) => [k, this.redact(k, v)]));
+                } catch { }
+                return text;
+            }
+            if (typeof URLSearchParams !== "undefined" && body instanceof URLSearchParams) {
+                return Object.fromEntries([...body.entries()].map(([k, v]) => [k, this.redact(k, v)]));
+            }
+            if (typeof FormData !== "undefined" && body instanceof FormData) {
+                const result = {};
+                for (const [key, value] of body.entries()) {
+                    result[key] = value instanceof File
+                        ? "[File: " + value.name + "]"
+                        : this.redact(key, value);
+                }
+                return result;
+            }
+            if (typeof body === "object" && !(body instanceof Blob) && !(body instanceof ArrayBuffer)) {
+                try { return this.sanitizeObject(body); } catch { return "[Unserializable body]"; }
+            }
+            return "[Binary body omitted]";
+        }
+
+        sanitizeObject(value, depth = 0) {
+            if (depth > 5) return "[Nested value omitted]";
+            if (Array.isArray(value)) return value.slice(0, 100).map(item =>
+                item && typeof item === "object"
+                    ? this.sanitizeObject(item, depth + 1)
+                    : String(item).slice(0, 512)
+            );
+            const result = {};
+            for (const [key, item] of Object.entries(value).slice(0, 100)) {
+                if (item && typeof item === "object") {
+                    result[key] = this.sanitizeObject(item, depth + 1);
+                } else {
+                    result[key] = this.redact(key, item);
+                }
+            }
+            return result;
+        }
+
+        getQueryParams(url) {
+            return [...url.searchParams.entries()].map(([name, value]) => ({
+                name,
+                value: this.redact(name, value)
+            }));
+        }
+
+        capture(details) {
+            if (!this.active && !this.initializing) return null;
+            const url = this.normalizeUrl(details.url);
+            if (!url) return null;
+
+            const method = String(details.method || "GET").toUpperCase();
+            const record = {
+                id: location.origin + "|" + Date.now() + "|" + (++this.sequence),
+                timestamp: new Date().toISOString(),
+                origin: location.origin,
+                url: url.href,
+                path: url.pathname,
+                method,
+                kind: details.kind || "fetch",
+                initiator: details.initiator || "page",
+                query: this.getQueryParams(url),
+                requestBody: this.parseBody(details.body),
+                requestHeaders: (details.headers || []).slice(0, 40).map(header => ({
+                    name: header.name,
+                    value: this.redact(header.name, header.value)
+                })),
+                status: Number.isInteger(details.status) ? details.status : null,
+                responseType: details.responseType || null,
+                durationMs: Number.isFinite(details.durationMs) ? details.durationMs : null,
+                error: details.error || null
+            };
+
+            this.records.push(record);
+            if (this.records.length > this.maxRecords) {
+                this.records.splice(0, this.records.length - this.maxRecords);
+            }
+
+            const isNewEndpoint = !this.endpoints.has(url.pathname);
+            this.endpoints.add(url.pathname);
+            if (isNewEndpoint) this.publishEndpoint(url);
+
+            try { this.onRecord?.(record); } catch (error) {
+                console.warn("[API Analyzer] Record callback failed:", error);
+            }
+            this.scheduleSave();
+            return record.id;
+        }
+
+        update(id, updates) {
+            if (!id) return;
+            const record = this.records.find(item => item.id === id);
+            if (!record) return;
+            Object.assign(record, updates);
+            this.scheduleSave();
+        }
+
+        publishEndpoint(url) {
+            window.dispatchEvent(new CustomEvent("aih:api-endpoint", {
+                detail: {
+                    origin: location.origin,
+                    url: url.href,
+                    path: url.pathname
+                }
+            }));
+        }
+
+        publishAllEndpoints() {
+            for (const path of this.endpoints) {
+                this.publishEndpoint(new URL(path, location.origin));
+            }
+        }
+
+        installFetch() {
+            if (typeof window.fetch !== "function") return;
+            const monitor = this;
+            this.originals.fetch = window.fetch;
+            window.fetch = function (input, init = {}) {
+                const request = typeof Request !== "undefined" && input instanceof Request
+                    ? input
+                    : null;
+                const rawUrl = request ? request.url : input;
+                const method = init.method || request?.method || "GET";
+                const body = init.body !== undefined ? init.body : null;
+                const headersSource = init.headers || request?.headers;
+                const headers = [];
+                try {
+                    if (headersSource) new Headers(headersSource).forEach((value, name) => headers.push({ name, value }));
+                } catch { }
+                const started = Date.now();
+                const id = monitor.capture({
+                    url: rawUrl,
+                    method,
+                    body,
+                    headers,
+                    kind: "fetch",
+                    initiator: "window.fetch"
+                });
+
+                return monitor.originals.fetch.apply(this, arguments).then(response => {
+                    monitor.update(id, {
+                        status: response.status,
+                        responseType: response.headers?.get("content-type") || null,
+                        durationMs: Date.now() - started
+                    });
+                    return response;
+                }, error => {
+                    monitor.update(id, {
+                        error: String(error?.message || error),
+                        durationMs: Date.now() - started
+                    });
+                    throw error;
+                });
+            };
+        }
+
+        installXHR() {
+            if (typeof XMLHttpRequest === "undefined") return;
+            const monitor = this;
+            const prototype = XMLHttpRequest.prototype;
+            this.originals.xhrOpen = prototype.open;
+            this.originals.xhrSend = prototype.send;
+            const states = new WeakMap();
+
+            prototype.open = function (method, url) {
+                states.set(this, { method: String(method || "GET").toUpperCase(), url });
+                return monitor.originals.xhrOpen.apply(this, arguments);
+            };
+            prototype.send = function (body) {
+                const xhr = this;
+                const state = states.get(xhr) || { method: "GET", url: "" };
+                const started = Date.now();
+                const id = monitor.capture({
+                    url: state.url,
+                    method: state.method,
+                    body,
+                    kind: "xhr",
+                    initiator: "XMLHttpRequest"
+                });
+                if (id) {
+                    xhr.addEventListener("loadend", function onLoadEnd() {
+                        xhr.removeEventListener("loadend", onLoadEnd);
+                        let responseType = xhr.getResponseHeader("content-type");
+                        monitor.update(id, {
+                            status: xhr.status || null,
+                            responseType,
+                            durationMs: Date.now() - started,
+                            error: xhr.status === 0 ? "Network error or request aborted" : null
+                        });
+                    });
+                }
+                return monitor.originals.xhrSend.apply(this, arguments);
+            };
+        }
+
+        captureForm(event) {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            const action = form.getAttribute("action") || location.href;
+            const method = (form.getAttribute("method") || "GET").toUpperCase();
+            const data = new FormData(form);
+            const body = {};
+            for (const [key, value] of data.entries()) {
+                body[key] = value instanceof File ? "[File: " + value.name + "]" : this.redact(key, value);
+            }
+            this.capture({
+                url: action,
+                method,
+                body: method === "GET" ? null : body,
+                kind: "form",
+                initiator: "HTML form"
+            });
+        }
+
+        installForms() {
+            document.addEventListener("submit", this.formHandler, true);
+        }
+
+        installWebSocket() {
+            if (typeof window.WebSocket !== "function") return;
+            const monitor = this;
+            const Original = window.WebSocket;
+            this.originals.WebSocket = Original;
+            window.WebSocket = class extends Original {
+                constructor(url, protocols) {
+                    super(url, protocols);
+                    monitor.capture({ url, method: "CONNECT", kind: "websocket", initiator: "WebSocket" });
+                    this.addEventListener("message", event => {
+                        monitor.capture({
+                            url,
+                            method: "RECEIVE",
+                            body: typeof event.data === "string" ? event.data : "[Binary frame omitted]",
+                            kind: "websocket",
+                            initiator: "WebSocket message"
+                        });
+                    });
+                }
+                send(data) {
+                    monitor.capture({
+                        url: this.url,
+                        method: "SEND",
+                        body: typeof data === "string" ? data : "[Binary frame omitted]",
+                        kind: "websocket",
+                        initiator: "WebSocket.send"
+                    });
+                    return super.send(data);
+                }
+            };
+        }
+
+        installEventSource() {
+            if (typeof window.EventSource !== "function") return;
+            const monitor = this;
+            const Original = window.EventSource;
+            this.originals.EventSource = Original;
+            window.EventSource = class extends Original {
+                constructor(url, options) {
+                    super(url, options);
+                    monitor.capture({ url, method: "SUBSCRIBE", kind: "eventsource", initiator: "EventSource" });
+                    this.addEventListener("message", event => {
+                        monitor.capture({
+                            url,
+                            method: "RECEIVE",
+                            body: typeof event.data === "string" ? event.data : "",
+                            kind: "eventsource",
+                            initiator: "EventSource message"
+                        });
+                    });
+                }
+            };
+        }
+
+        installBeacon() {
+            if (!navigator.sendBeacon) return;
+            const monitor = this;
+            this.originals.sendBeacon = navigator.sendBeacon;
+            navigator.sendBeacon = function (url, data) {
+                const accepted = monitor.capture({
+                    url,
+                    method: "POST",
+                    body: data,
+                    kind: "beacon",
+                    initiator: "navigator.sendBeacon"
+                });
+                return monitor.originals.sendBeacon.apply(this, arguments);
+            };
+        }
+
+        installPerformanceObserver() {
+            if (typeof PerformanceObserver !== "function") return;
+            try {
+                this.observer = new PerformanceObserver(list => {
+                    for (const entry of list.getEntries()) {
+                        if (!["fetch", "xmlhttprequest"].includes(entry.initiatorType)) continue;
+                        const url = this.normalizeUrl(entry.name);
+                        if (!url) continue;
+                        const recent = this.records.some(record =>
+                            record.url === url.href &&
+                            Date.now() - Date.parse(record.timestamp) < 1500
+                        );
+                        if (recent) continue;
+                        this.capture({
+                            url: url.href,
+                            method: "UNKNOWN",
+                            kind: "resource-timing",
+                            initiator: entry.initiatorType,
+                            durationMs: entry.duration
+                        });
+                    }
+                });
+                this.observer.observe({ type: "resource", buffered: true });
+            } catch (error) {
+                console.warn("[API Analyzer] Performance observer unavailable:", error);
+            }
+        }
+
+        async restore() {
+            try {
+                const saved = await this.Framework.Storage.getMetadata(this.storageKey);
+                if (!saved || saved.version !== 1 || saved.origin !== location.origin) return;
+                this.records = Array.isArray(saved.records) ? saved.records.slice(-this.maxRecords) : [];
+                this.endpoints = new Set(
+                    this.records.map(record => {
+                        try { return new URL(record.url).pathname; } catch { return null; }
+                    }).filter(Boolean)
+                );
+            } catch (error) {
+                console.warn("[API Analyzer] Stored requests could not be restored:", error);
+            }
+        }
+
+        scheduleSave() {
+            clearTimeout(this.flushTimer);
+            this.flushTimer = setTimeout(() => this.save(), 600);
+        }
+
+        async save() {
+            clearTimeout(this.flushTimer);
+            this.flushTimer = null;
+            try {
+                await this.Framework.Storage.saveMetadata(this.storageKey, {
+                    version: 1,
+                    origin: location.origin,
+                    updatedAt: new Date().toISOString(),
+                    records: this.records
+                });
+            } catch (error) {
+                console.warn("[API Analyzer] Request history persistence failed:", error);
+            }
+        }
+
+        async clear() {
+            this.records = [];
+            this.endpoints.clear();
+            await this.Framework.Storage.deleteMetadata(this.storageKey);
+        }
+
+        async destroy() {
+            this.active = false;
+            clearTimeout(this.flushTimer);
+            await this.save();
+            document.removeEventListener("submit", this.formHandler, true);
+            window.removeEventListener("aih:webstructure-ready", this.webStructureHandler);
+            if (this.observer) this.observer.disconnect();
+            if (this.originals.fetch && window.fetch !== this.originals.fetch) window.fetch = this.originals.fetch;
+            if (this.originals.xhrOpen) XMLHttpRequest.prototype.open = this.originals.xhrOpen;
+            if (this.originals.xhrSend) XMLHttpRequest.prototype.send = this.originals.xhrSend;
+            if (this.originals.WebSocket) window.WebSocket = this.originals.WebSocket;
+            if (this.originals.EventSource) window.EventSource = this.originals.EventSource;
+            if (this.originals.sendBeacon) navigator.sendBeacon = this.originals.sendBeacon;
+        }
+
+        getRecords() {
+            return this.records.slice().reverse();
+        }
+
+        getEndpoints() {
+            return [...this.endpoints];
+        }
+    }
+
+    ns.NetworkMonitor = NetworkMonitor;
+})(globalThis);
