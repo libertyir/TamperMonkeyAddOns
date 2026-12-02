@@ -169,6 +169,11 @@
             }
         }
 
+        async resetForRefresh() {
+            if (this.monitor) await this.monitor.clear();
+            this.refreshView();
+        }
+
         destroy() {
             this.monitor?.destroy();
             this.monitor = null;
