@@ -19,6 +19,7 @@
             this.onMenuRefresh = () => window.dispatchEvent(new Event("aih:menu-refresh"));
             this.onRecord = () => {
                 this.available = true;
+                this.refreshView();
                 this.onMenuRefresh();
             };
         }
