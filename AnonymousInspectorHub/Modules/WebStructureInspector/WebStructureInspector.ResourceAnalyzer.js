@@ -131,10 +131,19 @@
                 return { kind: "page", inspect: true, needContent: true };
             }
 
+            // JavaScript referenced by the live page is already known to the
+            // browser. Do not fetch every script again during Watchdog startup.
+            // Keep it in the tree as an observed file; JavaScript Viewer fetches
+            // the source only when the user explicitly opens it. Grabber still
+            // treats this as non-binary and can inspect it during its own run.
+            if (["js", "mjs", "cjs", "jsx"].includes(extension)) {
+                return { kind: "script", inspect: false, needContent: false };
+            }
+
             const text = new Set([
                 "txt", "text", "md", "csv", "tsv", "json", "jsonl", "xml",
                 "yml", "yaml", "ini", "conf", "config", "cfg", "env", "log",
-                "sql", "css", "js", "mjs", "cjs", "php", "phtml", "py", "rb",
+                "sql", "css", "php", "phtml", "py", "rb",
                 "pl", "sh", "bash", "zsh", "properties", "toml", "graphql",
                 "gql", "map", "lock", "pem", "key", "crt", "cer"
             ]);
