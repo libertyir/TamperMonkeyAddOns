@@ -758,11 +758,13 @@
                 }
 
                 const validationStatus = {
+                    normal: "accessible",
                     "soft-404": "soft-not-found",
                     "soft-403": "soft-access-denied",
                     "soft-redirect": "redirect",
                     "authentication-required": "authentication-required",
-                    "invalid-content": "invalid-content"
+                    "invalid-content": "invalid-content",
+                    unknown: "unknown"
                 }[classification.semanticStatus] || "unknown";
 
                 const result = await this.saveResult(
@@ -1152,6 +1154,51 @@
             }
 
             const normalized = this.normalizeResponseContent(content);
+
+            // JSON APIs often encode routing errors in a structured body while
+            // still returning HTTP 200. Inspect only top-level error fields so
+            // ordinary OpenAPI descriptions mentioning 404 are not rejected.
+            if (/json/i.test(contentType) || /^[\\s]*[\\[{]/.test(content)) {
+                try {
+                    const payload = JSON.parse(content);
+                    if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+                        const fields = [
+                            payload.message,
+                            payload.error,
+                            payload.title,
+                            payload.detail,
+                            payload.status,
+                            payload.statusCode,
+                            payload.code
+                        ];
+                        if (payload.error && typeof payload.error === "object") {
+                            fields.push(
+                                payload.error.message,
+                                payload.error.title,
+                                payload.error.detail,
+                                payload.error.status,
+                                payload.error.statusCode,
+                                payload.error.code
+                            );
+                        }
+                        const structuredNotFound = fields.some(value =>
+                            (typeof value === "number" && value === 404) ||
+                            (typeof value === "string" &&
+                                /(?:\\b404\\b|not found|cannot\\s+(?:get|find)|no route matches|unknown endpoint)/i.test(value))
+                        );
+                        if (structuredNotFound) {
+                            classification.semanticStatus = "soft-404";
+                            classification.confidence = 0.96;
+                            classification.evidence.push(
+                                "Structured JSON error indicates that the requested resource or route was not found."
+                            );
+                            return classification;
+                        }
+                    }
+                } catch {
+                    // Invalid JSON continues through generic response checks.
+                }
+            }
 
             // A server may return HTTP 200 while embedding a redirect in HTML.
             // Detect explicit browser navigation mechanisms before classifying
