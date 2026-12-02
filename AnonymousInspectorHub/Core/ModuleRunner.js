@@ -955,6 +955,13 @@
                 ) {
                     await instance.resetForRefresh();
                 }
+
+                if (
+                    instance?.constructor?.id === "ApiAnalyzerModule" &&
+                    typeof instance.resetForRefresh === "function"
+                ) {
+                    await instance.resetForRefresh();
+                }
             }
 
 
