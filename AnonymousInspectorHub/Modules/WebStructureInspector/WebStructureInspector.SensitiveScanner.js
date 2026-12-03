@@ -391,6 +391,35 @@
             };
         }
 
+        matchesConfiguredPath(pattern, pathname) {
+            const escaped = pattern.split("*").map(part => {
+                let output = "";
+                for (const character of part) {
+                    output += "\\\\.^$+?()[]{}|".includes(character)
+                        ? "\\\\" + character
+                        : character;
+                }
+                return output;
+            }).join(".*");
+            return new RegExp("^" + escaped + "$", "i").test(pathname);
+        }
+
+        async loadGlobalPaths() {
+            const saved = await Framework.Storage.getMetadata(
+                "web-structure-sensitive-paths"
+            );
+
+            if (!Array.isArray(saved)) {
+                return this.knownFiles.map(name => "/" + name);
+            }
+
+            return [...new Set(saved
+                .map(value => String(value || "").trim().replace(/\\\\/g, "/"))
+                .filter(value => value && !value.includes(".."))
+                .map(value => value.startsWith("/") ? value : "/" + value)
+            )];
+        }
+
         async scan(rawDirectory) {
             const directory = new URL(rawDirectory, location.href);
 
@@ -437,6 +466,33 @@
                 const url = new URL(name, directory.href);
 
                 candidates.set(url.pathname, url);
+            }
+
+            // Global custom paths are root-relative and shared by every site.
+            // Wildcards expand against paths already discovered in WebStructure.
+            const configuredPaths = await this.loadGlobalPaths();
+            const knownRecords = this.module.store.getAll();
+
+            for (const pattern of configuredPaths) {
+                if (!pattern.includes("*")) {
+                    const url = new URL(pattern, location.origin);
+                    candidates.set(url.pathname, url);
+                    continue;
+                }
+
+                for (const record of knownRecords) {
+                    if (!record || typeof record.path !== "string") continue;
+                    if (!this.matchesConfiguredPath(pattern, record.path)) continue;
+
+                    try {
+                        const url = new URL(record.url);
+                        if (url.origin === location.origin) {
+                            candidates.set(url.pathname, url);
+                        }
+                    } catch {
+                        // Ignore malformed stored URLs.
+                    }
+                }
             }
 
             const candidateList = [...candidates.values()]
