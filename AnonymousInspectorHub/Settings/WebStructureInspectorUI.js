@@ -25,6 +25,7 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
             grabberScope: "same-origin",
             sensitiveDetection: "both"
         };
+        this.sensitivePaths = this.constructorDefaults();
     }
 
     async init() {
@@ -38,6 +39,9 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                 ...saved
             };
         }
+
+        const globalPaths = await Framework.Storage.getMetadata("web-structure-sensitive-paths");
+        if (Array.isArray(globalPaths)) this.sensitivePaths = this.normalizePaths(globalPaths);
 
         this.settings.sensitiveScope =
             ["current", "root", "both"].includes(
@@ -59,6 +63,48 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
             )
                 ? this.settings.sensitiveDetection
                 : "both";
+    }
+
+    constructorDefaults() {
+        return [
+    "/.env",
+    "/.env.*",
+    "/.git/config",
+    "/.git-credentials",
+    "/.htpasswd",
+    "/.npmrc",
+    "/.pypirc",
+    "/.DS_Store",
+    "/id_rsa",
+    "/id_ed25519",
+    "/wp-config.php",
+    "/web.config",
+    "/appsettings*.json",
+    "/config.php",
+    "/config.ini",
+    "/database.yml",
+    "/local_settings.py",
+    "/credentials.json",
+    "/secrets.json",
+    "/secrets.yml",
+    "/backup.sql",
+    "/database.sql",
+    "/dump.sql",
+    "/backup.zip",
+    "/site-backup.zip",
+    "/backup.tar.gz",
+    "/error.log",
+    "/debug.log",
+    "/laravel.log",
+    "/php_error.log"
+];
+    }
+
+    normalizePaths(paths) {
+        return [...new Set((Array.isArray(paths) ? paths : [])
+            .map(value => String(value || "").trim().replace(/\\\\/g, "/"))
+            .filter(value => value && !value.includes(".."))
+            .map(value => value.startsWith("/") ? value : "/" + value))];
     }
 
     createElement(tag, attributes = {}, text = null) {
@@ -149,6 +195,51 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
             ]
         );
 
+        const pathsEditor = this.createElement("textarea", {
+            spellcheck: "false",
+            style: "width:100%;min-height:190px;box-sizing:border-box;padding:9px;border:1px solid #777;border-radius:5px;background:transparent;color:inherit;font:12px monospace;resize:vertical;"
+        });
+        pathsEditor.value = this.sensitivePaths.join("\\n");
+        const pathsFile = this.createElement("input", {
+            type: "file", accept: ".json,.txt,application/json,text/plain", style: "max-width:100%;"
+        });
+        const pathActions = this.createElement("div", {
+            style: "display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;"
+        });
+        const action = (label, callback) => {
+            const button = this.createElement("button", {
+                type: "button", textContent: label,
+                style: "padding:7px 11px;border:1px solid #777;border-radius:5px;background:rgba(128,128,128,.15);color:inherit;cursor:pointer;"
+            });
+            button.addEventListener("click", callback);
+            return button;
+        };
+        pathActions.append(
+            action("Import File", async () => {
+                const file = pathsFile.files && pathsFile.files[0];
+                if (!file) { status.textContent = "Select a .json or .txt file first."; return; }
+                try {
+                    const content = await file.text();
+                    let entries;
+                    if (/\\.json$/i.test(file.name)) {
+                        const parsed = JSON.parse(content);
+                        entries = Array.isArray(parsed) ? parsed : parsed.paths;
+                    } else entries = content.split(/\\r?\\n/);
+                    if (!Array.isArray(entries)) throw new Error("File must contain a path list.");
+                    pathsEditor.value = this.normalizePaths(entries).join("\\n");
+                    status.textContent = "File loaded. Save settings to apply globally.";
+                    pathsFile.value = "";
+                } catch (error) { status.textContent = "Import failed: " + error.message; }
+            }),
+            action("Export File", () => {
+                const blob = new Blob([JSON.stringify(this.normalizePaths(pathsEditor.value.split(/\\r?\\n/)), null, 2)], {type:"application/json"});
+                const url = URL.createObjectURL(blob);
+                const link = this.createElement("a", {href:url, download:"AIH-Sensitive-Paths.json"});
+                document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+            }),
+            action("Restore Defaults", () => { pathsEditor.value = this.constructorDefaults().join("\\n"); })
+        );
+
         const saveButton = this.createElement("button", {
             type: "button",
             textContent: "Save Settings",
@@ -175,7 +266,9 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                     "web-structure-settings:" + location.origin,
                     settings
                 );
-
+                const paths = this.normalizePaths(pathsEditor.value.split(/\\r?\\n/));
+                await Framework.Storage.saveMetadata("web-structure-sensitive-paths", paths);
+                this.sensitivePaths = paths;
                 this.settings = settings;
 
                 status.style.color = "#72bd82";
@@ -204,6 +297,11 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                 "Sensitive Detection",
                 "Choose whether sensitive tagging uses filename patterns, content inspection, or both.",
                 sensitiveDetection
+            ),
+            this.createField(
+                "Global Sensitive Files and Paths",
+                "One root-relative path or wildcard per line. Shared across all websites. Examples: /.git/config, /.env.*, /backup/*.sql",
+                (() => { const wrapper = this.createElement("div", {}); wrapper.append(pathsEditor, pathsFile, pathActions); return wrapper; })()
             ),
             this.createField(
                 "Tree Persistence",
