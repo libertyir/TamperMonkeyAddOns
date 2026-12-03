@@ -218,6 +218,54 @@ class CloudStorageUI extends Framework.BaseSettings {
         );
     }
 
+    validateCloudRecords(response) {
+        if (
+            !response ||
+            response.success !== true ||
+            !response.records ||
+            typeof response.records !== "object" ||
+            Array.isArray(response.records)
+        ) {
+            throw new Error("Invalid cloud response: records object is missing.");
+        }
+
+        const validated = {};
+        for (const name of Object.keys(this.localCollections)) {
+            if (!Object.prototype.hasOwnProperty.call(response.records, name)) {
+                continue;
+            }
+
+            const record = response.records[name];
+            if (
+                !record ||
+                typeof record !== "object" ||
+                typeof record.deleted !== "boolean" ||
+                !Number.isFinite(Number(record.updatedAt)) ||
+                Number(record.updatedAt) <= 0 ||
+                (!record.deleted && !Object.prototype.hasOwnProperty.call(record, "value"))
+            ) {
+                throw new Error("Invalid cloud record: " + name);
+            }
+
+            validated[name] = {
+                value: record.deleted ? null : record.value,
+                updatedAt: Number(record.updatedAt),
+                deleted: record.deleted
+            };
+        }
+        return validated;
+    }
+
+    validateUploadResponse(response) {
+        if (!response || response.success !== true) {
+            throw new Error(
+                response && response.message
+                    ? "Cloud rejected upload: " + response.message
+                    : "Cloud server did not confirm the upload."
+            );
+        }
+    }
+
     // --------------------------------------------------
     // SYNCHRONIZATION
     // --------------------------------------------------
@@ -233,46 +281,38 @@ class CloudStorageUI extends Framework.BaseSettings {
         }
 
         const endpoint = this.config.endpoint.trim();
+        let parsedEndpoint;
+        try {
+            parsedEndpoint = new URL(endpoint);
+        } catch {
+            throw new Error("The API endpoint is not a valid URL.");
+        }
 
-        if (!/^https:\/\/.+\/api\/sync$/i.test(endpoint)) {
+        if (
+            parsedEndpoint.protocol !== "https:" ||
+            !/\/api\/sync\/?$/i.test(parsedEndpoint.pathname) ||
+            parsedEndpoint.username ||
+            parsedEndpoint.password
+        ) {
             throw new Error(
                 "Endpoint must be an HTTPS URL ending with /api/sync."
             );
         }
 
-        const previousState = this.readValue(
-            this.stateKey,
-            {}
-        );
-
+        const previousState = this.readValue(this.stateKey, {});
         const cloudResponse = await this.getCloudRecords();
-
-        if (
-            !cloudResponse ||
-            cloudResponse.success !== true ||
-            !cloudResponse.records
-        ) {
-            throw new Error("Invalid cloud data.");
-        }
-
-        const cloudRecords = cloudResponse.records;
-        const uploads = [];
-
+        const cloudRecords = this.validateCloudRecords(cloudResponse);
         const names = Object.keys(this.localCollections);
+        const uploads = [];
+        const staged = {};
 
         for (const name of names) {
-
             const local = this.getLocalRecord(name);
             const cloud = cloudRecords[name] || null;
             const previous = previousState[name] || null;
 
-            const localHash = local.exists
-                ? this.getHash(local.value)
-                : null;
-
-            const cloudHash = cloud
-                ? this.getHash(cloud.value, cloud.deleted)
-                : null;
+            const localHash = local.exists ? this.getHash(local.value) : null;
+            const cloudHash = cloud ? this.getHash(cloud.value, cloud.deleted) : null;
 
             const localChanged = previous
                 ? localHash !== previous.hash
@@ -281,126 +321,136 @@ class CloudStorageUI extends Framework.BaseSettings {
             const cloudChanged = previous
                 ? (
                     !cloud ||
-                    cloud.updatedAt !== previous.updatedAt ||
+                    cloud.updatedAt !== Number(previous.updatedAt) ||
                     cloudHash !== previous.hash
                 )
                 : Boolean(cloud);
 
-            // Nothing exists on either side.
-            if (!local.exists && !cloud && !previous) {
+            if (!local.exists && !cloud && !previous) continue;
+
+            // A missing cloud record is not a deletion: deletions must be tombstones.
+            if (previous && !cloud) {
+                throw new Error(
+                    "Cloud record is missing for " + name +
+                    ". No local changes were applied; check server data before retrying."
+                );
+            }
+
+            if (!previous) {
+                if (local.exists && !cloud) {
+                    uploads.push({
+                        collection: name,
+                        value: local.value,
+                        updatedAt: Date.now(),
+                        deleted: false
+                    });
+                    continue;
+                }
+
+                if (!local.exists && cloud) {
+                    staged[name] = cloud;
+                    continue;
+                }
+
+                if (local.exists && cloud) {
+                    if (localHash === cloudHash) {
+                        staged[name] = cloud;
+                        continue;
+                    }
+                    throw new Error(
+                        "Initial sync conflict for " + name +
+                        ": both local and cloud data exist and differ. " +
+                        "Neither copy was overwritten."
+                    );
+                }
                 continue;
             }
 
-            // First synchronization: local data is uploaded.
-            if (!previous && local.exists && !cloud) {
-                uploads.push({
-                    collection: name,
-                    value: local.value,
-                    updatedAt: Date.now(),
-                    deleted: false
-                });
-
-                continue;
-            }
-
-            // Data exists only in cloud.
-            if (!local.exists && cloud) {
-                this.saveLocalRecord(name, cloud);
-                continue;
-            }
-
-            // Data exists only locally.
-            if (local.exists && !cloud) {
-                uploads.push({
-                    collection: name,
-                    value: local.value,
-                    updatedAt: Date.now(),
-                    deleted: false
-                });
-
-                continue;
-            }
-
-            // No changes.
             if (!localChanged && !cloudChanged) {
+                if (cloud) staged[name] = cloud;
                 continue;
             }
 
-            // Only cloud changed.
             if (!localChanged && cloudChanged) {
-                this.saveLocalRecord(name, cloud);
+                staged[name] = cloud;
                 continue;
             }
 
-            // Only local changed, including local deletion.
             if (localChanged && !cloudChanged) {
-
                 uploads.push({
                     collection: name,
                     value: local.exists ? local.value : null,
-                    updatedAt: Math.max(
-                        Date.now(),
-                        (cloud?.updatedAt || 0) + 1
-                    ),
+                    updatedAt: Math.max(Date.now(), Number(cloud.updatedAt) + 1),
                     deleted: !local.exists
                 });
-
                 continue;
             }
 
-            // Both sides changed: latest timestamp wins.
-            const localUpdatedAt = Math.max(
-                Date.now(),
-                (previous?.updatedAt || 0) + 1
-            );
+            // Both changed since the last common sync. Do not invent edit times:
+            // preserve the local copy and publish it as the explicit conflict policy.
+            uploads.push({
+                collection: name,
+                value: local.exists ? local.value : null,
+                updatedAt: Math.max(Date.now(), Number(cloud.updatedAt) + 1),
+                deleted: !local.exists
+            });
+        }
 
-            const cloudUpdatedAt = cloud?.updatedAt || 0;
+        if (uploads.length) {
+            const uploadResponse = await this.uploadRecords(uploads);
+            this.validateUploadResponse(uploadResponse);
+        }
 
-            if (localUpdatedAt > cloudUpdatedAt) {
+        // Verify the server's committed state before touching local records.
+        const finalResponse = await this.getCloudRecords();
+        const finalRecords = this.validateCloudRecords(finalResponse);
 
-                uploads.push({
-                    collection: name,
-                    value: local.exists ? local.value : null,
-                    updatedAt: localUpdatedAt,
-                    deleted: !local.exists
-                });
-
-            } else {
-                this.saveLocalRecord(name, cloud);
+        for (const upload of uploads) {
+            const confirmed = finalRecords[upload.collection];
+            if (
+                !confirmed ||
+                confirmed.deleted !== upload.deleted ||
+                confirmed.updatedAt < upload.updatedAt ||
+                this.getHash(confirmed.value, confirmed.deleted) !==
+                    this.getHash(upload.value, upload.deleted)
+            ) {
+                throw new Error(
+                    "Server verification failed for " + upload.collection +
+                    ". Local data was preserved."
+                );
             }
         }
-
-        // Upload local changes.
-        if (uploads.length) {
-            await this.uploadRecords(uploads);
-        }
-
-        // Read final cloud state.
-        const finalResponse = await this.getCloudRecords();
-
-        if (
-            !finalResponse ||
-            finalResponse.success !== true
-        ) {
-            throw new Error("Could not verify synchronization.");
-        }
-
-        const finalRecords = finalResponse.records;
-        const newState = {};
 
         for (const name of names) {
+            const expected = staged[name];
+            const actual = finalRecords[name];
 
+            if (
+                expected &&
+                (
+                    !actual ||
+                    actual.deleted !== expected.deleted ||
+                    actual.updatedAt !== expected.updatedAt ||
+                    this.getHash(actual.value, actual.deleted) !==
+                        this.getHash(expected.value, expected.deleted)
+                )
+            ) {
+                throw new Error(
+                    "Cloud data changed during synchronization for " + name +
+                    ". Local data was preserved."
+                );
+            }
+        }
+
+        // Apply only after the entire final response has passed validation.
+        const newState = {};
+        for (const name of names) {
             const record = finalRecords[name];
-
             if (!record) continue;
 
             this.saveLocalRecord(name, record);
-
             newState[name] = {
-                hash: this.getHash(
-                    record.value,
-                    record.deleted
-                ),
+                hash: this.getHash(record.value, record.deleted),
                 updatedAt: record.updatedAt
             };
         }
