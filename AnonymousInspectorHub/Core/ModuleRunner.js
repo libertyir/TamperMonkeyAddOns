@@ -20,7 +20,7 @@
             this.activeDescriptorIds = [];
             // Results completed in this session remain eligible for their Viewer
             // even when the scanner TTL is configured as Every Time.
-            this.freshScannerResults = new Set();
+            this.freshScannerResults = new Map();
             this.onDynamicMenuChange = () => {
                 this.refreshMenuEntries()
                     .then(() => this.kernel.uiManager?.refreshMenu())
@@ -609,7 +609,9 @@
                             scope: location.origin + "/",
                             context: {}
                         };
-                        const cached = await this.getCachedScannerResult(
+                        const cacheKey = scannerId + "::" + scopeInfo.scope;
+                        const freshResult = this.freshScannerResults.get(cacheKey) || null;
+                        const cached = freshResult ? null : await this.getCachedScannerResult(
                             scannerId,
                             scopeInfo.scope,
                             await manager.getEffectiveTTL(scannerId, ScannerClass),
@@ -623,7 +625,7 @@
                             origin: location.origin,
                             scope: scopeInfo.scope,
                             directoryUrl: scopeInfo.scope,
-                            result: cached?.data || null
+                            result: freshResult || cached?.data || null
                         };
                         const metadata = typeof ViewerClass.getMetadata === "function"
                             ? ViewerClass.getMetadata()
@@ -776,7 +778,15 @@
                     );
 
                     if (scanResult && scanResult.available === true) {
-                        this.freshScannerResults.add(item.id);
+                        const scope = item.context.scope ||
+                            item.context.directoryUrl ||
+                            scanResult.directoryUrl;
+                        if (scope) {
+                            this.freshScannerResults.set(
+                                item.id + "::" + scope,
+                                scanResult
+                            );
+                        }
                     }
 
                     if (!this.scanPaused) {
