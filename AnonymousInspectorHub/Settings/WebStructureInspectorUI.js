@@ -199,7 +199,7 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
             spellcheck: "false",
             style: "width:100%;min-height:190px;box-sizing:border-box;padding:9px;border:1px solid #777;border-radius:5px;background:transparent;color:inherit;font:12px monospace;resize:vertical;"
         });
-        pathsEditor.value = this.sensitivePaths.join("\\n");
+        pathsEditor.value = this.sensitivePaths.join("\n");
         const pathsFile = this.createElement("input", {
             type: "file", accept: ".json,.txt,application/json,text/plain", style: "max-width:100%;"
         });
@@ -224,20 +224,20 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                     if (/\\.json$/i.test(file.name)) {
                         const parsed = JSON.parse(content);
                         entries = Array.isArray(parsed) ? parsed : parsed.paths;
-                    } else entries = content.split(/\\r?\\n/);
+                    } else entries = content.split(/\r?\n/);
                     if (!Array.isArray(entries)) throw new Error("File must contain a path list.");
-                    pathsEditor.value = this.normalizePaths(entries).join("\\n");
+                    pathsEditor.value = this.normalizePaths(entries).join("\n");
                     status.textContent = "File loaded. Save settings to apply globally.";
                     pathsFile.value = "";
                 } catch (error) { status.textContent = "Import failed: " + error.message; }
             }),
             action("Export File", () => {
-                const blob = new Blob([JSON.stringify(this.normalizePaths(pathsEditor.value.split(/\\r?\\n/)), null, 2)], {type:"application/json"});
+                const blob = new Blob([JSON.stringify(this.normalizePaths(pathsEditor.value.split(/\r?\n/)), null, 2)], {type:"application/json"});
                 const url = URL.createObjectURL(blob);
                 const link = this.createElement("a", {href:url, download:"AIH-Sensitive-Paths.json"});
                 document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
             }),
-            action("Restore Defaults", () => { pathsEditor.value = this.constructorDefaults().join("\\n"); })
+            action("Restore Defaults", () => { pathsEditor.value = this.constructorDefaults().join("\n"); })
         );
 
         const saveButton = this.createElement("button", {
@@ -266,7 +266,7 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                     "web-structure-settings:" + location.origin,
                     settings
                 );
-                const paths = this.normalizePaths(pathsEditor.value.split(/\\r?\\n/));
+                const paths = this.normalizePaths(pathsEditor.value.split(/\r?\n/));
                 await Framework.Storage.saveMetadata("web-structure-sensitive-paths", paths);
                 this.sensitivePaths = paths;
                 this.settings = settings;
