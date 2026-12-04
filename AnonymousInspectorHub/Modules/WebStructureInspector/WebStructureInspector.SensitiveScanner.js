@@ -484,9 +484,25 @@
                     )
                 );
 
+            console.info(
+                "[WebStructureInspector] Sensitive Search started:",
+                { configuredPatterns: configuredPaths.length, candidates: candidateList.length, mode }
+            );
+
+            if (!candidateList.length) {
+                console.warn(
+                    "[WebStructureInspector] Sensitive Search has no candidates. Check the global Sensitive Paths list."
+                );
+            }
+
             const inspected = await this.inspectCandidates(
                 candidateList,
                 mode
+            );
+
+            console.info(
+                "[WebStructureInspector] Sensitive Search completed:",
+                { checked: candidateList.length, accepted: inspected.results.length, missing: inspected.missing.length }
             );
 
             const removed = await this.module.store.removeMany(
