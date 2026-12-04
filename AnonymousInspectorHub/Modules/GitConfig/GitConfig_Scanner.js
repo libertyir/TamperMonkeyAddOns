@@ -18,6 +18,7 @@
                 force: true,
                 needContent: true,
                 validateContent: false,
+                expectedFormat: "git-config",
                 maxContentSize: 262144
             });
 
