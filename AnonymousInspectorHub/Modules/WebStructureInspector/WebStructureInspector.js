@@ -372,6 +372,17 @@
 
             if (!rawUrl) return;
 
+            // Sensitive Search performs its own candidate validation and
+            // writes only accepted findings to ResourceStore. Do not let the
+            // generic Site Intelligence listener reclassify its probes as
+            // ordinary tree discoveries (especially HTTP-200 unknown pages).
+            if (
+                Array.isArray(central?.sources) &&
+                central.sources.includes("WebStructureInspector.SensitiveScanner")
+            ) {
+                return;
+            }
+
             const semanticStatus =
                 result.semanticStatus ||
                 central?.semanticStatus ||
