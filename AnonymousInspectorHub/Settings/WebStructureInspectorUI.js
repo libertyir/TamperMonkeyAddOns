@@ -22,6 +22,7 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
 
         this.settings = {
             sensitiveScope: "both",
+            sensitivePathScope: "both",
             grabberScope: "same-origin",
             sensitiveDetection: "both"
         };
@@ -48,6 +49,11 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                 this.settings.sensitiveScope
             )
                 ? this.settings.sensitiveScope
+                : "both";
+
+        this.settings.sensitivePathScope =
+            ["root", "current", "both"].includes(this.settings.sensitivePathScope)
+                ? this.settings.sensitivePathScope
                 : "both";
 
         this.settings.grabberScope =
@@ -101,10 +107,12 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
     }
 
     normalizePaths(paths) {
-        return [...new Set((Array.isArray(paths) ? paths : [])
-            .map(value => String(value || "").trim().replace(/\\\\/g, "/"))
-            .filter(value => value && !value.includes(".."))
-            .map(value => value.startsWith("/") ? value : "/" + value))];
+        return [...new Set(
+            (Array.isArray(paths) ? paths : [])
+                .map(value => String(value || "").trim().replace(/\\\\/g, "/"))
+                .filter(value => value && !value.includes(".."))
+                .map(value => value.replace(/^\.\//, ""))
+        )];
     }
 
     createElement(tag, attributes = {}, text = null) {
@@ -175,6 +183,15 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                 { value: "current", label: "Current Directory" },
                 { value: "root", label: "Website Root" },
                 { value: "both", label: "Both" }
+            ]
+        );
+
+        const sensitivePathScope = this.createSelect(
+            this.settings.sensitivePathScope,
+            [
+                { value: "root", label: "Root Only" },
+                { value: "current", label: "Current Folder Only" },
+                { value: "both", label: "Both (Recommended)" }
             ]
         );
 
@@ -257,6 +274,7 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
         saveButton.addEventListener("click", async () => {
             const settings = {
                 sensitiveScope: sensitiveScope.value,
+                sensitivePathScope: sensitivePathScope.value,
                 grabberScope: grabberScope.value,
                 sensitiveDetection: sensitiveDetection.value
             };
@@ -287,6 +305,11 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                 "Sensitive Search Scope",
                 "Select where the Sensitive Search action checks known sensitive filenames.",
                 sensitiveScope
+            ),
+            this.createField(
+                "Sensitive Path Scope",
+                "Absolute paths beginning with / are checked at the website root. Relative paths are resolved from the selected folder.",
+                sensitivePathScope
             ),
             this.createField(
                 "Grabber Scope",
