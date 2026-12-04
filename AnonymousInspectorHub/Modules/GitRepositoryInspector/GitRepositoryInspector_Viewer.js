@@ -19,7 +19,7 @@
                 !data ||
                 data.repositoryFound !== true ||
                 !Array.isArray(data.files) ||
-                !data.files.some(file => file.path === "HEAD")
+                data.files.length === 0
             ) {
                 this.available = false;
                 return;
@@ -63,7 +63,9 @@
 
             const headText = this.result.head?.symbolic
                 ? "HEAD → " + this.result.head.ref
-                : "Detached HEAD → " + (this.result.currentCommit || "unknown");
+                : this.result.head?.commit
+                    ? "Detached HEAD → " + this.result.head.commit
+                    : "HEAD is not accessible; repository identified from other metadata files.";
             root.append(this.element("h3", "Repository HEAD"), this.element("p", headText));
 
             if (this.result.currentCommit) {
