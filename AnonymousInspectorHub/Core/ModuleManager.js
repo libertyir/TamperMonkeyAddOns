@@ -516,6 +516,41 @@
                     ModuleClass
                 );
 
+            const validTTLs = [
+                "always", "1h", "6h", "12h", "1d",
+                "3d", "7d", "30d", "90d", "permanent"
+            ];
+
+            // A configured descriptor owns its scanner/viewer components.
+            // ModulesUI stores TTL on that descriptor ID, while the scanner
+            // queue asks for the component ID. Inherit the owner's TTL when
+            // no component-specific override exists.
+            const componentSettings = await this.getModuleSettings(id);
+            if (
+                Object.prototype.hasOwnProperty.call(componentSettings, "ttl") &&
+                validTTLs.includes(componentSettings.ttl)
+            ) {
+                return componentSettings.ttl;
+            }
+
+            for (const [descriptorId, descriptor] of this.descriptors.entries()) {
+                if (
+                    descriptorId === id ||
+                    !Array.isArray(descriptor?.components) ||
+                    !descriptor.components.some(component => component.id === id)
+                ) {
+                    continue;
+                }
+
+                const ownerSettings = await this.getModuleSettings(descriptorId);
+                if (
+                    Object.prototype.hasOwnProperty.call(ownerSettings, "ttl") &&
+                    validTTLs.includes(ownerSettings.ttl)
+                ) {
+                    return ownerSettings.ttl;
+                }
+            }
+
             return this.normalizeTTL(
                 policy.ttl,
                 this.getScanPolicy(ModuleClass).defaultTTL
