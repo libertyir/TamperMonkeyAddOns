@@ -1,5 +1,5 @@
 {
-  "Version": "1.0.4",
+  "Version": "1.0.5",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -876,7 +876,7 @@
     {
       "id": "Modules_WebStructureInspector_WebStructureInspector",
       "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "type": "javascript",
       "required": false
     },
@@ -932,7 +932,7 @@
     {
       "id": "Modules_WebStructureInspector_WebStructureInspector_SensitiveScanner",
       "path": "Modules/WebStructureInspector/WebStructureInspector.SensitiveScanner.js",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "type": "javascript",
       "required": false
     },
@@ -1016,7 +1016,7 @@
     {
       "id": "Settings_WebStructureInspectorUI",
       "path": "Settings/WebStructureInspectorUI.js",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "type": "javascript",
       "required": false
     },
