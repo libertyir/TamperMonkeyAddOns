@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Anonymous Inspector Hub
 // @namespace    https://github.com/libertyir/TamperMonkeyAddOns
-// @version      1.1.4
+// @version      1.1.5
 // @description  Modular exposure inspectors for public web directories
 // @author       libertyir
 // @homepageURL  https://github.com/libertyir/TamperMonkeyAddOns
@@ -48,6 +48,7 @@
     AnonymousInspector(
         "DS_StoreModule", 
         "GitConfigModule",
+        "GitRepositoryInspectorModule",
         "PhpInfoModule",
         "EnvFileModule",
         "WebStructureInspectorModule",
