@@ -604,6 +604,84 @@
             );
         }
 
+        async scanAllDirectories() {
+            return this.executeOperation(
+                "directory-all",
+                async () => {
+                    const directories = new Set([location.origin + "/"]);
+
+                    // Scan every directory represented by the current tree.
+                    // Parent paths are included because TreeBuilder may infer
+                    // folders from discovered file and page paths.
+                    for (const record of this.store.getAll()) {
+                        if (!record || typeof record.path !== "string") continue;
+                        if (!record.path.startsWith("/")) continue;
+
+                        const segments = record.path.split("/").filter(Boolean);
+                        if (!segments.length) continue;
+
+                        const isDirectory = record.type === "directory";
+                        const parentCount = isDirectory
+                            ? segments.length
+                            : segments.length - 1;
+
+                        let path = "";
+                        for (let i = 0; i < parentCount; i++) {
+                            path += "/" + segments[i];
+                            directories.add(
+                                new URL(path + "/", location.origin).href
+                            );
+                        }
+
+                        if (isDirectory) {
+                            directories.add(
+                                new URL("/" + segments.join("/") + "/", location.origin).href
+                            );
+                        }
+                    }
+
+                    const targets = [...directories].sort((a, b) =>
+                        a.split("/").length - b.split("/").length ||
+                        a.localeCompare(b)
+                    );
+
+                    let scanned = 0;
+                    const failures = [];
+
+                    for (const directory of targets) {
+                        try {
+                            await this.directoryScanner.scan(directory);
+                            scanned++;
+                        } catch (error) {
+                            failures.push({
+                                directory,
+                                error: error?.message || String(error)
+                            });
+                            console.warn(
+                                "[WebStructureInspector] Directory scan skipped:",
+                                directory,
+                                error
+                            );
+                        }
+                    }
+
+                    this.lastDirectoryScanSummary = {
+                        total: targets.length,
+                        scanned,
+                        failed: failures.length,
+                        failures
+                    };
+
+                    if (!scanned && failures.length) {
+                        throw new Error(
+                            "Directory scan failed for all " +
+                            failures.length + " discovered directories."
+                        );
+                    }
+                }
+            );
+        }
+
         async scanSensitive(rawUrl) {
             return this.executeOperation(
                 "sensitive",
