@@ -118,9 +118,7 @@
             return {
                 force: options.force === true,
                 needContent: options.needContent === true,
-                validateContent:
-                    options.validateContent === true ||
-                    options.needContent === true,
+                validateContent: options.validateContent === true,
                 ttl,
                 source: options.source || null,
                 expectedFormat: ["ds-store", "git-config"].includes(options.expectedFormat) ? options.expectedFormat : null,
@@ -678,13 +676,14 @@
                 const status = response.status;
                 const headers = response.headers;
 
-                if (status === 200) {
-                    return this.processGet(url, options);
+                // Only explicit access-denied and missing-resource responses
+                // are terminal at the core layer. All other outcomes continue
+                // to GET so the requesting module can validate the body.
+                if (status === 403 || status === 404) {
+                    return this.saveHttpFailure(url, response, options);
                 }
 
-                // Every non-200 HEAD result is terminal. Do not issue GET,
-                // including for 3xx, 403, 404, 405, or 501.
-                return this.saveHttpFailure(url, response, options);
+                return this.processGet(url, options);
 
             } finally {
                 this.releaseResponse(response);
@@ -710,12 +709,13 @@
                 this.validateFinalUrl(response.url || url);
                 const status = response.status;
 
-                if (status !== 200) {
+                // The core only owns transport/access checks for explicit
+                // 403 and 404 responses. Every other HTTP response body is
+                // handed to the requesting module without semantic inspection.
+                if (status === 403 || status === 404) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
-                // The GET body is always inspected by the shared validator.
-                // It is returned to the module only when needContent is set.
                 const bodyRead = await this.readLimited(
                     response,
                     options.maxContentSize
@@ -723,34 +723,15 @@
                 const content = bodyRead.content;
                 const contentComplete = !bodyRead.truncated;
                 const headers = response.headers;
-                let classification = {
-                    semanticStatus: "unknown",
-                    confidence: 0,
-                    evidence: ["Response body could not be fully validated."],
+                const classification = {
+                    semanticStatus: "normal",
+                    confidence: 1,
+                    evidence: ["HTTP response received; content validation is delegated to the requesting module."],
                     finalUrl: response.url || url,
                     redirected: Boolean(response.url && response.url !== url)
                 };
 
-                if (contentComplete || options.expectedFormat === "ds-store") {
-                    classification = await this.classifyResponseContent(
-                        url,
-                        response,
-                        content,
-                        options
-                    );
-                }
-
-                if (
-                    options.needContent &&
-                    contentComplete &&
-                    ![
-                        "soft-404",
-                        "soft-403",
-                        "soft-redirect",
-                        "authentication-required",
-                        "invalid-content"
-                    ].includes(classification.semanticStatus)
-                ) {
+                if (options.needContent && contentComplete) {
                     await this.storeTemporaryContent(
                         url,
                         content,
@@ -758,26 +739,16 @@
                     );
                 }
 
-                const validationStatus = {
-                    normal: "accessible",
-                    "soft-404": "soft-not-found",
-                    "soft-403": "soft-access-denied",
-                    "soft-redirect": "redirect",
-                    "authentication-required": "authentication-required",
-                    "invalid-content": "invalid-content",
-                    unknown: "unknown"
-                }[classification.semanticStatus] || "unknown";
-
                 const result = await this.saveResult(
                     url,
                     {
-                        status: validationStatus,
+                        status: "accessible",
                         httpStatus: status,
                         contentType: headers["content-type"] || null,
                         contentLength: this.parseLength(headers["content-length"]),
                         headers,
                         source: options.source,
-                        semanticStatus: classification.semanticStatus,
+                        semanticStatus: "normal",
                         responseClassification: classification
                     },
                     null
@@ -787,9 +758,10 @@
                     ...result,
                     content: options.needContent ? content : null,
                     contentAvailable: Boolean(options.needContent && contentComplete),
-                    contentValidated: Boolean(options.validateContent && contentComplete),
+                    // This layer deliberately does not validate content semantics.
+                    contentValidated: false,
                     contentType: headers["content-type"] || null,
-                    semanticStatus: classification.semanticStatus,
+                    semanticStatus: "normal",
                     responseClassification: classification
                 };
             } finally {
