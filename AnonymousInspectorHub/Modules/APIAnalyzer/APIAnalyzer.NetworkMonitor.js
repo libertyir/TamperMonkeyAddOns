@@ -610,9 +610,14 @@
         }
 
         installPerformanceObserver() {
-            const Observer = this.pageTarget.PerformanceObserver;
-            if (typeof Observer !== "function") return;
             try {
+                // Accessing PerformanceObserver through Firefox/Tampermonkey
+                // Xray wrappers can itself throw a permission error.
+                const Observer = this.pageTarget?.PerformanceObserver ||
+                    this.page?.PerformanceObserver ||
+                    window.PerformanceObserver;
+                if (typeof Observer !== "function") return;
+
                 this.observer = new Observer(list => {
                     for (const entry of list.getEntries()) {
                         if (!["fetch", "xmlhttprequest"].includes(entry.initiatorType)) continue;
@@ -627,8 +632,12 @@
                         });
                     }
                 });
-                this.observer.observe({ type: "resource", buffered: true });
+
+                // Avoid the buffered dictionary member: Firefox can reject
+                // cross-compartment access to it in userscript sandboxes.
+                this.observer.observe({ entryTypes: ["resource"] });
             } catch (error) {
+                this.observer = null;
                 console.warn("[API Analyzer] Performance observer unavailable:", error);
             }
         }
