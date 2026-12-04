@@ -482,7 +482,7 @@
                 this.module.settings.sensitivePathScope
             ) ? this.module.settings.sensitivePathScope : "both";
             const isSiteRoot = currentPath === "/";
-            const includeRoot = isSiteRoot && (pathScope === "root" || pathScope === "both");
+            const includeRoot = pathScope === "root" || (isSiteRoot && pathScope === "both");
             const includeCurrent = pathScope === "current" || pathScope === "both";
             const currentPath = directory.pathname.endsWith("/")
                 ? directory.pathname
