@@ -123,7 +123,7 @@
                     options.needContent === true,
                 ttl,
                 source: options.source || null,
-                expectedFormat: options.expectedFormat === "ds-store" ? "ds-store" : null,
+                expectedFormat: ["ds-store", "git-config"].includes(options.expectedFormat) ? options.expectedFormat : null,
 
                 maxContentSize:
                     Number.isInteger(options.maxContentSize)
