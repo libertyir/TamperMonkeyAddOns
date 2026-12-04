@@ -473,7 +473,26 @@
             const activeCount = active.length;
             const queuedCount = queued.length;
 
-            const total = activeCount + queuedCount + recent.length;
+            // A task is present in taskHistory from the moment it is queued,
+            // so active/queued entries must not be rendered a second time.
+            const visibleTasks = [];
+            const seenTaskIds = new Set();
+
+            for (const task of [
+                ...active,
+                ...queued,
+                ...recent.slice().reverse()
+            ]) {
+                const key = task.id ?? [
+                    task.url,
+                    task.source,
+                    task.createdAt
+                ].join("|");
+
+                if (seenTaskIds.has(key)) continue;
+                seenTaskIds.add(key);
+                visibleTasks.push(task);
+            }
 
             this.dialog.querySelector(
                 '[data-count="active"]'
@@ -485,7 +504,7 @@
 
             this.dialog.querySelector(
                 '[data-count="total"]'
-            ).textContent = total;
+            ).textContent = visibleTasks.length;
 
             const completed = recent.filter(
                 task => task.status === "completed"
@@ -509,12 +528,6 @@
 
             const list = this.dialog.querySelector(".aih-list");
             list.replaceChildren();
-
-            const visibleTasks = [
-                ...active,
-                ...queued,
-                ...recent.slice().reverse()
-            ];
 
             if (!visibleTasks.length) {
                 const empty = document.createElement("div");
