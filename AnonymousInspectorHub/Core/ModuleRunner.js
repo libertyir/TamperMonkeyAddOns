@@ -602,7 +602,10 @@
                             ttl,
                             manager,
                             {
-                                allowExpired: this.freshScannerResults.has(component.id)
+                                // TTL controls whether Play should rescan;
+                                // it must not control whether an existing
+                                // successful result can be opened after reload.
+                                allowExpired: true
                             }
                         );
 
