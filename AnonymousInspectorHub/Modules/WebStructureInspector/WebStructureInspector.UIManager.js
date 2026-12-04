@@ -444,20 +444,9 @@
         }
 
         async runSensitiveSearch() {
-            const scope = this.module.settings.sensitiveScope;
-            const targets = [];
-
-            if (scope === "root" || scope === "both") {
-                targets.push(location.origin + "/");
-            }
-
-            if (scope === "current" || scope === "both") {
-                targets.push(this.currentDirectory);
-            }
-
-            for (const target of [...new Set(targets)]) {
-                await this.module.scanSensitive(target);
-            }
+            // Sensitive paths are global and root-relative. Scanning the
+            // current directory as a second scope repeats the same candidates.
+            return this.module.scanSensitive(location.origin + "/");
         }
 
         render() {
