@@ -518,15 +518,9 @@
                     })
                 ),
                 this.button(
-                    "Scan Current",
+                    "Scan All Directories",
                     () => this.execute(() =>
-                        this.module.scanDirectory(this.currentDirectory)
-                    )
-                ),
-                this.button(
-                    "Scan Root",
-                    () => this.execute(() =>
-                        this.module.scanDirectory(location.origin + "/")
+                        this.module.scanAllDirectories()
                     )
                 ),
                 this.button(
