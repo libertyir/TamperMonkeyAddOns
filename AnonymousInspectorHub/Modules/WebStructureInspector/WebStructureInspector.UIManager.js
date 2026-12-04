@@ -61,19 +61,30 @@
         }
 
         hasSensitive(node) {
-            // The Sensitive filter represents confirmed content findings only.
-            // Filename/type heuristics remain metadata, not proof of exposure.
-            return (node.tags || []).includes("sensitive-confirmed");
+            // Only confirmed content findings qualify for Sensitive Only.
+            // A sensitive-looking filename or a denied/unverified probe is
+            // metadata, not a confirmed exposure.
+            const tags = node.record?.tags || node.tags || [];
+            return tags.includes("sensitive-confirmed");
         }
 
         containsSensitive(node) {
             if (this.hasSensitive(node)) return true;
 
-            for (const child of node.children.values()) {
+            const children = node.children instanceof Map
+                ? node.children.values()
+                : [];
+
+            for (const child of children) {
                 if (this.containsSensitive(child)) return true;
             }
 
             return false;
+        }
+
+        shouldRenderNode(node) {
+            return this.filter !== "sensitive" ||
+                this.containsSensitive(node);
         }
 
         containsSearch(node) {
@@ -296,6 +307,8 @@
         }
 
         renderNode(node, depth = 0) {
+            if (!this.shouldRenderNode(node)) return null;
+
             const wrapper = this.el("div", {
                 className: "wsi-node"
             });
@@ -422,9 +435,8 @@
                         continue;
                     }
 
-                    wrapper.appendChild(
-                        this.renderNode(child, depth + 1)
-                    );
+                    const childNode = this.renderNode(child, depth + 1);
+                    if (childNode) wrapper.appendChild(childNode);
                 }
             }
 
@@ -624,9 +636,8 @@
                     continue;
                 }
 
-                treeContainer.appendChild(
-                    this.renderNode(child, 0)
-                );
+                const childNode = this.renderNode(child, 0);
+                if (childNode) treeContainer.appendChild(childNode);
             }
 
             rootElement.appendChild(treeContainer);
