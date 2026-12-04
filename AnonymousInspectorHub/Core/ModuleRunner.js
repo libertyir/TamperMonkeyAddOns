@@ -17,6 +17,9 @@
             this.scanPaused = false;
             this.scanStatus = "idle";
             this.menuEntries = [];
+            // Results completed in this session remain eligible for their Viewer
+            // even when the scanner TTL is configured as Every Time.
+            this.freshScannerResults = new Set();
             this.onDynamicMenuChange = () => {
                 this.refreshMenuEntries()
                     .then(() => this.kernel.uiManager?.refreshMenu())
@@ -237,7 +240,8 @@
                 scannerId,
                 scope,
                 ttl,
-                manager
+                manager,
+                options
             )) {
                 return currentRecord;
             }
@@ -317,7 +321,8 @@
             moduleId,
             scope,
             ttl,
-            manager
+            manager,
+            options = {}
         ) {
             if (
                 !record ||
@@ -339,6 +344,12 @@
                 )
             ) {
                 return false;
+            }
+
+            // TTL decides whether a new scan is needed. It must not hide
+            // a result produced moments ago by the current Play operation.
+            if (options.allowExpired === true) {
+                return true;
             }
 
             if (ttl === "always") {
@@ -589,7 +600,10 @@
                             scannerId,
                             scopeInfo.scope,
                             ttl,
-                            manager
+                            manager,
+                            {
+                                allowExpired: this.freshScannerResults.has(component.id)
+                            }
                         );
 
                         if (
@@ -694,10 +708,14 @@
                 });
 
                 try {
-                    await manager.startScanner(
+                    const scanResult = await manager.startScanner(
                         item.id,
                         item.context
                     );
+
+                    if (scanResult && scanResult.available === true) {
+                        this.freshScannerResults.add(item.id);
+                    }
 
                     if (!this.scanPaused) {
                         await this.initializeViewerForScanner(item);
