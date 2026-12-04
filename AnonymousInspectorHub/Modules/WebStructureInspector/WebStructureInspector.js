@@ -48,6 +48,7 @@
 
             this.settings = {
                 sensitiveScope: "both",
+                sensitivePathScope: "both",
                 grabberScope: "same-origin",
                 sensitiveDetection: "both"
             };
@@ -148,6 +149,11 @@
                     this.settings.sensitiveScope
                 )
                     ? this.settings.sensitiveScope
+                    : "both";
+
+            this.settings.sensitivePathScope =
+                ["root", "current", "both"].includes(this.settings.sensitivePathScope)
+                    ? this.settings.sensitivePathScope
                     : "both";
 
             this.settings.grabberScope =
