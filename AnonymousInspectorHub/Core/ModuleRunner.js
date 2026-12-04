@@ -17,6 +17,7 @@
             this.scanPaused = false;
             this.scanStatus = "idle";
             this.menuEntries = [];
+            this.activeDescriptorIds = [];
             // Results completed in this session remain eligible for their Viewer
             // even when the scanner TTL is configured as Every Time.
             this.freshScannerResults = new Set();
@@ -43,6 +44,10 @@
             const ids = [...new Set(
                 moduleIds.filter(id => typeof id === "string")
             )];
+
+            // Keep the descriptor set for every later menu refresh, including
+            // refreshes triggered after an individual scanner completes.
+            this.activeDescriptorIds = ids.filter(id => manager.isDescriptor(id));
 
             const disabled = new Set(
                 kernel.kernelConfig.getDisabledModules()
@@ -566,7 +571,9 @@
             return this.menuEntries || [];
         }
 
-        async refreshMenuEntries(descriptorIds = this.kernel.allowedModuleIds || []) {
+        async refreshMenuEntries(descriptorIds = this.activeDescriptorIds.length
+            ? this.activeDescriptorIds
+            : (this.kernel.allowedModuleIds || [])) {
             const manager = this.kernel.moduleManager;
             const entries = [];
 
