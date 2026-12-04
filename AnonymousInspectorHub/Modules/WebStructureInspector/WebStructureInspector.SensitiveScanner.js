@@ -396,18 +396,30 @@
         }
 
         matchesConfiguredPath(pattern, pathname) {
+            // Escape regex metacharacters with exactly one backslash, then
+            // expand the user's wildcard marker.
             const escaped = pattern.split("*").map(part => {
                 let output = "";
+                const special = ".^$+?()[]{}|\\";
                 for (const character of part) {
-                    output += "\\\\.^$+?()[]{}|".includes(character)
-                        ? "\\\\" + character
+                    output += special.includes(character)
+                        ? "\\" + character
                         : character;
                 }
                 return output;
             }).join(".*");
-            return new RegExp("^" + escaped + "$", "i").test(pathname);
-        }
 
+            try {
+                return new RegExp("^" + escaped + "$", "i").test(pathname);
+            } catch (error) {
+                console.warn(
+                    "[WebStructureInspector] Invalid sensitive path pattern:",
+                    pattern,
+                    error
+                );
+                return false;
+            }
+        }
         async loadGlobalPaths() {
             const saved = await Framework.Storage.getMetadata(
                 "web-structure-sensitive-paths"
@@ -502,8 +514,9 @@
                 "[WebStructureInspector] Sensitive Search started:",
                 {
                     configuredPatterns: configuredPaths.length,
-                    patterns: configuredPaths,
+                    patterns: configuredPaths.slice(),
                     candidates: candidateList.length,
+                    candidatePaths: candidateList.map(url => url.pathname),
                     mode
                 }
             );
