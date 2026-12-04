@@ -633,9 +633,22 @@
                     }
                 });
 
-                // Avoid the buffered dictionary member: Firefox can reject
-                // cross-compartment access to it in userscript sandboxes.
-                this.observer.observe({ entryTypes: ["resource"] });
+                // PerformanceObserver converts its options as a WebIDL
+                // dictionary and reads "buffered" even when omitted. A plain
+                // userscript-realm object can trigger Firefox Xray permission
+                // errors, so construct the options in the page realm.
+                const PageObject = this.pageTarget?.Object;
+                const PageArray = this.pageTarget?.Array;
+                if (typeof PageObject !== "function" || typeof PageArray !== "function") {
+                    this.observer.disconnect();
+                    this.observer = null;
+                    return;
+                }
+                const options = new PageObject();
+                const entryTypes = new PageArray();
+                entryTypes.push("resource");
+                options.entryTypes = entryTypes;
+                this.observer.observe(options);
             } catch (error) {
                 this.observer = null;
                 console.warn("[API Analyzer] Performance observer unavailable:", error);
