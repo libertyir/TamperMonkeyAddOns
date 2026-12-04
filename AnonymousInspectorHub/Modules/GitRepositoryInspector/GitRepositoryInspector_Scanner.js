@@ -128,41 +128,30 @@
                 return null;
             }
 
-            // Only the current site's own /.git metadata is queried. Git object
-            // packs and loose objects are intentionally never downloaded.
-            const head = await this.fetchMetadata(origin, "HEAD");
-            if (this.cancelled) throw new Error("Git repository inspection was cancelled.");
-            if (!head) {
-                this.available = false;
-                return null;
-            }
-
-            const headInfo = this.parseHead(head.content);
-            if (!headInfo) {
-                this.available = false;
-                return null;
-            }
-
+            // HEAD is optional: some servers deny it while exposing other
+            // valid Git metadata files. Probe each known metadata endpoint.
             const paths = [
+                "HEAD",
                 "config",
-                "description",
                 "packed-refs",
+                "refs/heads/main",
+                "refs/heads/master",
+                "refs/heads/develop",
+                "refs/heads/production",
+                "refs/tags",
+                "description",
                 "info/exclude",
                 "FETCH_HEAD",
                 "objects/info/packs",
-                "logs/HEAD"
+                "logs/HEAD",
+                "logs/refs/heads/main",
+                "logs/refs/heads/master"
             ];
 
-            if (headInfo.symbolic) {
-                paths.unshift(headInfo.ref);
-                paths.push("logs/" + headInfo.ref);
-            }
+            const files = [];
+            let totalBytes = 0;
 
-            const uniquePaths = [...new Set(paths)].slice(0, 10);
-            const files = [head];
-            let totalBytes = head.size;
-
-            for (const path of uniquePaths) {
+            for (const path of paths) {
                 if (this.cancelled) throw new Error("Git repository inspection was cancelled.");
                 if (totalBytes >= 131072) break;
 
@@ -175,14 +164,44 @@
                 files.push(file);
             }
 
-            const packedRefs = files.find(file => file.path === "packed-refs");
             const headFile = files.find(file => file.path === "HEAD");
+            const headInfo = headFile ? this.parseHead(headFile.content) : null;
+            const packedRefs = files.find(file => file.path === "packed-refs");
             const refs = packedRefs ? this.parsePackedRefs(packedRefs.content) : [];
-            const directRef = headInfo.symbolic
+
+            for (const file of files) {
+                if (/^refs\//.test(file.path)) {
+                    const commit = file.content.trim().toLowerCase();
+                    if (/^[a-f0-9]{40,64}$/.test(commit)) {
+                        refs.push({ commit, ref: file.path });
+                    }
+                }
+            }
+
+            const directRef = headInfo?.symbolic
                 ? files.find(file => file.path === headInfo.ref)
                 : null;
-            const currentCommit = headInfo.commit ||
+            const currentCommit = headInfo?.commit ||
                 (directRef ? directRef.content.trim().toLowerCase() : null);
+
+            // A valid Git config, ref, reflog, FETCH_HEAD, pack index listing,
+            // or packed-refs file is sufficient evidence even without HEAD.
+            const evidencePaths = new Set([
+                "config",
+                "packed-refs",
+                "FETCH_HEAD",
+                "objects/info/packs"
+            ]);
+            const hasRepositoryEvidence = files.some(file =>
+                evidencePaths.has(file.path) ||
+                /^refs\//.test(file.path) ||
+                /^logs\//.test(file.path)
+            );
+
+            if (!hasRepositoryEvidence) {
+                this.available = false;
+                return null;
+            }
 
             this.available = true;
             return {
@@ -193,6 +212,7 @@
                 gitDirectoryUrl: origin + "/.git/",
                 scannedAt: new Date().toISOString(),
                 head: headInfo,
+                headAvailable: Boolean(headInfo),
                 currentCommit,
                 branches: refs.filter(item => item.ref.startsWith("refs/heads/")),
                 tags: refs.filter(item => item.ref.startsWith("refs/tags/")),
