@@ -444,32 +444,14 @@
                 throw new Error("Invalid sensitive detection mode.");
             }
 
+            // Sensitive Search is driven exclusively by the configured
+            // sensitive-path list. Never seed it with ordinary files observed
+            // in the current directory or elsewhere in the WebStructure tree.
             const candidates = new Map();
 
-            const existingRecords = this.module.store.getAll().filter(record =>
-                typeof record.path === "string" &&
-                record.path.startsWith(directory.pathname) &&
-                record.type !== "directory"
-            );
-
-            for (const record of existingRecords) {
-                try {
-                    const url = new URL(record.url);
-
-                    candidates.set(url.pathname, url);
-                } catch {
-                    continue;
-                }
-            }
-
-            for (const name of this.knownFiles) {
-                const url = new URL(name, directory.href);
-
-                candidates.set(url.pathname, url);
-            }
-
-            // Global custom paths are root-relative and shared by every site.
-            // Wildcards expand against paths already discovered in WebStructure.
+            // Configured paths are global and root-relative for this site.
+            // Wildcards may only match existing paths that satisfy the
+            // configured sensitive pattern; unrelated tree files are ignored.
             const configuredPaths = await this.loadGlobalPaths();
             const knownRecords = this.module.store.getAll();
 
@@ -500,8 +482,7 @@
                     ["text", "page"].includes(
                         this.module.analyzer.getInspectionPolicy(url.href).kind
                     )
-                )
-                .slice(0, this.maxCandidates);
+                );
 
             const inspected = await this.inspectCandidates(
                 candidateList,
@@ -518,9 +499,7 @@
 
             return {
                 candidatesChecked: candidateList.length,
-                sensitiveFound: this.module.store.getSensitive().filter(
-                    record => record.path.startsWith(directory.pathname)
-                ).length,
+                sensitiveFound: this.module.store.getSensitive().length,
                 removed,
                 scannedAt: new Date().toISOString()
             };
