@@ -370,7 +370,6 @@ class GeneralUI extends Framework.BaseSettings {
         });
         section.append(heading, description, summary, refresh, status, list);
 
-        const manager = globalThis.AnonymousInspectorAssetManager;
         const cachePrefix = "aih_asset_manager_v1:asset:";
 
         const renderInventory = async manifest => {
@@ -391,7 +390,7 @@ class GeneralUI extends Framework.BaseSettings {
                 const localVersion = cached && typeof cached.version === "string"
                     ? cached.version
                     : null;
-                const loaded = Boolean(manager && manager.assets && manager.assets.has(asset.path));
+                const loaded = false;
                 let state = "Missing locally";
                 let color = "#ff9999";
                 if (localVersion === asset.version) {
@@ -446,19 +445,47 @@ class GeneralUI extends Framework.BaseSettings {
             }
         };
 
-        const check = async forceServer => {
+        const fetchLatestManifest = () => new Promise((resolve, reject) => {
+            if (typeof GM_xmlhttpRequest !== "function") {
+                reject(new Error("GM_xmlhttpRequest is unavailable in this settings context."));
+                return;
+            }
+
+            GM_xmlhttpRequest({
+                method: "GET",
+                url: "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/AssetManifest.json?_aih=" + Date.now(),
+                responseType: "text",
+                timeout: 20000,
+                headers: {
+                    "Cache-Control": "no-cache, no-store",
+                    "Pragma": "no-cache",
+                    "Expires": "0"
+                },
+                onload: response => {
+                    if (response.status < 200 || response.status >= 300) {
+                        reject(new Error("Manifest request failed: HTTP " + response.status));
+                        return;
+                    }
+                    try {
+                        resolve(JSON.parse(response.responseText));
+                    } catch (error) {
+                        reject(new Error("Invalid manifest JSON: " + error.message));
+                    }
+                },
+                onerror: () => reject(new Error("Manifest network request failed.")),
+                ontimeout: () => reject(new Error("Manifest request timed out."))
+            });
+        });
+
+        const check = async () => {
             refresh.disabled = true;
             refresh.textContent = "Checking…";
             status.style.color = "#aaa";
-            status.textContent = forceServer ? "Downloading latest manifest…" : "Reading local asset versions…";
+            status.textContent = "Downloading latest manifest and reading local cache…";
             try {
-                let manifest = manager && manager.manifest;
-                if (!manifest) throw new Error("AssetManager is not initialized.");
-                if (forceServer) {
-                    const url = "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/AssetManifest.json?_aih=" + Date.now();
-                    const source = await manager.request(url);
-                    manifest = JSON.parse(source);
-                    manager.validateManifest(manifest);
+                const manifest = await fetchLatestManifest();
+                if (!manifest || !Array.isArray(manifest.Assets)) {
+                    throw new Error("Server manifest has an invalid structure.");
                 }
                 await renderInventory(manifest);
                 status.style.color = "#8bcf91";
@@ -466,14 +493,15 @@ class GeneralUI extends Framework.BaseSettings {
             } catch (error) {
                 status.style.color = "#ff9999";
                 status.textContent = "Version check failed: " + error.message;
+                console.error("[AIH Asset Versions] Check failed:", error);
             } finally {
                 refresh.disabled = false;
                 refresh.textContent = "Check Server Again";
             }
         };
 
-        refresh.addEventListener("click", () => check(true));
-        check(false);
+        refresh.addEventListener("click", () => check());
+        check();
         return section;
     }
 
