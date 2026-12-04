@@ -1054,6 +1054,34 @@
       "version": "1.0.2",
       "type": "javascript",
       "required": false
+    },
+    {
+      "id": "Modules_GitRepositoryInspectorModule",
+      "path": "Modules/GitRepositoryInspectorModule.js",
+      "version": "1.0.0",
+      "type": "javascript",
+      "required": false
+    },
+    {
+      "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Provider",
+      "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Provider.js",
+      "version": "1.0.0",
+      "type": "javascript",
+      "required": false
+    },
+    {
+      "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Scanner",
+      "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Scanner.js",
+      "version": "1.0.0",
+      "type": "javascript",
+      "required": false
+    },
+    {
+      "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Viewer",
+      "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Viewer.js",
+      "version": "1.0.0",
+      "type": "javascript",
+      "required": false
     }
   ]
 }
