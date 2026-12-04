@@ -1166,6 +1166,34 @@
                 return classification;
             }
 
+            // Git configuration files are plain-text INI documents and
+            // commonly arrive without a Content-Type header. Validate their
+            // structure explicitly instead of treating them as unknown.
+            if (options.expectedFormat === "git-config") {
+                const text = typeof content === "string" ? content.trim() : "";
+                const hasSection = /^\s*\[[^\]\r\n]+\]\s*$/m.test(text);
+                const hasAssignment = /^\s*[\w.-]+\s*=\s*.*$/m.test(text);
+                const looksLikeHtml = /<(?:!doctype\s+html|html|head|body)\b/i.test(text);
+                const looksLikeJson = /^\s*[\[{]/.test(text);
+
+                if (response.url && response.url !== url) {
+                    classification.semanticStatus = "soft-redirect";
+                    classification.confidence = 1;
+                    classification.evidence.push("Final response URL differs from the requested Git config URL.");
+                    classification.redirectUrl = response.url;
+                    classification.redirected = true;
+                } else if (looksLikeHtml || looksLikeJson || !text || !hasSection || !hasAssignment) {
+                    classification.semanticStatus = "invalid-content";
+                    classification.confidence = 0.99;
+                    classification.evidence.push("Response does not contain a valid Git INI section and key=value assignment.");
+                } else {
+                    classification.semanticStatus = "normal";
+                    classification.confidence = 0.99;
+                    classification.evidence.push("Git INI section and key=value assignment detected.");
+                }
+                return classification;
+            }
+
             if (!content || !this.isTextResponse(contentType, content)) {
                 classification.semanticStatus = "unknown";
                 classification.confidence = 0.2;
