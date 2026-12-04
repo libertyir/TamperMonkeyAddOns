@@ -425,15 +425,28 @@
                 "web-structure-sensitive-paths"
             );
 
-            if (!Array.isArray(saved)) {
-                return this.knownFiles.map(name => "/" + name);
-            }
+            // Older settings versions could persist the entire textarea as one
+            // array item, including literal "\n" separators. Expand both real
+            // and escaped line breaks so each configured path becomes a rule.
+            const source = Array.isArray(saved)
+                ? saved
+                : typeof saved === "string"
+                    ? [saved]
+                    : [];
 
-            return [...new Set(saved
-                .map(value => String(value || "").trim().replace(/\\\\/g, "/"))
+            const paths = source.flatMap(value =>
+                String(value || "").split(/\r\n?|\n|\\r|\\n/g)
+            );
+
+            const normalized = [...new Set(paths
+                .map(value => value.trim().replace(/\\/g, "/"))
                 .filter(value => value && !value.includes(".."))
                 .map(value => value.startsWith("/") ? value : "/" + value)
             )];
+
+            return normalized.length
+                ? normalized
+                : this.knownFiles.map(name => "/" + name);
         }
 
         async scan(rawDirectory) {
