@@ -441,7 +441,7 @@
             const normalized = [...new Set(paths
                 .map(value => value.trim().replace(/\\/g, "/"))
                 .filter(value => value && !value.includes(".."))
-                .map(value => value.startsWith("/") ? value : "/" + value)
+                .map(value => value.replace(/^\.\//, ""))
             )];
 
             return normalized.length
@@ -473,44 +473,59 @@
                 throw new Error("Invalid sensitive detection mode.");
             }
 
-            // Sensitive Search is driven exclusively by the configured
-            // sensitive-path list. Never seed it with ordinary files observed
-            // in the current directory or elsewhere in the WebStructure tree.
+            // Absolute patterns target the website root; relative patterns
+            // are resolved against the selected directory.
             const candidates = new Map();
-
-            // Configured paths are global and root-relative for this site.
-            // Wildcards may only match existing paths that satisfy the
-            // configured sensitive pattern; unrelated tree files are ignored.
             const configuredPaths = await this.loadGlobalPaths();
             const knownRecords = this.module.store.getAll();
+            const pathScope = ["root", "current", "both"].includes(
+                this.module.settings.sensitivePathScope
+            ) ? this.module.settings.sensitivePathScope : "both";
+            const includeRoot = pathScope === "root" || pathScope === "both";
+            const includeCurrent = pathScope === "current" || pathScope === "both";
+            const currentPath = directory.pathname.endsWith("/")
+                ? directory.pathname
+                : directory.pathname + "/";
 
-            for (const pattern of configuredPaths) {
-                if (!pattern.includes("*")) {
-                    const url = new URL(pattern, location.origin);
+            const addCandidate = pathname => {
+                const url = new URL(pathname, location.origin);
+                if (url.origin === location.origin) {
                     candidates.set(url.pathname, url);
+                }
+            };
+
+            for (const rawPattern of configuredPaths) {
+                const isRootPattern = rawPattern.startsWith("/");
+                if (isRootPattern && !includeRoot) continue;
+                if (!isRootPattern && !includeCurrent) continue;
+
+                const pattern = isRootPattern
+                    ? rawPattern
+                    : currentPath + rawPattern.replace(/^\.\//, "");
+
+                if (!pattern.includes("*")) {
+                    addCandidate(pattern);
                     continue;
                 }
 
-                // Expand against the scanner's built-in sensitive-name
-                // catalog as well as already-known tree records. This keeps
-                // wildcard paths useful even before Grabber/Collector has
-                // discovered those files.
                 for (const name of this.knownFiles) {
-                    const pathname = name.startsWith("/") ? name : "/" + name;
-                    if (!this.matchesConfiguredPath(pattern, pathname)) continue;
-                    const url = new URL(pathname, location.origin);
-                    candidates.set(url.pathname, url);
+                    const pathname = isRootPattern
+                        ? "/" + name.replace(/^\//, "")
+                        : currentPath + name.replace(/^\//, "");
+                    if (this.matchesConfiguredPath(pattern, pathname)) {
+                        addCandidate(pathname);
+                    }
                 }
 
                 for (const record of knownRecords) {
                     if (!record || typeof record.path !== "string") continue;
                     if (!this.matchesConfiguredPath(pattern, record.path)) continue;
-
                     try {
                         const url = new URL(record.url);
-                        if (url.origin === location.origin) {
-                            candidates.set(url.pathname, url);
-                        }
+                        if (
+                            url.origin === location.origin &&
+                            (isRootPattern || url.pathname.startsWith(currentPath))
+                        ) addCandidate(url.pathname);
                     } catch {
                         // Ignore malformed stored URLs.
                     }
@@ -528,6 +543,8 @@
                 {
                     configuredPatterns: configuredPaths.length,
                     patterns: configuredPaths.slice(),
+                    pathScope,
+                    directory: currentPath,
                     candidates: candidateList.length,
                     candidatePaths: candidateList.map(url => url.pathname),
                     mode
