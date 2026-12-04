@@ -98,7 +98,6 @@
                     !result ||
                     result.status !== 200 ||
                     result.record?.httpStatus !== 200 ||
-                    result.record?.status !== "accessible" ||
                     !result.contentAvailable ||
                     typeof result.content !== "string" ||
                     !this.isValidMetadata(path, result.content)
