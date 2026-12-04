@@ -21,7 +21,11 @@
                 !Array.isArray(data.files) ||
                 data.files.length === 0
             ) {
-                this.available = false;
+                // The menu entry is temporarily forced for diagnosis.
+                // A missing scan result should produce an informative empty
+                // viewer, not make ViewerHost treat activation as a failure.
+                this.result = null;
+                this.available = true;
                 return;
             }
 
@@ -50,8 +54,11 @@
         }
 
         render() {
-            if (!this.available || !this.result) {
-                return this.element("div", "No Git repository inspection result is available.");
+            if (!this.result) {
+                return this.element(
+                    "div",
+                    "Git Repository Inspector is visible, but no valid scan result is available yet. Run the scanner to determine whether repository metadata is exposed."
+                );
             }
 
             const root = Framework.createElement("div");
