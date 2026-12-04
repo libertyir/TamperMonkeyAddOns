@@ -4,7 +4,7 @@
         static id = "GitConfig_Scanner";
         static title = "Git Config Scanner";
         static description = "Fetch and validate an exposed Git configuration";
-        static scanPolicy = { scope: "origin-root", defaultTTL: "always" };
+        static scanPolicy = { scope: "origin-root", defaultTTL: "1h" };
         constructor() { super(); this.cancelled = false; }
         async scan(context = {}) {
             this.cancelled = false;
