@@ -44,8 +44,55 @@ class AssetVersionsUI extends Framework.BaseSettings {
             summary, refresh, status, list
         );
 
-        const manager = globalThis.AnonymousInspectorAssetManager;
         const cachePrefix = "aih_asset_manager_v1:asset:";
+        const manifestUrl = "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/AssetManifest.json";
+
+        const fetchServerManifest = () => new Promise((resolve, reject) => {
+            if (typeof GM_xmlhttpRequest !== "function") {
+                reject(new Error("GM_xmlhttpRequest is unavailable in this settings context."));
+                return;
+            }
+            GM_xmlhttpRequest({
+                method: "GET",
+                url: manifestUrl + "?_aih=" + Date.now(),
+                responseType: "text",
+                headers: {
+                    "Cache-Control": "no-cache, no-store",
+                    "Pragma": "no-cache"
+                },
+                onload: response => {
+                    if (response.status < 200 || response.status >= 300) {
+                        reject(new Error("Manifest request failed: HTTP " + response.status));
+                        return;
+                    }
+                    try {
+                        resolve(JSON.parse(response.responseText));
+                    } catch (error) {
+                        reject(new Error("Server manifest is not valid JSON: " + error.message));
+                    }
+                },
+                onerror: () => reject(new Error("Could not reach the server manifest.")),
+                ontimeout: () => reject(new Error("Server manifest request timed out."))
+            });
+        });
+
+        const validateManifest = manifest => {
+            if (!manifest || !Array.isArray(manifest.Assets)) {
+                throw new Error("Invalid server manifest structure.");
+            }
+            const paths = new Set();
+            for (const asset of manifest.Assets) {
+                if (!asset || typeof asset.path !== "string" ||
+                    typeof asset.version !== "string" || !asset.version.trim()) {
+                    throw new Error("Invalid asset entry in server manifest.");
+                }
+                if (paths.has(asset.path)) {
+                    throw new Error("Duplicate asset path: " + asset.path);
+                }
+                paths.add(asset.path);
+            }
+            return manifest;
+        };
 
         const draw = async manifest => {
             if (!manifest || !Array.isArray(manifest.Assets)) {
@@ -67,17 +114,13 @@ class AssetVersionsUI extends Framework.BaseSettings {
                 }
 
                 const local = typeof cached?.version === "string" ? cached.version : null;
-                const loaded = Boolean(manager?.assets?.has(asset.path));
                 let label = "Missing locally";
                 let color = "#ff9999";
                 if (local === asset.version) {
-                    label = loaded ? "Current · loaded" : "Current · cached";
+                    label = "Current · cached";
                     color = "#8bcf91";
                 } else if (local) {
-                    label = loaded ? "Update available · old copy loaded" : "Update available";
-                    color = "#e7bd72";
-                } else if (loaded) {
-                    label = "Loaded · cache version unknown";
+                    label = "Update available";
                     color = "#e7bd72";
                 }
 
@@ -135,17 +178,9 @@ class AssetVersionsUI extends Framework.BaseSettings {
         const check = async fetchServer => {
             refresh.disabled = true;
             status.style.color = "#aaa";
-            status.textContent = fetchServer ? "Fetching server manifest…" : "Reading cached versions…";
+            status.textContent = "Fetching server manifest and reading local cache…";
             try {
-                if (!manager?.manifest) {
-                    throw new Error("AssetManager is not initialized.");
-                }
-                let manifest = manager.manifest;
-                if (fetchServer) {
-                    const url = "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/AssetManifest.json?_aih=" + Date.now();
-                    manifest = JSON.parse(await manager.request(url));
-                    manager.validateManifest(manifest);
-                }
+                const manifest = validateManifest(await fetchServerManifest());
                 await draw(manifest);
                 status.style.color = "#8bcf91";
                 status.textContent = "Last checked: " + new Date().toLocaleString();
@@ -159,7 +194,7 @@ class AssetVersionsUI extends Framework.BaseSettings {
         };
 
         refresh.addEventListener("click", () => check(true));
-        check(false);
+        check(true);
         return container;
     }
 }
