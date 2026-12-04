@@ -723,13 +723,28 @@
                 const content = bodyRead.content;
                 const contentComplete = !bodyRead.truncated;
                 const headers = response.headers;
-                const classification = {
-                    semanticStatus: "normal",
-                    confidence: 1,
-                    evidence: ["HTTP response received; content validation is delegated to the requesting module."],
-                    finalUrl: response.url || url,
-                    redirected: Boolean(response.url && response.url !== url)
-                };
+                // Detect generic custom 403/404 pages even when the server
+                // incorrectly returns HTTP 200. Domain-specific validation
+                // remains the responsibility of the requesting module.
+                const classification = await this.classifyResponseContent(
+                    url,
+                    response,
+                    content,
+                    { ...options, expectedFormat: null }
+                );
+
+                if (
+                    classification.confidence >= 0.85 &&
+                    (classification.semanticStatus === "soft-403" ||
+                     classification.semanticStatus === "soft-404")
+                ) {
+                    return this.saveCustomHttpFailure(
+                        url,
+                        response,
+                        options,
+                        classification
+                    );
+                }
 
                 if (options.needContent && contentComplete) {
                     await this.storeTemporaryContent(
@@ -822,6 +837,36 @@
                     source: options.source,
                     semanticStatus,
                     responseClassification: classification
+                },
+                null
+            );
+        }
+
+        async saveCustomHttpFailure(url, response, options, classification) {
+            const notFound = classification.semanticStatus === "soft-404";
+            const resourceStatus = notFound ? "not-found" : "access-denied";
+            const semanticStatus = notFound ? "not-found" : "forbidden";
+
+            const responseClassification = {
+                ...classification,
+                semanticStatus: notFound ? "soft-404" : "soft-403",
+                evidence: [
+                    ...(classification.evidence || []),
+                    "Custom HTTP error page detected despite a non-error HTTP status."
+                ]
+            };
+
+            return this.saveResult(
+                url,
+                {
+                    status: resourceStatus,
+                    httpStatus: response.status,
+                    contentType: response.headers?.["content-type"] || null,
+                    contentLength: this.parseLength(response.headers?.["content-length"]),
+                    headers: response.headers || {},
+                    source: options.source,
+                    semanticStatus,
+                    responseClassification
                 },
                 null
             );
