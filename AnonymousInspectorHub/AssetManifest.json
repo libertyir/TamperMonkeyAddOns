@@ -1,5 +1,5 @@
 {
-  "Version": "1.0.7",
+  "Version": "1.0.8",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -519,7 +519,7 @@
     {
       "id": "Modules_GitConfig_GitConfig_Scanner",
       "path": "Modules/GitConfig/GitConfig_Scanner.js",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "type": "javascript",
       "required": false
     },
