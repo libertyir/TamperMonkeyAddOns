@@ -1174,7 +1174,7 @@
                 const hasSection = /^\s*\[[^\]\r\n]+\]\s*$/m.test(text);
                 const hasAssignment = /^\s*[\w.-]+\s*=\s*.*$/m.test(text);
                 const looksLikeHtml = /<(?:!doctype\s+html|html|head|body)\b/i.test(text);
-                const looksLikeJson = /^\s*[\[{]/.test(text);
+                const looksLikeJson = /^\s*\{/.test(text);
 
                 if (response.url && response.url !== url) {
                     classification.semanticStatus = "soft-redirect";
