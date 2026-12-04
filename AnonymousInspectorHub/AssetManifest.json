@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.1",
+  "Version": "1.1.2",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -113,7 +113,7 @@
     {
       "id": "Core_SiteIntelligence_ResourceScanner",
       "path": "Core/SiteIntelligence/ResourceScanner.js",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "type": "javascript",
       "required": true
     },
