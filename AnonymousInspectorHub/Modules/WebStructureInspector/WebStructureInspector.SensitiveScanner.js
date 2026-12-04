@@ -497,12 +497,22 @@
 
             for (const rawPattern of configuredPaths) {
                 const isRootPattern = rawPattern.startsWith("/");
-                if (isRootPattern && !includeRoot) continue;
-                if (!isRootPattern && !includeCurrent) continue;
+                let pattern;
 
-                const pattern = isRootPattern
-                    ? rawPattern
-                    : currentPath + rawPattern.replace(/^\.\//, "");
+                if (pathScope === "root") {
+                    // Root-only always checks absolute paths at the website root.
+                    if (!isRootPattern) continue;
+                    pattern = rawPattern;
+                } else if (isRootPattern) {
+                    // In current/both mode, existing root-style entries are
+                    // treated as paths relative to the selected folder when
+                    // the user is scanning a custom directory.
+                    pattern = isSiteRoot
+                        ? rawPattern
+                        : currentPath + rawPattern.replace(/^\/+/, "");
+                } else {
+                    pattern = currentPath + rawPattern.replace(/^\.\//, "");
+                }
 
                 if (!pattern.includes("*")) {
                     addCandidate(pattern);
@@ -510,9 +520,9 @@
                 }
 
                 for (const name of this.knownFiles) {
-                    const pathname = isRootPattern
-                        ? "/" + name.replace(/^\//, "")
-                        : currentPath + name.replace(/^\//, "");
+                    const pathname = pattern.startsWith(currentPath) && !isSiteRoot
+                        ? currentPath + name.replace(/^\/+/, "")
+                        : "/" + name.replace(/^\/+/, "");
                     if (this.matchesConfiguredPath(pattern, pathname)) {
                         addCandidate(pathname);
                     }
@@ -525,7 +535,7 @@
                         const url = new URL(record.url);
                         if (
                             url.origin === location.origin &&
-                            (isRootPattern || url.pathname.startsWith(currentPath))
+                            (pathScope === "root" || isSiteRoot || url.pathname.startsWith(currentPath))
                         ) addCandidate(url.pathname);
                     } catch {
                         // Ignore malformed stored URLs.
