@@ -620,7 +620,12 @@
                                 scannerId,
                                 scopeInfo.scope,
                                 ttl,
-                                manager
+                                manager,
+                                {
+                                    // Menu visibility is based on whether a
+                                    // successful result exists, not its rescan TTL.
+                                    allowExpired: true
+                                }
                             )
                         ) continue;
 
