@@ -232,7 +232,11 @@
 
         async inspectFile(url, mode) {
             const policy = this.module.analyzer.getInspectionPolicy(url.href);
-            if (!["text", "page"].includes(policy.kind)) {
+            // Sensitive path lists can intentionally include extensionless
+            // files such as .DS_Store, .env variants, and Git metadata. The
+            // generic resource classifier does not know every such filename.
+            // Skip known binary formats only; probe text and unknown types.
+            if (policy.kind === "binary" || policy.kind === "directory") {
                 return {
                     url: url.href,
                     status: 0,
@@ -462,6 +466,17 @@
                     continue;
                 }
 
+                // Expand against the scanner's built-in sensitive-name
+                // catalog as well as already-known tree records. This keeps
+                // wildcard paths useful even before Grabber/Collector has
+                // discovered those files.
+                for (const name of this.knownFiles) {
+                    const pathname = name.startsWith("/") ? name : "/" + name;
+                    if (!this.matchesConfiguredPath(pattern, pathname)) continue;
+                    const url = new URL(pathname, location.origin);
+                    candidates.set(url.pathname, url);
+                }
+
                 for (const record of knownRecords) {
                     if (!record || typeof record.path !== "string") continue;
                     if (!this.matchesConfiguredPath(pattern, record.path)) continue;
@@ -478,15 +493,19 @@
             }
 
             const candidateList = [...candidates.values()]
-                .filter(url =>
-                    ["text", "page"].includes(
-                        this.module.analyzer.getInspectionPolicy(url.href).kind
-                    )
-                );
+                .filter(url => {
+                    const kind = this.module.analyzer.getInspectionPolicy(url.href).kind;
+                    return kind !== "binary" && kind !== "directory";
+                });
 
             console.info(
                 "[WebStructureInspector] Sensitive Search started:",
-                { configuredPatterns: configuredPaths.length, candidates: candidateList.length, mode }
+                {
+                    configuredPatterns: configuredPaths.length,
+                    patterns: configuredPaths,
+                    candidates: candidateList.length,
+                    mode
+                }
             );
 
             if (!candidateList.length) {
