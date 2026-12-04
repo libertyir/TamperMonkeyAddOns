@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Anonymous Inspector Hub
 // @namespace    https://github.com/libertyir/TamperMonkeyAddOns
-// @version      1.1.3
+// @version      1.1.4
 // @description  Modular exposure inspectors for public web directories
 // @author       libertyir
 // @homepageURL  https://github.com/libertyir/TamperMonkeyAddOns
@@ -10,7 +10,7 @@
 // @match        https://*/*
 // @sandbox      JavaScript
 // @run-at       document-idle
-// @require      https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/AssetManager.js?v=1.0.1
+// @require      https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/AssetManager.js?v=1.0.2
 // @require      https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/main.js?v=1.5.2
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setClipboard
