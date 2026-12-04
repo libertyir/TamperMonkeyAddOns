@@ -481,12 +481,12 @@
             const pathScope = ["root", "current", "both"].includes(
                 this.module.settings.sensitivePathScope
             ) ? this.module.settings.sensitivePathScope : "both";
-            const isSiteRoot = currentPath === "/";
-            const includeRoot = pathScope === "root" || (isSiteRoot && pathScope === "both");
-            const includeCurrent = pathScope === "current" || pathScope === "both";
             const currentPath = directory.pathname.endsWith("/")
                 ? directory.pathname
                 : directory.pathname + "/";
+            const isSiteRoot = currentPath === "/";
+            const includeRoot = pathScope === "root" || (isSiteRoot && pathScope === "both");
+            const includeCurrent = pathScope === "current" || pathScope === "both";
 
             const addCandidate = pathname => {
                 const url = new URL(pathname, location.origin);
