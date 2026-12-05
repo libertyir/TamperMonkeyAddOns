@@ -41,17 +41,20 @@
                 );
             }
 
-            const ids = [...new Set(
+            const requestedIds = [...new Set(
                 moduleIds.filter(id => typeof id === "string")
             )];
-
-            // Keep the descriptor set for every later menu refresh, including
-            // refreshes triggered after an individual scanner completes.
-            this.activeDescriptorIds = ids.filter(id => manager.isDescriptor(id));
 
             const disabled = new Set(
                 kernel.kernelConfig.getDisabledModules()
             );
+
+            // A disabled module is not even registered or inspected here:
+            // no provider, scanner, viewer, or descriptor component is touched.
+            const ids = requestedIds.filter(id => !disabled.has(id));
+
+            // Keep only enabled descriptors for later menu refreshes.
+            this.activeDescriptorIds = ids.filter(id => manager.isDescriptor(id));
 
             const disabledActiveIds = manager.getActiveIds().filter(
                 id => disabled.has(id)
@@ -63,8 +66,12 @@
 
             kernel.uiManager.showProgress("Loading modules...");
 
+            const componentTypes = options.loadOnly
+                ? ["provider"]
+                : ["provider", "scanner"];
+
             const loadResults = await Promise.allSettled(
-                ids.map(id => manager.load(id))
+                ids.map(id => manager.load(id, null, { componentTypes }))
             );
 
             const loadedIds = [];
@@ -101,7 +108,7 @@
                 manager.get(id)?.alwaysInitialize === true
             );
 
-            if (alwaysInitializeIds.length) {
+            if (!options.loadOnly && alwaysInitializeIds.length) {
                 await manager.initializeMany(
                     alwaysInitializeIds,
                     {
@@ -172,7 +179,7 @@
             // Initialize only explicitly persistent modules. Scanner and
             // Viewer classes have already been loaded with their descriptor;
             // their execution is deliberately deferred.
-            for (const descriptorId of descriptorIds) {
+            for (const descriptorId of (options.loadOnly ? [] : descriptorIds)) {
                 const descriptor = manager.getDescriptor(descriptorId);
                 if (!descriptor) continue;
 
@@ -386,7 +393,12 @@
             const manager = this.kernel.moduleManager;
             const queue = [];
 
+            const disabled = new Set(
+                this.kernel.kernelConfig.getDisabledModules()
+            );
+
             for (const descriptorId of descriptorIds) {
+                if (disabled.has(descriptorId)) continue;
                 const descriptor = manager.getDescriptor(descriptorId);
 
                 if (!descriptor) {
@@ -575,11 +587,19 @@
             ? this.activeDescriptorIds
             : (this.kernel.allowedModuleIds || [])) {
             const manager = this.kernel.moduleManager;
+            const disabled = new Set(
+                this.kernel.kernelConfig.getDisabledModules()
+            );
             const entries = [];
 
             for (const descriptorId of descriptorIds) {
+                if (disabled.has(descriptorId)) continue;
+
                 const descriptor = manager.getDescriptor(descriptorId);
-                if (!descriptor) continue;
+                const ModuleClass = manager.get(descriptorId);
+                if (!descriptor || !ModuleClass || ModuleClass.showInMenu === false) {
+                    continue;
+                }
 
                 for (const component of descriptor.components) {
                     if (
@@ -587,95 +607,84 @@
                         !component.id.endsWith("_Viewer")
                     ) continue;
 
-                    const ViewerClass = manager.get(component.id);
+                    // Do not resolve or load the Viewer class here. The provider
+                    // is the only module component consulted for cached-result
+                    // availability; the Viewer is loaded only after a click.
                     const scannerId = component.id.replace(/_Viewer$/, "_Scanner");
-                    const ScannerClass = manager.get(scannerId);
+                    const providerId = scannerId.replace(/_Scanner$/, "_Provider");
+                    const provider = manager.getProvider(providerId);
+
+                    if (!provider || typeof provider.getResult !== "function") {
+                        continue;
+                    }
+
+                    const baseContext = {
+                        url: location.href,
+                        currentUrl: location.href,
+                        origin: location.origin
+                    };
+
+                    let result = null;
+                    try {
+                        result = await provider.getResult(baseContext);
+                    } catch (error) {
+                        console.warn(
+                            "[Anonymous Inspector] Provider result lookup failed:",
+                            providerId,
+                            error
+                        );
+                    }
 
                     if (
-                        !ViewerClass ||
-                        ViewerClass.showInMenu === false ||
-                        typeof ViewerClass.providerId !== "string" ||
-                        !ScannerClass ||
-                        typeof ScannerClass.prototype?.scan !== "function"
+                        !result ||
+                        typeof result !== "object" ||
+                        result.available === false
                     ) continue;
 
-                    const scopes = await manager.getModuleScopes(scannerId, ScannerClass);
+                    const scope = result.directoryUrl ||
+                        result.scope ||
+                        new URL(".", location.href).href;
 
-                    const ttl = await manager.getEffectiveTTL(scannerId, ScannerClass);
+                    const context = {
+                        ...baseContext,
+                        scope,
+                        directoryUrl: scope,
+                        result
+                    };
 
-                    for (const scopeInfo of scopes) {
-                        const cached = await this.getCachedScannerResult(
-                            scannerId,
-                            scopeInfo.scope,
-                            ttl,
-                            manager,
-                            {
-                                // TTL controls whether Play should rescan;
-                                // it must not control whether an existing
-                                // successful result can be opened after reload.
-                                allowExpired: true
-                            }
-                        );
+                    const metadata = {
+                        id: component.id,
+                        title: ModuleClass.title || component.id,
+                        description: ModuleClass.description || "",
+                        icon: ModuleClass.icon || null
+                    };
 
-                        if (
-                            !cached ||
-                            cached.unavailable === true ||
-                            !cached.data ||
-                            typeof cached.data !== "object" ||
-                            cached.data.available === false ||
-                            !this.isCachedResultValid(
-                                cached,
-                                scannerId,
-                                scopeInfo.scope,
-                                ttl,
-                                manager,
-                                {
-                                    // Menu visibility is based on whether a
-                                    // successful result exists, not its rescan TTL.
-                                    allowExpired: true
-                                }
-                            )
-                        ) continue;
-
-                        const context = {
-                            ...scopeInfo.context,
-                            url: location.href,
-                            currentUrl: location.href,
-                            origin: location.origin,
-                            scope: scopeInfo.scope,
-                            directoryUrl: scopeInfo.scope,
-                            result: cached.data
-                        };
-
-                        const metadata = typeof ViewerClass.getMetadata === "function"
-                            ? ViewerClass.getMetadata()
-                            : {
-                                id: component.id,
-                                title: ViewerClass.title || component.id,
-                                description: ViewerClass.description || "",
-                                icon: ViewerClass.icon || null
-                            };
-
-                        entries.push({
-                            id: component.id,
-                            getMetadata: () => metadata,
-                            open: async () => {
-                                const opened = await this.kernel.viewerHost.open(
-                                    component.id,
-                                    context
-                                );
-                                return opened.instance;
-                            }
-                        });
-                    }
+                    entries.push({
+                        id: component.id,
+                        getMetadata: () => metadata,
+                        open: async () => {
+                            // This is the first point at which the Viewer source
+                            // is fetched or executed.
+                            await manager.load(component.id);
+                            const opened = await this.kernel.viewerHost.open(
+                                component.id,
+                                context
+                            );
+                            return opened.instance;
+                        }
+                    });
                 }
             }
 
             // Persistent modules may expose a conditional menu entry without
             // participating in the scanner/viewer descriptor workflow.
+            if (!disabled.size) {
+                // No disabled IDs are active; keep the normal dynamic entries.
+            }
             for (const instance of manager.getActiveInstances()) {
                 const ModuleClass = instance?.constructor;
                 if (
+                    (ModuleClass?.id && disabled.has(ModuleClass.id)) ||
                     ModuleClass?.menuVisibility !== "dynamic" ||
                     typeof instance.shouldShowInMenu !== "function" ||
                     !instance.shouldShowInMenu() ||
