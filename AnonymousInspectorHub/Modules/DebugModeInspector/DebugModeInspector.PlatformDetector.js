@@ -622,7 +622,7 @@
                 try {
                     const response = await context.requestManager.get(
                         context.origin || location.href,
-                        { cache: false }
+                        { cache: true }
                     );
                     headers = response?.headers || {};
                 } catch (error) {
