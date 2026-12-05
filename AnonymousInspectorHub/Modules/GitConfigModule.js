@@ -21,18 +21,15 @@
         components: [
             {
                 id: "GitConfig_Scanner",
-                type: "module",
-                path: "GitConfig/GitConfig_Scanner.js"
+                type: "module"
             },
             {
                 id: "GitConfig_Viewer",
-                type: "module",
-                path: "GitConfig/GitConfig_Viewer.js"
+                type: "module"
             },
             {
                 id: "GitConfig_Provider",
-                type: "provider",
-                path: "GitConfig/GitConfig_Provider.js"
+                type: "provider"
             }
         ]
     });
