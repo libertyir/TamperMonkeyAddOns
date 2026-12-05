@@ -85,7 +85,7 @@
 
         safeSnippet(body, match) {
             const value = String(match || body || "")
-                .replace(/(?:password|passwd|token|secret|api[_-]?key)\s*[:=]\s*["']?[^\s"'&,;<>]+/gi, "$1=[REDACTED]")
+                .replace(/(password|passwd|token|secret|api[_-]?key)\s*[:=]\s*["']?[^\s"'&,;<>]+/gi, "$1=[REDACTED]")
                 .replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@");
             return value.slice(0, 240);
         }
