@@ -20,18 +20,15 @@
         components: [
             {
                 id: "OpenAPI_Scanner",
-                type: "module",
-                path: "OpenAPI/OpenAPI_Scanner.js"
+                type: "module"
             },
             {
                 id: "OpenAPI_Viewer",
-                type: "module",
-                path: "OpenAPI/OpenAPI_Viewer.js"
+                type: "module"
             },
             {
                 id: "OpenAPI_Provider",
-                type: "provider",
-                path: "OpenAPI/OpenAPI_Provider.js"
+                type: "provider"
             }
         ]
     });
