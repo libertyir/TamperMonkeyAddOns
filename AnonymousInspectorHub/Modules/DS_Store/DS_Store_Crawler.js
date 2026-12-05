@@ -294,7 +294,7 @@
                     force: false,
                     directoryUrl: normalized,
                     fileUrl: new URL(".DS_Store", normalized).href
-                });
+                }, "DS_StoreModule");
             } catch {
                 this.stats.directoriesWithoutStore++;
                 return null;
