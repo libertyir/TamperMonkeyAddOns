@@ -831,7 +831,20 @@
             }
 
             // ----------------------------------------------
-            // 12. Cross-source evidence correlation
+            // 12. Centralized 403/404 response-content analysis
+            // ----------------------------------------------
+            const responseContentFindings = this.requestManagerInstance?.getContentFindings?.() || [];
+            if (responseContentFindings.length) {
+                this.results.push({
+                    platform: "HTTP Error Response Content", status: "Completed",
+                    findings: responseContentFindings,
+                    metadata: { analyzedResponses: responseContentFindings.length, maxStoredFindings: 100, statuses: [403, 404] },
+                    error: null
+                });
+            }
+
+            // ----------------------------------------------
+            // 13. Cross-source evidence correlation
             // ----------------------------------------------
 
             const correlationResult =
@@ -848,14 +861,14 @@
             }
 
             // ----------------------------------------------
-            // 13. Vulnerability lookup
+            // 14. Vulnerability lookup
             // ----------------------------------------------
 
             this.vulnerabilityReport =
                 await this.inspectVulnerabilities(context);
 
             // ----------------------------------------------
-            // 14. Analyze evidence
+            // 15. Analyze evidence
             // ----------------------------------------------
 
             const analysis =
@@ -869,7 +882,7 @@
                 });
 
             // ----------------------------------------------
-            // 15. Build final report
+            // 16. Build final report
             // ----------------------------------------------
 
             this.report =
