@@ -11,8 +11,8 @@
     }
     Framework.register(PlainTextViewerModule.id,PlainTextViewerModule);
     Framework.registerDescriptor(PlainTextViewerModule.id,{components:[
-        {id:"FileViewerHash",type:"module",path:"FileViewerHash.js"},
-        {id:"PlainTextViewer",type:"module",path:"PlainTextViewer/PlainTextViewer.js"},
-        {id:"PlainTextViewer_Provider",type:"provider",path:"PlainTextViewer/PlainTextViewer_Provider.js"}
+        {id:"FileViewerHash",type:"module"},
+        {id:"PlainTextViewer",type:"module"},
+        {id:"PlainTextViewer_Provider",type:"provider"}
     ]});
 })(Framework);
