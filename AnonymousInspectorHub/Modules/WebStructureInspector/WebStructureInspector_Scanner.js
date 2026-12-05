@@ -44,12 +44,9 @@
                     break;
                 }
 
-                const url =
-                    "https://libertyir.github.io/TamperMonkeyAddOns/" +
-                    "AnonymousInspectorHub/Modules/WebStructureInspector/" +
-                    filename;
-
-                const source = await Framework.requestText(url);
+                const componentId = String(filename).replace(/\\.js$/i, "");
+                const source = Framework.getAssetText("WebStructureInspectorModule", componentId);
+                const url = "asset://WebStructureInspectorModule::" + componentId;
 
                 if (typeof source !== "string" || !source.trim()) {
                     throw new Error(
