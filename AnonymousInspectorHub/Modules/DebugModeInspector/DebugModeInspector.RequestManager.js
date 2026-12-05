@@ -239,11 +239,12 @@
             const url = request.url;
             const normalizedMethod = request.method;
 
+            // GET responses are shared across all platform detectors. "force"
+            // means bypass the core scanner, not repeat the same HTTP request.
+            // Use fresh:true only when an actual second GET is required.
             const cacheEnabled =
-                options.cache !== false &&
-                options.force !== true &&
-                options.raw !== true &&
-                normalizedMethod === "GET";
+                normalizedMethod === "GET" &&
+                options.fresh !== true;
 
             if (cacheEnabled) {
                 const cached = this.getCached(
@@ -348,11 +349,10 @@
                 ...(options.headers || {})
             };
 
-            if (method !== "GET" || options.raw === true || options.force === true) {
-                return this.performRawRequest(url, method, timeout, headers, options);
-            }
-
-            return this.performGetRequest(url, timeout, headers, options);
+            // Use one transport for every HTTP method. The former GET path
+            // invoked SiteIntelligence.scan(), which could run HEAD+GET,
+            // hide non-2xx bodies and make each module repeat the origin scan.
+            return this.performRawRequest(url, method, timeout, headers, options);
         }
 
         // ==================================================
