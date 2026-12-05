@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.55",
+    "Version": "1.1.56",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
