@@ -206,14 +206,14 @@
                 for (const component of descriptor.components) {
                     if (component.type !== "module") continue;
 
-                    const ModuleClass = manager.get(component.id);
+                    const ModuleClass = manager.get(component.runtimeId);
                     if (!ModuleClass || ModuleClass.autoInitialize !== true) {
                         continue;
                     }
 
                     try {
                         const instance = await manager.initialize(
-                            component.id,
+                            component.runtimeId,
                             {
                                 url: location.href,
                                 currentUrl: location.href,
@@ -221,7 +221,7 @@
                             }
                         );
 
-                        if (instance) availableModules.push(component.id);
+                        if (instance) availableModules.push(component.runtimeId);
                     } catch (error) {
                         console.warn(
                             "[Anonymous Inspector] Persistent module initialization failed:",
@@ -278,7 +278,11 @@
                 return currentRecord;
             }
 
-            const legacyModuleId = scannerId.replace(/_Scanner$/, "_Viewer");
+            const ownerId = manager.getComponentOwner(scannerId);
+            const localScannerId = String(scannerId).split("::").pop();
+            const legacyModuleId = ownerId
+                ? manager.getComponentRuntimeId(ownerId, localScannerId.replace(/_Scanner$/, "_Viewer"))
+                : localScannerId.replace(/_Scanner$/, "_Viewer");
 
             if (legacyModuleId === scannerId) {
                 return null;
@@ -431,7 +435,7 @@
                         continue;
                     }
 
-                    const ScannerClass = manager.get(component.id);
+                    const ScannerClass = manager.get(component.runtimeId);
 
                     if (
                         !ScannerClass ||
@@ -441,13 +445,13 @@
                     }
 
                     const scopes = await manager.getModuleScopes(
-                        component.id,
+                        component.runtimeId,
                         ScannerClass
                     );
 
                     for (const scopeInfo of scopes) {
                         const ttl = await manager.getEffectiveTTL(
-                            component.id,
+                            component.runtimeId,
                             ScannerClass
                         );
 
@@ -458,12 +462,12 @@
                             manager
                         );
 
-                        const viewerClass = manager.get(
-                            component.id.replace(/_Scanner$/, "_Viewer")
-                        );
+                        const localViewerId = component.id.replace(/_Scanner$/, "_Viewer");
+                        const viewerRuntimeId = manager.getComponentRuntimeId(descriptorId, localViewerId);
+                        const viewerClass = manager.get(viewerRuntimeId);
                         const providerId = viewerClass?.providerId ||
                             component.id.replace(/_Scanner$/, "_Provider");
-                        const provider = manager.getProvider(providerId);
+                        const provider = manager.getProvider(providerId, descriptorId);
 
                         if (
                             !provider ||
@@ -477,7 +481,7 @@
                         }
 
                         const shouldScan = await provider.shouldScan({
-                            scannerId: component.id,
+                            scannerId: component.runtimeId,
                             scope: scopeInfo.scope,
                             ttl,
                             ttlMilliseconds: manager.getTTLMilliseconds(ttl),
@@ -490,7 +494,7 @@
                         }
 
                         queue.push({
-                            id: component.id,
+                            id: component.runtimeId,
                             context: {
                                 ...scopeInfo.context,
                                 url: location.href,
@@ -614,8 +618,9 @@
                         !component.id.endsWith("_Viewer")
                     ) continue;
 
-                    const ViewerClass = manager.get(component.id);
-                    const scannerId = component.id.replace(/_Viewer$/, "_Scanner");
+                    const ViewerClass = manager.get(component.runtimeId);
+                    const scannerLocalId = component.id.replace(/_Viewer$/, "_Scanner");
+                    const scannerId = manager.getComponentRuntimeId(descriptorId, scannerLocalId);
                     const ScannerClass = manager.get(scannerId);
 
                     if (
@@ -677,18 +682,18 @@
                         const metadata = typeof ViewerClass.getMetadata === "function"
                             ? ViewerClass.getMetadata()
                             : {
-                                id: component.id,
+                                id: component.runtimeId,
                                 title: ViewerClass.title || component.id,
                                 description: ViewerClass.description || "",
                                 icon: ViewerClass.icon || null
                             };
 
                         entries.push({
-                            id: component.id,
+                            id: component.runtimeId,
                             getMetadata: () => metadata,
                             open: async () => {
                                 const opened = await this.kernel.viewerHost.open(
-                                    component.id,
+                                    component.runtimeId,
                                     context
                                 );
                                 return opened.instance;
@@ -964,13 +969,13 @@
 
                 for (const component of descriptor.components || []) {
                     if (component.type !== "module") continue;
-                    const ModuleClass = manager.get(component.id);
+                    const ModuleClass = manager.get(component.runtimeId);
                     if (!ModuleClass) continue;
 
                     let scopes = [];
                     try {
                         scopes = await manager.getModuleScopes(
-                            component.id,
+                            component.runtimeId,
                             ModuleClass
                         );
                     } catch (error) {
@@ -981,14 +986,14 @@
                         );
                     }
 
-                    const legacyId = component.id.replace(
-                        /_Scanner$/,
-                        "_Viewer"
+                    const legacyId = manager.getComponentRuntimeId(
+                        descriptorId,
+                        component.id.replace(/_Scanner$/, "_Viewer")
                     );
 
                     for (const item of scopes) {
-                        await clearModuleScope(component.id, item.scope);
-                        if (legacyId !== component.id) {
+                        await clearModuleScope(component.runtimeId, item.scope);
+                        if (legacyId !== component.runtimeId) {
                             await clearModuleScope(legacyId, item.scope);
                         }
                     }
