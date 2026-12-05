@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.62",
+    "Version": "1.1.63",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -22,7 +22,7 @@
         {
             "id": "Core_CoreLoader",
             "path": "Core/CoreLoader.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -36,14 +36,14 @@
         {
             "id": "Core_Framework",
             "path": "Core/Framework.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_Kernel",
             "path": "Core/Kernel.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
@@ -57,14 +57,14 @@
         {
             "id": "Core_KernelEnvironment",
             "path": "Core/KernelEnvironment.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ModuleManager",
             "path": "Core/ModuleManager.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": true
         },
@@ -78,7 +78,7 @@
         {
             "id": "Core_ServiceFactory",
             "path": "Core/ServiceFactory.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": true
         },
@@ -92,7 +92,7 @@
         {
             "id": "Core_SettingsManager",
             "path": "Core/SettingsManager.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -181,9 +181,25 @@
             "required": false
         },
         {
+            "id": "External_DsStoreParser",
+            "url": "https://formats.kaitai.io/ds_store/src/javascript/DsStore.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false,
+            "role": "external"
+        },
+        {
+            "id": "External_KaitaiStream",
+            "url": "https://cdn.jsdelivr.net/npm/kaitai-struct@0.10.0/KaitaiStream.js",
+            "version": "0.10.0",
+            "type": "javascript",
+            "required": false,
+            "role": "external"
+        },
+        {
             "id": "main_entry",
             "path": "main.js",
-            "version": "1.5.4",
+            "version": "1.5.5",
             "type": "javascript",
             "required": true
         },
@@ -220,7 +236,7 @@
         {
             "id": "Modules_AdminPanelModule_Entry",
             "path": "Modules/AdminPanelModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "AdminPanelModule",
@@ -259,7 +275,7 @@
         {
             "id": "Modules_ApachiServerStatusModule_Entry",
             "path": "Modules/ApachiServerStatusModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ApachiServerStatusModule",
@@ -268,7 +284,7 @@
         {
             "id": "Modules_ApiAnalyzerModule_APIAnalyzer.NetworkMonitor",
             "path": "Modules/APIAnalyzer/APIAnalyzer.NetworkMonitor.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiAnalyzerModule",
@@ -278,7 +294,7 @@
         {
             "id": "Modules_ApiAnalyzerModule_Entry",
             "path": "Modules/ApiAnalyzerModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiAnalyzerModule",
@@ -317,7 +333,7 @@
         {
             "id": "Modules_ApiDocsModule_Entry",
             "path": "Modules/ApiDocsModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiDocsModule",
@@ -356,7 +372,7 @@
         {
             "id": "Modules_CommonTestFilesModule_Entry",
             "path": "Modules/CommonTestFilesModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "CommonTestFilesModule",
@@ -635,7 +651,7 @@
         {
             "id": "Modules_DebugModeInspector_Entry",
             "path": "Modules/DebugModeInspector.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DebugModeInspector",
@@ -674,7 +690,7 @@
         {
             "id": "Modules_DirectoryBrowsingModule_Entry",
             "path": "Modules/DirectoryBrowsingModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DirectoryBrowsingModule",
@@ -703,7 +719,7 @@
         {
             "id": "Modules_DS_StoreModule_DS_Store_Scanner",
             "path": "Modules/DS_Store/DS_Store_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DS_StoreModule",
@@ -723,7 +739,7 @@
         {
             "id": "Modules_DS_StoreModule_Entry",
             "path": "Modules/DS_StoreModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DS_StoreModule",
@@ -732,7 +748,7 @@
         {
             "id": "Modules_EnvFileModule_Entry",
             "path": "Modules/EnvFileModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "EnvFileModule",
@@ -771,7 +787,7 @@
         {
             "id": "Modules_GitConfigModule_Entry",
             "path": "Modules/GitConfigModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "GitConfigModule",
@@ -810,7 +826,7 @@
         {
             "id": "Modules_GitRepositoryInspectorModule_Entry",
             "path": "Modules/GitRepositoryInspectorModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "GitRepositoryInspectorModule",
@@ -849,7 +865,7 @@
         {
             "id": "Modules_GraphQLModule_Entry",
             "path": "Modules/GraphQLModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "GraphQLModule",
@@ -888,7 +904,7 @@
         {
             "id": "Modules_HealthCheckModule_Entry",
             "path": "Modules/HealthCheckModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "HealthCheckModule",
@@ -927,7 +943,7 @@
         {
             "id": "Modules_ImageFileViewerModule_Entry",
             "path": "Modules/ImageFileViewerModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ImageFileViewerModule",
@@ -956,7 +972,7 @@
         {
             "id": "Modules_JavaScriptViewerModule_Entry",
             "path": "Modules/JavaScriptViewerModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "JavaScriptViewerModule",
@@ -995,7 +1011,7 @@
         {
             "id": "Modules_MetricsModule_Entry",
             "path": "Modules/MetricsModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "MetricsModule",
@@ -1034,7 +1050,7 @@
         {
             "id": "Modules_OpenAPIModule_Entry",
             "path": "Modules/OpenAPIModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "OpenAPIModule",
@@ -1073,7 +1089,7 @@
         {
             "id": "Modules_PhpInfoModule_Entry",
             "path": "Modules/PhpInfoModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "PhpInfoModule",
@@ -1151,7 +1167,7 @@
         {
             "id": "Modules_RedocModule_Entry",
             "path": "Modules/RedocModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "RedocModule",
@@ -1190,7 +1206,7 @@
         {
             "id": "Modules_ScalarModule_Entry",
             "path": "Modules/ScalarModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ScalarModule",
@@ -1229,7 +1245,7 @@
         {
             "id": "Modules_SensitiveDataInspectorModule_Entry",
             "path": "Modules/SensitiveDataInspectorModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "SensitiveDataInspectorModule",
@@ -1238,7 +1254,7 @@
         {
             "id": "Modules_ServerInfoModule_Entry",
             "path": "Modules/ServerInfoModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ServerInfoModule",
@@ -1277,7 +1293,7 @@
         {
             "id": "Modules_StatusModule_Entry",
             "path": "Modules/StatusModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "StatusModule",
@@ -1316,7 +1332,7 @@
         {
             "id": "Modules_SwaggerUIModule_Entry",
             "path": "Modules/SwaggerUIModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "SwaggerUIModule",
@@ -1355,7 +1371,7 @@
         {
             "id": "Modules_VisualStudioInspectorModule_Entry",
             "path": "Modules/VisualStudioInspectorModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "VisualStudioInspectorModule",
@@ -1394,7 +1410,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_Entry",
             "path": "Modules/WebStructureInspectorModule.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",
@@ -1403,7 +1419,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_WebStructureInspector",
             "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",
@@ -1423,7 +1439,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Scanner",
             "path": "Modules/WebStructureInspector/WebStructureInspector_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",
