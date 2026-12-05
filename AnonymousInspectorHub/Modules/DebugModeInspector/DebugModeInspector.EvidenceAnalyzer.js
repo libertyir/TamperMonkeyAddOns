@@ -250,19 +250,14 @@
                 "Unknown";
 
             const evidence = [];
+            const suppliedEvidence = [
+                ...(Array.isArray(result.evidence) ? result.evidence : []),
+                ...(Array.isArray(result.findings) ? result.findings : [])
+            ];
 
-            if (Array.isArray(result.evidence)) {
-                for (const item of result.evidence) {
-                    const normalized =
-                        this.normalizeEvidence(
-                            item,
-                            platformId
-                        );
-
-                    if (normalized) {
-                        evidence.push(normalized);
-                    }
-                }
+            for (const item of suppliedEvidence) {
+                const normalized = this.normalizeEvidence(item, platformId);
+                if (normalized) evidence.push(normalized);
             }
 
             const responseText =
@@ -399,10 +394,17 @@
         // ANALYSIS
         // ==================================================
 
-        analyze(results = []) {
-            if (!Array.isArray(results)) {
-                results = [results];
-            }
+        analyze(input = []) {
+            const envelope = !Array.isArray(input) && input && typeof input === "object"
+                ? input
+                : {};
+            const results = Array.isArray(input)
+                ? input
+                : Array.isArray(envelope.results)
+                    ? envelope.results
+                    : input && typeof input === "object"
+                        ? [input]
+                        : [];
 
             const platforms = [];
             let allEvidence = [];
@@ -427,9 +429,20 @@
                 );
             }
 
-            allEvidence = this.deduplicateEvidence(
-                allEvidence
-            );
+            allEvidence = this.deduplicateEvidence(allEvidence);
+
+            if (Array.isArray(envelope.detectedPlatforms)) {
+                for (const detected of envelope.detectedPlatforms) {
+                    if (!detected || typeof detected.id !== "string") continue;
+                    if (platforms.some(item => item.id === detected.id)) continue;
+                    platforms.push({
+                        id: detected.id,
+                        detected: true,
+                        confidence: this.normalizeConfidence(detected.confidence, 0),
+                        error: null
+                    });
+                }
+            }
 
             for (const item of allEvidence) {
                 item.classification =
