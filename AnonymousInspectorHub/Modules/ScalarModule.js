@@ -20,18 +20,15 @@
         components: [
             {
                 id: "Scalar_Scanner",
-                type: "module",
-                path: "Scalar/Scalar_Scanner.js"
+                type: "module"
             },
             {
                 id: "Scalar_Viewer",
-                type: "module",
-                path: "Scalar/Scalar_Viewer.js"
+                type: "module"
             },
             {
                 id: "Scalar_Provider",
-                type: "provider",
-                path: "Scalar/Scalar_Provider.js"
+                type: "provider"
             }
         ]
     });
