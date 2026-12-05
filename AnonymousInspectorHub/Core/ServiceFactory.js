@@ -347,6 +347,12 @@
                         options
                     ),
 
+                siteIntelligenceRequestRaw: (url, options) =>
+                    kernel.siteIntelligenceService.requestRaw(
+                        url,
+                        options
+                    ),
+
                 siteIntelligencePublishContent: (url, content, metadata) =>
                     kernel.siteIntelligenceService.publishContent(
                         url,
