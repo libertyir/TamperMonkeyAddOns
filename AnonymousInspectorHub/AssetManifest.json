@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.65",
+    "Version": "1.1.66",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
