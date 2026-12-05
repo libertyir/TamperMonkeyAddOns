@@ -20,18 +20,15 @@
         components: [
             {
                 id: "CommonTestFiles_Scanner",
-                type: "module",
-                path: "CommonTestFiles/CommonTestFiles_Scanner.js"
+                type: "module"
             },
             {
                 id: "CommonTestFiles_Viewer",
-                type: "module",
-                path: "CommonTestFiles/CommonTestFiles_Viewer.js"
+                type: "module"
             },
             {
                 id: "CommonTestFiles_Provider",
-                type: "provider",
-                path: "CommonTestFiles/CommonTestFiles_Provider.js"
+                type: "provider"
             }
         ]
     });
