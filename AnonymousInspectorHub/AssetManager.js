@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.2";
+    const VERSION = "1.0.3";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -26,7 +26,12 @@
     class AssetManager {
         constructor() {
             this.version = VERSION;
+            // Runtime content is indexed exclusively by globally unique Asset ID.
+            // Physical paths remain private to the manifest/download layer.
             this.assets = new Map();
+            this.assetDefinitions = new Map();
+            this.componentAssetIds = new Map();
+            this.moduleEntryAssetIds = new Map();
             this.manifest = null;
             this.initializePromise = null;
             this.initialized = false;
@@ -128,10 +133,19 @@
             }
 
             const paths = new Set();
+            const ids = new Set();
+            const componentKeys = new Set();
+            const moduleEntryKeys = new Set();
+
+            this.assetDefinitions.clear();
+            this.componentAssetIds.clear();
+            this.moduleEntryAssetIds.clear();
 
             for (const asset of manifest.Assets) {
                 if (
                     !asset ||
+                    typeof asset.id !== "string" ||
+                    !asset.id.trim() ||
                     typeof asset.path !== "string" ||
                     typeof asset.version !== "string" ||
                     !asset.version.trim()
@@ -139,23 +153,96 @@
                     throw new Error("Invalid asset entry in AssetManifest.json.");
                 }
 
-                const path = asset.path.replace(/^\/+/, "");
-                if (path.split("/").some(part =>
+                if (ids.has(asset.id)) {
+                    throw new Error("Duplicate asset ID: " + asset.id);
+                }
+                ids.add(asset.id);
+
+                const normalizedPath = asset.path.replace(/^\\/+/, "");
+                if (normalizedPath.split("/").some(part =>
                     !part || part === "." || part === ".."
                 )) {
                     throw new Error("Invalid asset path: " + asset.path);
                 }
-                if (paths.has(path)) {
-                    throw new Error("Duplicate asset path: " + path);
+                if (paths.has(normalizedPath)) {
+                    throw new Error("Duplicate asset path: " + normalizedPath);
                 }
 
-                paths.add(path);
-                asset.path = path;
+                paths.add(normalizedPath);
+                asset.path = normalizedPath;
+
+                const hasModuleId = typeof asset.moduleId === "string" && !!asset.moduleId.trim();
+                const hasComponentId = typeof asset.componentId === "string" && !!asset.componentId.trim();
+                const role = asset.role || (hasComponentId ? "component" : null);
+
+                if (hasModuleId !== hasComponentId && role !== "entry") {
+                    throw new Error("Asset ownership must define moduleId and componentId together: " + asset.id);
+                }
+
+                if (hasModuleId) {
+                    const componentKey = asset.moduleId + "::" + asset.componentId;
+                    if (componentKeys.has(componentKey)) {
+                        throw new Error("Duplicate module component asset mapping: " + componentKey);
+                    }
+                    componentKeys.add(componentKey);
+                    this.componentAssetIds.set(componentKey, asset.id);
+                }
+
+                if (role === "entry") {
+                    if (!hasModuleId || hasComponentId) {
+                        throw new Error("Module entry asset must define moduleId only: " + asset.id);
+                    }
+                    if (moduleEntryKeys.has(asset.moduleId)) {
+                        throw new Error("Duplicate module entry asset: " + asset.moduleId);
+                    }
+                    moduleEntryKeys.add(asset.moduleId);
+                    this.moduleEntryAssetIds.set(asset.moduleId, asset.id);
+                } else if (role && role !== "component") {
+                    throw new Error("Invalid asset role: " + role);
+                }
+
+                this.assetDefinitions.set(asset.id, asset);
             }
         }
 
-        getAssetCacheKey(path) {
-            return ASSET_CACHE_PREFIX + encodeURIComponent(path);
+        getAssetCacheKey(assetId) {
+            return ASSET_CACHE_PREFIX + encodeURIComponent(assetId);
+        }
+
+        getAssetMetadata(assetId) {
+            const asset = this.assetDefinitions.get(String(assetId || ""));
+            if (!asset) return null;
+            return Object.freeze({
+                id: asset.id,
+                version: asset.version,
+                type: asset.type || null,
+                required: asset.required === true,
+                moduleId: asset.moduleId || null,
+                componentId: asset.componentId || null,
+                role: asset.role || null
+            });
+        }
+
+        getComponentAssetId(moduleId, componentId) {
+            if (!moduleId || !componentId) return null;
+            return this.componentAssetIds.get(String(moduleId) + "::" + String(componentId)) || null;
+        }
+
+        getModuleEntryAssetId(moduleId) {
+            return this.moduleEntryAssetIds.get(String(moduleId || "")) || null;
+        }
+
+        getTextById(assetId) {
+            const id = String(assetId || "");
+            if (!this.assetDefinitions.has(id)) return null;
+            return this.assets.has(id) ? this.assets.get(id) : null;
+        }
+
+        // Transitional compatibility for bootstrap consumers; removed after migration.
+        getText(path) {
+            const normalized = String(path || "").replace(/^\\/+/, "");
+            const asset = this.manifest?.Assets?.find(item => item.path === normalized);
+            return asset ? this.getTextById(asset.id) : this.getTextById(normalized);
         }
 
         async downloadAsset(asset, forceLoad) {
@@ -168,7 +255,7 @@
                 cached.version === asset.version &&
                 typeof cached.content === "string"
             ) {
-                this.assets.set(asset.path, cached.content);
+                this.assets.set(asset.id, cached.content);
                 this.stats.cacheHits++;
                 return;
             }
@@ -194,7 +281,7 @@
                     throw new Error("Empty asset response.");
                 }
 
-                this.assets.set(asset.path, content);
+                this.assets.set(asset.id, content);
                 this.stats.downloaded++;
 
                 try {
@@ -214,7 +301,7 @@
                 this.stats.failed++;
 
                 if (cached && typeof cached.content === "string") {
-                    this.assets.set(asset.path, cached.content);
+                    this.assets.set(asset.id, cached.content);
                     console.warn(
                         "[AIH AssetManager] Using previous cached copy:",
                         asset.path,
@@ -240,7 +327,7 @@
 
             const activeKeys = new Set(
                 this.manifest.Assets.map(asset =>
-                    this.getAssetCacheKey(asset.path)
+                    this.getAssetCacheKey(asset.id)
                 )
             );
 
@@ -284,7 +371,7 @@
                         await this.downloadAsset(asset, forceLoad);
                     } catch (error) {
                         failures.push({
-                            path: asset.path,
+                            id: asset.id,
                             error: error.message
                         });
                     }
@@ -301,7 +388,7 @@
             if (failures.length) {
                 throw new Error(
                     "Required project assets failed: " +
-                    failures.map(item => item.path).join(", ")
+                    failures.map(item => item.id).join(", ")
                 );
             }
         }
