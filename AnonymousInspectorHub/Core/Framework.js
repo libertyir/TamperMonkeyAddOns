@@ -871,6 +871,10 @@
                     return factory.invoke("getAssetText", [moduleId, componentId]);
                 },
 
+                getAssetTextById(assetId) {
+                    return factory.invoke("getAssetTextById", [assetId]);
+                },
+
                 registerProvider(id, ProviderClass) {
                     return factory.invoke("registerModuleProvider", [id, ProviderClass]);
                 },
