@@ -28,7 +28,7 @@ class AssetVersionsUI extends Framework.BaseSettings {
         });
         const refresh = this.element("button", {
             type: "button",
-            textContent: "Check Server Again",
+            textContent: "Recheck Cached Versions",
             style: "padding:8px 12px;border:1px solid #555;border-radius:5px;background:#303030;color:#fff;cursor:pointer;"
         });
         const list = this.element("div", {
@@ -47,88 +47,30 @@ class AssetVersionsUI extends Framework.BaseSettings {
             alert, summary, refresh, status, list
         );
 
-        const cachePrefix = "aih_asset_manager_v1:asset:";
-        const manifestUrl = "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/AssetManifest.json";
-
-        const fetchServerManifest = () => new Promise((resolve, reject) => {
-            if (typeof GM_xmlhttpRequest !== "function") {
-                reject(new Error("GM_xmlhttpRequest is unavailable in this settings context."));
-                return;
-            }
-            GM_xmlhttpRequest({
-                method: "GET",
-                url: manifestUrl + "?_aih=" + Date.now(),
-                responseType: "text",
-                headers: {
-                    "Cache-Control": "no-cache, no-store",
-                    "Pragma": "no-cache"
-                },
-                onload: response => {
-                    if (response.status < 200 || response.status >= 300) {
-                        reject(new Error("Manifest request failed: HTTP " + response.status));
-                        return;
-                    }
-                    try {
-                        resolve(JSON.parse(response.responseText));
-                    } catch (error) {
-                        reject(new Error("Server manifest is not valid JSON: " + error.message));
-                    }
-                },
-                onerror: () => reject(new Error("Could not reach the server manifest.")),
-                ontimeout: () => reject(new Error("Server manifest request timed out."))
-            });
-        });
-
-        const validateManifest = manifest => {
-            if (!manifest || !Array.isArray(manifest.Assets)) {
-                throw new Error("Invalid server manifest structure.");
-            }
-            const paths = new Set();
-            for (const asset of manifest.Assets) {
-                if (!asset || typeof asset.path !== "string" ||
-                    typeof asset.version !== "string" || !asset.version.trim()) {
-                    throw new Error("Invalid asset entry in server manifest.");
-                }
-                if (paths.has(asset.path)) {
-                    throw new Error("Duplicate asset path: " + asset.path);
-                }
-                paths.add(asset.path);
-            }
-            return manifest;
-        };
-
         const draw = async manifest => {
             if (!manifest || !Array.isArray(manifest.Assets)) {
-                throw new Error("Invalid server manifest.");
-            }
-            if (typeof GM_getValue !== "function") {
-                throw new Error("GM Storage is unavailable in this settings context.");
+                throw new Error("AssetManager version report is unavailable.");
             }
 
-            const rows = await Promise.all(manifest.Assets.map(async asset => {
-                let cached = null;
-                try {
-                    const value = await GM_getValue(
-                        cachePrefix + encodeURIComponent(asset.path), null
-                    );
-                    cached = typeof value === "string" ? JSON.parse(value) : value;
-                } catch (error) {
-                    console.warn("[AIH Asset Versions] Cache read failed:", asset.path, error);
-                }
-
-                const local = typeof cached?.version === "string" ? cached.version : null;
+            const rows = manifest.Assets.map(asset => {
+                const local = asset.local;
                 let label = "Missing locally";
                 let color = "#ff9999";
-                if (local === asset.version) {
+                if (local === asset.server) {
                     label = "Current · cached";
                     color = "#8bcf91";
                 } else if (local) {
                     label = "⬆ Update available";
                     color = "#ffb84d";
                 }
-
-                return { path: asset.path, server: asset.version, local: local || "—", label, color };
-            }));
+                return {
+                    path: asset.path || asset.id,
+                    server: asset.server,
+                    local: local || "—",
+                    label,
+                    color
+                };
+            });
 
             // Show every mismatch (outdated or missing) first, alphabetically by asset path.
             // Keep matching assets below them, also alphabetically.
@@ -234,13 +176,13 @@ class AssetVersionsUI extends Framework.BaseSettings {
             }
         };
 
-        const check = async fetchServer => {
+        const check = async () => {
             refresh.disabled = true;
             status.style.color = "#aaa";
-            status.textContent = "Fetching server manifest and reading local cache…";
+            status.textContent = "Reading AssetManager manifest and local cache…";
             try {
-                const manifest = validateManifest(await fetchServerManifest());
-                await draw(manifest);
+                const report = await Framework.getAssetVersionReport();
+                await draw(report);
                 status.style.color = "#8bcf91";
                 status.textContent = "Last checked: " + new Date().toLocaleString();
             } catch (error) {
@@ -252,8 +194,8 @@ class AssetVersionsUI extends Framework.BaseSettings {
             }
         };
 
-        refresh.addEventListener("click", () => check(true));
-        check(true);
+        refresh.addEventListener("click", () => check());
+        check();
         return container;
     }
 }
