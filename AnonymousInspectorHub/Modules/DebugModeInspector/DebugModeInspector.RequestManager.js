@@ -50,7 +50,6 @@
             this.cache = new Map();
 
             this.history = [];
-            this.contentFindings = [];
             this.contentAnalyzer = namespace.ResponseContentAnalyzer ? new namespace.ResponseContentAnalyzer() : null;
             this.contentFindings = [];
 
@@ -592,6 +591,7 @@
             this.clearCache();
 
             this.history = [];
+            this.contentFindings = [];
         }
     }
 
