@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.40",
+    "Version": "1.1.41",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -309,7 +309,7 @@
         {
             "id": "Modules_DebugModeInspector",
             "path": "Modules/DebugModeInspector.js",
-            "version": "1.0.7",
+            "version": "1.0.8",
             "type": "javascript",
             "required": false
         },
@@ -337,7 +337,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_Diagnostics",
             "path": "Modules/DebugModeInspector/DebugModeInspector.Diagnostics.js",
-            "version": "1.0.7",
+            "version": "1.0.8",
             "type": "javascript",
             "required": false
         },
@@ -1128,7 +1128,7 @@
         {
             "id": "Settings_RequestLogsUI",
             "path": "Settings/RequestLogsUI.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -1149,7 +1149,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.ExtensionProber",
             "path": "Modules/DebugModeInspector/DebugModeInspector.ExtensionProber.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -1170,6 +1170,13 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.EvidenceCorrelator",
             "path": "Modules/DebugModeInspector/DebugModeInspector.EvidenceCorrelator.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.ResponseContentAnalyzer.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
