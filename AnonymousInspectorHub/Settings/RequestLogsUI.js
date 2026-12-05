@@ -1,108 +1,15 @@
 class RequestLogsUI extends Framework.BaseSettings {
-    static get id() { return "RequestLogsUI"; }
-    static get title() { return "HTTP Request Logs"; }
-    static get description() { return "Recent requests processed by ResourceScanner"; }
-    static get icon() { return "≋"; }
-
-    constructor() {
-        super();
-        this.available = true;
-    }
-
-    render() {
-        const container = Framework.createElement("div", {
-            style: "max-width:1000px;color:#ddd;"
-        });
-        const summary = Framework.createElement("div", {
-            style: "margin:10px 0;padding:10px;background:#202020;border:1px solid #444;border-radius:5px;font-size:12px;"
-        });
-        const actions = Framework.createElement("div", {
-            style: "display:flex;gap:8px;margin:10px 0;"
-        });
-        const clear = Framework.createElement("button", {
-            type: "button",
-            textContent: "Clear logs",
-            style: "padding:7px 11px;border:1px solid #555;border-radius:4px;background:#303030;color:#fff;cursor:pointer;"
-        });
-        const list = Framework.createElement("div", {
-            style: "max-height:620px;overflow:auto;border-top:1px solid #383838;"
-        });
-        container.append(
-            Framework.createElement("div", {
-                textContent: "Last 1,000 HTTP requests",
-                style: "font-size:16px;font-weight:bold;color:#fff;"
-            }),
-            Framework.createElement("div", {
-                textContent: "Global GM Storage log. Shared across websites and tabs. Only URL path, method, headers and HTTP status are stored; request/response bodies are never logged. Authorization and cookie headers are redacted.",
-                style: "font-size:12px;color:#aaa;line-height:1.6;margin-top:6px;"
-            }),
-            summary, actions, list
-        );
-        actions.append(clear);
-
-        const key = "aih_resource_scanner_http_logs_v1";
-        const readLogs = async () => {
-            if (typeof GM_getValue !== "function") throw new Error("GM Storage is unavailable.");
-            const value = await GM_getValue(key, []);
-            return Array.isArray(value) ? value.slice(-1000).reverse() : [];
-        };
-        const renderLogs = async () => {
-            const logs = await readLogs();
-            summary.textContent = logs.length + " / 1,000 records · newest first";
-            list.replaceChildren();
-            if (!logs.length) {
-                list.append(Framework.createElement("div", {
-                    textContent: "No ResourceScanner HTTP requests logged yet.",
-                    style: "padding:16px;color:#999;font-size:12px;"
-                }));
-                return;
-            }
-            for (const item of logs) {
-                const card = Framework.createElement("div", {
-                    style: "padding:10px 6px;border-bottom:1px solid #303030;font-size:11px;line-height:1.6;"
-                });
-                const top = Framework.createElement("div", {
-                    style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
-                });
-                const method = Framework.createElement("span", {
-                    textContent: item.method || "—",
-                    style: "font-weight:bold;color:#8fc7ff;"
-                });
-                const status = Framework.createElement("span", {
-                    textContent: item.status == null ? (item.error ? "Failed" : "Pending") : "HTTP " + item.status,
-                    style: "color:" + (item.status >= 200 && item.status < 400 ? "#8bcf91" : "#e7bd72")
-                });
-                top.append(
-                    Framework.createElement("span", { textContent: item.timestamp || "" , style: "color:#999;" }),
-                    method, status,
-                    Framework.createElement("span", { textContent: item.origin || "", style: "color:#aaa;overflow-wrap:anywhere;" })
-                );
-                const path = Framework.createElement("div", {
-                    textContent: item.path || "",
-                    title: item.path || "",
-                    style: "color:#ddd;font-family:monospace;overflow-wrap:anywhere;margin:4px 0;"
-                });
-                const headers = Framework.createElement("pre", {
-                    textContent: "Request headers: " + JSON.stringify(item.requestHeaders || {}) +
-                        "\nResponse headers: " + JSON.stringify(item.responseHeaders || {}) +
-                        (item.error ? "\nError: " + item.error : ""),
-                    style: "white-space:pre-wrap;overflow-wrap:anywhere;color:#aaa;background:#181818;padding:7px;border-radius:4px;margin:4px 0 0;"
-                });
-                card.append(top, path, headers);
-                list.append(card);
-            }
-        };
-
-        clear.addEventListener("click", async () => {
-            if (typeof GM_setValue !== "function") return;
-            await GM_setValue(key, []);
-            await renderLogs();
-        });
-        renderLogs().catch(error => {
-            summary.textContent = "Could not load logs: " + error.message;
-        });
-        return container;
-    }
+ static get id(){return "RequestLogsUI";} static get title(){return "HTTP Request Logs";} static get description(){return "Recent requests processed by ResourceScanner";} static get icon(){return "≋";}
+ constructor(){super();this.available=true;}
+ render(){
+  const container=Framework.createElement("div",{style:"max-width:1000px;color:#ddd;"}),summary=Framework.createElement("div",{style:"margin:10px 0;padding:10px;background:#202020;border:1px solid #444;border-radius:5px;font-size:12px;"}),controls=Framework.createElement("div",{style:"display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;"}),search=Framework.createElement("input",{type:"search",placeholder:"Full-text search: URL, method, status, headers, error...",ariaLabel:"Search HTTP request logs",style:"flex:1;min-width:220px;padding:8px 10px;border:1px solid #555;border-radius:4px;background:#181818;color:#fff;"}),clear=Framework.createElement("button",{type:"button",textContent:"Clear logs",style:"padding:7px 11px;border:1px solid #555;border-radius:4px;background:#303030;color:#fff;cursor:pointer;"}),list=Framework.createElement("div",{style:"height:520px;max-height:65vh;overflow-y:auto;overflow-x:hidden;border-top:1px solid #383838;contain:content;"}),pagination=Framework.createElement("div",{style:"display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 0;border-top:1px solid #383838;"}),previous=Framework.createElement("button",{type:"button",textContent:"← Previous",style:"padding:6px 10px;border:1px solid #555;border-radius:4px;background:#303030;color:#fff;cursor:pointer;"}),pageLabel=Framework.createElement("span",{style:"font-size:12px;color:#bbb;min-width:90px;text-align:center;"}),next=Framework.createElement("button",{type:"button",textContent:"Next →",style:"padding:6px 10px;border:1px solid #555;border-radius:4px;background:#303030;color:#fff;cursor:pointer;"});
+  container.append(Framework.createElement("div",{textContent:"Last 1,000 HTTP requests",style:"font-size:16px;font-weight:bold;color:#fff;"}),Framework.createElement("div",{textContent:"Global GM Storage log. Shared across websites and tabs. Only URL path, method, headers and HTTP status are stored; request/response bodies are never logged. Authorization and cookie headers are redacted.",style:"font-size:12px;color:#aaa;line-height:1.6;margin-top:6px;"}),controls,summary,list,pagination);controls.append(search,clear);pagination.append(previous,pageLabel,next);
+  const key="aih_resource_scanner_http_logs_v1",pageSize=50;let currentPage=0;
+  const readLogs=async()=>{if(typeof GM_getValue!=="function")throw new Error("GM Storage is unavailable.");const value=await GM_getValue(key,[]);return Array.isArray(value)?value.slice(-1000).reverse():[];},setButtonState=(button,disabled)=>{button.disabled=disabled;button.style.opacity=disabled?"0.4":"1";button.style.cursor=disabled?"default":"pointer";};
+  const renderLogs=async()=>{const logs=await readLogs(),query=String(search.value||"").trim().toLocaleLowerCase(),filtered=query?logs.filter(item=>JSON.stringify(item).toLocaleLowerCase().includes(query)):logs,pageCount=Math.max(1,Math.ceil(filtered.length/pageSize));currentPage=Math.min(Math.max(0,currentPage),pageCount-1);const visible=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize);summary.textContent=filtered.length+" matching / "+logs.length+" stored records · "+pageSize+" per page · newest first";pageLabel.textContent="Page "+(currentPage+1)+" / "+pageCount;setButtonState(previous,currentPage===0);setButtonState(next,currentPage>=pageCount-1);list.replaceChildren();if(!visible.length){list.append(Framework.createElement("div",{textContent:query?"No logs match this search.":"No ResourceScanner HTTP requests logged yet.",style:"padding:16px;color:#999;font-size:12px;"}));return;}
+   for(const item of visible){const card=Framework.createElement("div",{style:"padding:10px 6px;border-bottom:1px solid #303030;font-size:11px;line-height:1.6;"}),top=Framework.createElement("div",{style:"display:flex;flex-wrap:wrap;gap:8px;align-items:center;"}),method=Framework.createElement("span",{textContent:item.method||"—",style:"font-weight:bold;color:#8fc7ff;"}),status=Framework.createElement("span",{textContent:item.status==null?(item.error?"Failed":"Pending"):"HTTP "+item.status,style:"color:"+(item.status>=200&&item.status<400?"#8bcf91":"#e7bd72")});top.append(Framework.createElement("span",{textContent:item.timestamp||"",style:"color:#999;"}),method,status,Framework.createElement("span",{textContent:item.origin||"",style:"color:#aaa;overflow-wrap:anywhere;"}));const path=Framework.createElement("div",{textContent:item.path||"",title:item.path||"",style:"color:#ddd;font-family:monospace;overflow-wrap:anywhere;margin:4px 0;"}),headers=Framework.createElement("pre",{textContent:"Request headers: "+JSON.stringify(item.requestHeaders||{})+"\nResponse headers: "+JSON.stringify(item.responseHeaders||{})+(item.error?"\nError: "+item.error:""),style:"white-space:pre-wrap;overflow-wrap:anywhere;color:#aaa;background:#181818;padding:7px;border-radius:4px;margin:4px 0 0;"});card.append(top,path,headers);list.append(card);}
+  };
+  search.addEventListener("input",()=>{currentPage=0;renderLogs().catch(e=>summary.textContent="Could not load logs: "+e.message);});previous.addEventListener("click",()=>{if(currentPage>0)currentPage--;renderLogs().catch(e=>summary.textContent="Could not load logs: "+e.message);});next.addEventListener("click",()=>{currentPage++;renderLogs().catch(e=>summary.textContent="Could not load logs: "+e.message);});clear.addEventListener("click",async()=>{if(typeof GM_setValue!=="function")return;await GM_setValue(key,[]);currentPage=0;await renderLogs();});renderLogs().catch(error=>summary.textContent="Could not load logs: "+error.message);return container;
+ }
 }
-
-Framework.registerSettings("RequestLogsUI", RequestLogsUI);
+Framework.registerSettings("RequestLogsUI",RequestLogsUI);
