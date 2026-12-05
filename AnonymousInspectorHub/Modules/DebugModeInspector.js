@@ -1286,6 +1286,8 @@
                 context.appendChild(cell);
             };
             addContext("Response URL",finding.url);
+            if (Number(finding.occurrences) > 1) addContext("Repeated observations",finding.occurrences + " matching responses (grouped)");
+            if (Array.isArray(finding.observedUrls) && finding.observedUrls.length > 1) addContext("Other response URLs",finding.observedUrls.slice(1).join(", "));
             addContext("Request method",finding.method||(finding.type==="framework-diagnostic-route"?"HEAD":null));
             addContext("Test / probe",finding.probe||(finding.type==="framework-diagnostic-route"?"Conventional route metadata check":null));
             addContext("HTTP status",finding.httpStatus?"HTTP "+finding.httpStatus:(finding.type==="framework-diagnostic-route"?finding.value:null));
