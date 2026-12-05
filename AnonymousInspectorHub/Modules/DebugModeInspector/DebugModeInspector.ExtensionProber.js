@@ -7,6 +7,7 @@
         constructor(options = {}) {
             this.baseline = options.baseline || new namespace.ResponseBaseline();
             this.errorAnalyzer = options.errorAnalyzer || new namespace.ErrorSignatureAnalyzer();
+            this.contentAnalyzer = options.contentAnalyzer || (namespace.ResponseContentAnalyzer ? new namespace.ResponseContentAnalyzer() : null);
             this.extensions = [
                 "aspx", "asp", "php", "php3", "php4", "php5", "phtml",
                 "jsp", "jspx", "ashx", "asmx", "cgi", "pl", "py", "rb", "cfm"
@@ -67,6 +68,7 @@
                         url
                     });
                     findings.push(...errorFindings);
+                    if (this.contentAnalyzer) findings.push(...this.contentAnalyzer.analyze(response, { url, source: "Random extension probe ." + extension }));
 
                     observations.push({
                         extension,
