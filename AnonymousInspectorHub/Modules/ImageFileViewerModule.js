@@ -10,9 +10,9 @@
         render(){return null;}
     }
     Framework.register(ImageFileViewerModule.id,ImageFileViewerModule);
-    Framework.registerDescriptor(ImageFileViewerModule.id,{components:[
-        {id:"FileViewerHash",type:"module",path:"FileViewerHash.js"},
-        {id:"ImageFileViewer",type:"module",path:"ImageFileViewer/ImageFileViewer.js"},
-        {id:"ImageFileViewer_Provider",type:"provider",path:"ImageFileViewer/ImageFileViewer_Provider.js"}
+    Framework.registerDescriptor(ImageFileViewerModule.id,{ dependencies: { components: [{ moduleId: "PlainTextViewerModule", componentId: "FileViewerHash" }] },components:[
+        
+        {id:"ImageFileViewer",type:"module"},
+        {id:"ImageFileViewer_Provider",type:"provider"}
     ]});
 })(Framework);
