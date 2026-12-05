@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.31",
+    "Version": "1.1.32",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -120,7 +120,7 @@
         {
             "id": "Core_SiteIntelligence_ResourceScanner",
             "path": "Core/SiteIntelligence/ResourceScanner.js",
-            "version": "1.0.8",
+            "version": "1.0.7",
             "type": "javascript",
             "required": true
         },
@@ -134,7 +134,7 @@
         {
             "id": "Core_SiteIntelligence_SiteIntelligenceService",
             "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
-            "version": "1.0.1",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
@@ -428,7 +428,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_RequestManager",
             "path": "Modules/DebugModeInspector/DebugModeInspector.RequestManager.js",
-            "version": "1.0.6",
+            "version": "1.0.5",
             "type": "javascript",
             "required": false
         },
