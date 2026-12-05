@@ -456,7 +456,7 @@
                         );
 
                         const cached = await this.getCachedScannerResult(
-                            component.id,
+                            component.runtimeId,
                             scopeInfo.scope,
                             ttl,
                             manager
