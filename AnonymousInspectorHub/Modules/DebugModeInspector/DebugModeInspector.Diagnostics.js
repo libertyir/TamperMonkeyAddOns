@@ -113,7 +113,15 @@
                     return response;
                 } catch (error) {
                     probes++;
-                    errors.push({ label, url, message: error.message });
+                    const method = String(options.method || "GET").toUpperCase();
+                    const message = error?.message || String(error);
+                    probeLog.push({
+                        label, method, url,
+                        status: "REQUEST_FAILED",
+                        duration: null,
+                        error: message
+                    });
+                    errors.push({ label, method, url, message });
                     return null;
                 }
             };
@@ -164,10 +172,15 @@
             const parameters = [];
             for (const page of pages) {
                 const parsed = new URL(page);
-                for (const key of parsed.searchParams.keys()) {
-                    if (!parameters.some(item => item.key === key)) parameters.push({ page, key });
-                    if (parameters.length >= this.maxParameters) break;
-                }
+                // URLSearchParams.keys() is not consistently iterable in
+                // some userscript/browser compatibility layers. forEach()
+                // is broadly supported and preserves the same parameter set.
+                parsed.searchParams.forEach((value, key) => {
+                    if (parameters.length < this.maxParameters &&
+                        !parameters.some(item => item.key === key)) {
+                        parameters.push({ page, key });
+                    }
+                });
                 if (parameters.length >= this.maxParameters) break;
             }
             for (const parameter of parameters) {
