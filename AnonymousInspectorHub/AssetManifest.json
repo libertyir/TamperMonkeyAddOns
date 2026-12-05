@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.16",
+    "Version": "1.1.17",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1080,6 +1080,34 @@
             "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Viewer",
             "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Viewer.js",
             "version": "1.0.4",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_VisualStudioInspectorModule",
+            "path": "Modules/VisualStudioInspectorModule.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Scanner",
+            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Scanner.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Viewer",
+            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Viewer.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Provider",
+            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Provider.js",
+            "version": "1.0.0",
             "type": "javascript",
             "required": false
         }
