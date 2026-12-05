@@ -141,6 +141,20 @@
                     return source;
                 },
 
+                getAssetDataById: assetId => {
+                    const metadata = kernel.assetManager.getAssetMetadata(assetId);
+                    if (!metadata) throw new Error("Unknown Asset ID: " + assetId);
+                    if (metadata.moduleId && !moduleManager.allowedModuleIds.has(metadata.moduleId)) {
+                        throw new Error("Asset owner module is not enabled: " + metadata.moduleId);
+                    }
+                    if (!metadata.moduleId && metadata.role !== "external") {
+                        throw new Error("Direct Asset ID access is restricted to declared external dependencies.");
+                    }
+                    const data = kernel.assetManager.getDataById(assetId);
+                    if (data === null) throw new Error("Asset is not cached: " + assetId);
+                    return data;
+                },
+
                 getAssetVersionReport: () => kernel.assetManager.getVersionReport(),
 
                 registerModuleProvider: (id, ProviderClass) =>
