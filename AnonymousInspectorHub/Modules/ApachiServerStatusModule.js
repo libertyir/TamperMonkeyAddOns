@@ -20,18 +20,15 @@
         components: [
             {
                 id: "ApachiServerStatus_Scanner",
-                type: "module",
-                path: "ApachiServerStatus/ApachiServerStatus_Scanner.js"
+                type: "module"
             },
             {
                 id: "ApachiServerStatus_Viewer",
-                type: "module",
-                path: "ApachiServerStatus/ApachiServerStatus_Viewer.js"
+                type: "module"
             },
             {
                 id: "ApachiServerStatus_Provider",
-                type: "provider",
-                path: "ApachiServerStatus/ApachiServerStatus_Provider.js"
+                type: "provider"
             }
         ]
     });
