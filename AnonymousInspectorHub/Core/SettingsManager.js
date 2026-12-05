@@ -3,10 +3,7 @@
 
     class SettingsManager {
         constructor(options = {}) {
-            this.manifestUrl = options.manifestUrl || "";
-            this.baseUrl = options.baseUrl || "";
-
-            this.requestText = options.requestText;
+            this.assetManager = options.assetManager || null;
             this.Framework = options.Framework;
             this.BaseSettings = options.BaseSettings;
 
@@ -173,22 +170,16 @@
         }
 
         async loadSource(id) {
-            if (typeof this.requestText !== "function") {
-                throw new Error(
-                    "Settings source loader is unavailable."
-                );
+            if (!this.assetManager || typeof this.assetManager.getTextById !== "function") {
+                throw new Error("SettingsManager requires AssetManager.");
+            }
+            const assetId = "Settings_" + id;
+            const source = this.assetManager.getTextById(assetId);
+            if (typeof source !== "string" || !source.trim()) {
+                throw new Error("Settings asset is unavailable: " + assetId);
             }
 
-            const url = this.baseUrl + id + ".js";
-            const source = await this.requestText(url);
-
-            if (source === null || source === undefined) {
-                throw new Error(
-                    "Settings file unavailable: " + id
-                );
-            }
-
-            this.executeSource(source, url);
+            this.executeSource(source, "asset://" + assetId);
 
             if (!this.settings.has(id)) {
                 throw new Error(
@@ -251,47 +242,11 @@
         // --------------------------------------------------
 
         async readManifest() {
-            if (!this.manifestUrl) {
-                throw new Error(
-                    "Settings manifest URL is not configured."
-                );
+            if (!this.assetManager || typeof this.assetManager.getAssetIdsByRole !== "function") {
+                throw new Error("SettingsManager requires AssetManager.");
             }
-
-            if (typeof this.requestText !== "function") {
-                throw new Error(
-                    "Settings source loader is unavailable."
-                );
-            }
-
-            const source = await this.requestText(
-                this.manifestUrl
-            );
-
-            if (!source) {
-                return [];
-            }
-
-            let manifest;
-
-            try {
-                manifest = JSON.parse(source);
-            } catch {
-                throw new Error(
-                    "Invalid settings manifest JSON."
-                );
-            }
-
-            const ids = Array.isArray(manifest)
-                ? manifest
-                : manifest.modules;
-
-            if (!Array.isArray(ids)) {
-                throw new Error(
-                    "Invalid settings manifest structure."
-                );
-            }
-
-            return [...new Set(ids)];
+            return this.assetManager.getAssetIdsByRole("settings")
+                .map(assetId => assetId.replace(/^Settings_/, ""));
         }
 
         // --------------------------------------------------
