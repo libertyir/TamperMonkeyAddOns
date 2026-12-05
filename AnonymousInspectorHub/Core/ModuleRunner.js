@@ -52,6 +52,7 @@
             // Exclude disabled modules before inspecting, loading, restoring,
             // or resolving any of their Viewer/Provider components.
             const ids = configuredIds.filter(id => !disabled.has(id));
+            manager.setAllowedModuleIds?.(ids);
 
             this.activeDescriptorIds = [];
             this.scannerQueue = [];
