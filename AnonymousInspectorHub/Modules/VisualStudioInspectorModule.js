@@ -20,18 +20,15 @@
         components: [
             {
                 id: "VisualStudioInspector_Scanner",
-                type: "module",
-                path: "VisualStudioInspector/VisualStudioInspector_Scanner.js"
+                type: "module"
             },
             {
                 id: "VisualStudioInspector_Viewer",
-                type: "module",
-                path: "VisualStudioInspector/VisualStudioInspector_Viewer.js"
+                type: "module"
             },
             {
                 id: "VisualStudioInspector_Provider",
-                type: "provider",
-                path: "VisualStudioInspector/VisualStudioInspector_Provider.js"
+                type: "provider"
             }
         ]
     });
