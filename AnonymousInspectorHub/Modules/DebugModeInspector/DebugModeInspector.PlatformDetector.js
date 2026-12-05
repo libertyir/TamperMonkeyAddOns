@@ -137,9 +137,6 @@
 
             Node: {
                 patterns: [
-                    /Cannot read propert(?:y|ies) of (?:undefined|null)/i,
-                    /TypeError:/i,
-                    /ReferenceError:/i,
                     /node_modules\//i,
                     /Express/i,
                     /X-Powered-By:\s*Express/i,
