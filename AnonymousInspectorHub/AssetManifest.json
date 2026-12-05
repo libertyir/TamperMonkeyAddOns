@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.59",
+    "Version": "1.1.60",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -8,7 +8,7 @@
         {
             "id": "Entry_AnonymousInspectorHubUserScript",
             "path": "AnonymousInspectorHub.user.js",
-            "version": "1.1.6",
+            "version": "1.1.7",
             "type": "javascript",
             "required": false
         },
@@ -134,7 +134,7 @@
         {
             "id": "Core_SiteIntelligence_SiteIntelligenceService",
             "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
@@ -187,7 +187,6 @@
             "type": "javascript",
             "required": true
         },
-
         {
             "id": "Settings_AssetVersionsUI",
             "path": "Settings/AssetVersionsUI.js",
