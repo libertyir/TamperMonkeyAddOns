@@ -49,6 +49,7 @@
         "DS_StoreModule", 
         "GitConfigModule",
         "GitRepositoryInspectorModule",
+        "VisualStudioInspectorModule",
         "PhpInfoModule",
         "EnvFileModule",
         "WebStructureInspectorModule",
