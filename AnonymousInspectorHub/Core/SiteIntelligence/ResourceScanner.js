@@ -204,7 +204,8 @@
 
         setTaskPhase(url, method, phase, httpStatus = null) {
             const task = [...this.activeTasks.values()].find(
-                item => item.url === url
+                item => item.url === url &&
+                    (item.method === null || item.method === method)
             );
 
             if (!task) {
@@ -313,8 +314,10 @@
                     source: metadata.source || null,
 
                     status: "queued",
-                    method: null,
-                    phase: "Waiting in queue",
+                    method: metadata.method || null,
+                    phase: metadata.method
+                        ? "Queued " + metadata.method
+                        : "Waiting in queue",
 
                     httpStatus: null,
                     error: null,
