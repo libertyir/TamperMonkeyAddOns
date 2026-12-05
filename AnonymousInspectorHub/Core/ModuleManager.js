@@ -119,6 +119,7 @@
             });
             this.descriptors.set(id, Object.freeze({
                 id,
+                dependencies: Object.freeze(descriptor.dependencies || {}),
                 components: Object.freeze(components)
             }));
             return this.descriptors.get(id);
@@ -224,6 +225,22 @@
             const descriptor = this.descriptors.get(id);
             if (!descriptor) return;
             if (!this.assetManager) throw new Error("ModuleManager requires AssetManager.");
+
+            const dependencies = descriptor.dependencies?.components || [];
+            for (const dependency of dependencies) {
+                const ownerId = dependency.moduleId;
+                const componentId = dependency.componentId;
+                const assetId = this.assetManager.getComponentAssetId(ownerId, componentId);
+                if (!assetId) throw new Error("Dependency asset is not declared: " + ownerId + "::" + componentId);
+                if (this.modules.has(componentId) || this.providers.has(componentId)) continue;
+                const source = this.assetManager.getTextById(assetId);
+                if (typeof source !== "string" || !source.trim()) throw new Error("Dependency asset is not cached: " + assetId);
+                this.executeSource(source, "asset://" + assetId);
+                if (!this.modules.has(componentId) && !this.providers.has(componentId)) {
+                    throw new Error("Dependency did not register: " + ownerId + "::" + componentId);
+                }
+            }
+
             for (const component of descriptor.components) {
                 if (component.type === "module" && this.modules.has(component.id)) continue;
                 if (component.type === "provider" && this.providers.has(component.id)) continue;
