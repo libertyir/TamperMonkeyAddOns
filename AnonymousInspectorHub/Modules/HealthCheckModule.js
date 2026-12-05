@@ -20,18 +20,15 @@
         components: [
             {
                 id: "HealthCheck_Scanner",
-                type: "module",
-                path: "HealthCheck/HealthCheck_Scanner.js"
+                type: "module"
             },
             {
                 id: "HealthCheck_Viewer",
-                type: "module",
-                path: "HealthCheck/HealthCheck_Viewer.js"
+                type: "module"
             },
             {
                 id: "HealthCheck_Provider",
-                type: "provider",
-                path: "HealthCheck/HealthCheck_Provider.js"
+                type: "provider"
             }
         ]
     });
