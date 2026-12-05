@@ -1,10 +1,17 @@
 {
-    "Version": "1.1.21",
+    "Version": "1.1.22",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
     "Assets": [
+        {
+            "id": "Entry_AnonymousInspectorHubUserScript",
+            "path": "AnonymousInspectorHub.user.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
         {
             "id": "Core_Application",
             "path": "Core/Application.js",
@@ -230,6 +237,20 @@
             "required": false
         },
         {
+            "id": "Modules_APIAnalyzer_NetworkMonitor",
+            "path": "Modules/APIAnalyzer/APIAnalyzer.NetworkMonitor.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_ApiAnalyzerModule",
+            "path": "Modules/ApiAnalyzerModule.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_ApiDocs_ApiDocs_Provider",
             "path": "Modules/ApiDocs/ApiDocs_Provider.js",
             "version": "1.0.0",
@@ -288,7 +309,7 @@
         {
             "id": "Modules_DebugModeInspector",
             "path": "Modules/DebugModeInspector.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -314,6 +335,13 @@
             "required": false
         },
         {
+            "id": "Modules_DebugModeInspector_DebugModeInspector_Diagnostics",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.Diagnostics.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_DebugModeInspector_DebugModeInspector_Django",
             "path": "Modules/DebugModeInspector/DebugModeInspector.Django.js",
             "version": "1.0.0",
@@ -330,7 +358,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_EvidenceAnalyzer",
             "path": "Modules/DebugModeInspector/DebugModeInspector.EvidenceAnalyzer.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false
         },
@@ -379,7 +407,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_PlatformDetector",
             "path": "Modules/DebugModeInspector/DebugModeInspector.PlatformDetector.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -400,7 +428,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_RequestManager",
             "path": "Modules/DebugModeInspector/DebugModeInspector.RequestManager.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -538,6 +566,34 @@
             "required": false
         },
         {
+            "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Provider",
+            "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Provider.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Scanner",
+            "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Scanner.js",
+            "version": "1.0.5",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Viewer",
+            "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Viewer.js",
+            "version": "1.0.4",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_GitRepositoryInspectorModule",
+            "path": "Modules/GitRepositoryInspectorModule.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_GraphQL_GraphQL_Provider",
             "path": "Modules/GraphQL/GraphQL_Provider.js",
             "version": "1.0.0",
@@ -594,15 +650,15 @@
             "required": false
         },
         {
-            "id": "Modules_ImageFileViewer_ImageFileViewer",
-            "path": "Modules/ImageFileViewer/ImageFileViewer.js",
+            "id": "Modules_ImageFileViewer_ImageFileViewer_Provider",
+            "path": "Modules/ImageFileViewer/ImageFileViewer_Provider.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
         },
         {
-            "id": "Modules_ImageFileViewer_ImageFileViewer_Provider",
-            "path": "Modules/ImageFileViewer/ImageFileViewer_Provider.js",
+            "id": "Modules_ImageFileViewer_ImageFileViewer",
+            "path": "Modules/ImageFileViewer/ImageFileViewer.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
@@ -706,15 +762,15 @@
             "required": false
         },
         {
-            "id": "Modules_PlainTextViewer_PlainTextViewer",
-            "path": "Modules/PlainTextViewer/PlainTextViewer.js",
+            "id": "Modules_PlainTextViewer_PlainTextViewer_Provider",
+            "path": "Modules/PlainTextViewer/PlainTextViewer_Provider.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
         },
         {
-            "id": "Modules_PlainTextViewer_PlainTextViewer_Provider",
-            "path": "Modules/PlainTextViewer/PlainTextViewer_Provider.js",
+            "id": "Modules_PlainTextViewer_PlainTextViewer",
+            "path": "Modules/PlainTextViewer/PlainTextViewer.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
@@ -874,9 +930,44 @@
             "required": false
         },
         {
-            "id": "Modules_WebStructureInspector_WebStructureInspector",
-            "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-            "version": "1.0.2",
+            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Provider",
+            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Provider.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Scanner",
+            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Scanner.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Viewer",
+            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Viewer.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_VisualStudioInspectorModule",
+            "path": "Modules/VisualStudioInspectorModule.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_WebStructureInspector_WebStructureInspector_Provider",
+            "path": "Modules/WebStructureInspector/WebStructureInspector_Provider.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_WebStructureInspector_WebStructureInspector_Scanner",
+            "path": "Modules/WebStructureInspector/WebStructureInspector_Scanner.js",
+            "version": "1.0.0",
             "type": "javascript",
             "required": false
         },
@@ -902,9 +993,9 @@
             "required": false
         },
         {
-            "id": "Modules_WebStructureInspector_WebStructureInspector_Provider",
-            "path": "Modules/WebStructureInspector/WebStructureInspector_Provider.js",
-            "version": "1.0.0",
+            "id": "Modules_WebStructureInspector_WebStructureInspector",
+            "path": "Modules/WebStructureInspector/WebStructureInspector.js",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false
         },
@@ -919,13 +1010,6 @@
             "id": "Modules_WebStructureInspector_WebStructureInspector_ResourceStore",
             "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceStore.js",
             "version": "1.0.1",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_WebStructureInspector_WebStructureInspector_Scanner",
-            "path": "Modules/WebStructureInspector/WebStructureInspector_Scanner.js",
-            "version": "1.0.0",
             "type": "javascript",
             "required": false
         },
@@ -958,9 +1042,9 @@
             "required": false
         },
         {
-            "id": "Modules_ApiAnalyzerModule",
-            "path": "Modules/ApiAnalyzerModule.js",
-            "version": "1.0.1",
+            "id": "Settings_AssetVersionsUI",
+            "path": "Settings/AssetVersionsUI.js",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false
         },
@@ -1040,83 +1124,6 @@
             "version": "1.0.0",
             "type": "javascript",
             "required": true
-        },
-        {
-            "id": "Modules_APIAnalyzer_NetworkMonitor",
-            "path": "Modules/APIAnalyzer/APIAnalyzer.NetworkMonitor.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Settings_AssetVersionsUI",
-            "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.3",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_GitRepositoryInspectorModule",
-            "path": "Modules/GitRepositoryInspectorModule.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Provider",
-            "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Provider.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Scanner",
-            "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Scanner.js",
-            "version": "1.0.5",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Viewer",
-            "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Viewer.js",
-            "version": "1.0.4",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_VisualStudioInspectorModule",
-            "path": "Modules/VisualStudioInspectorModule.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Scanner",
-            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Scanner.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Viewer",
-            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Viewer.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_VisualStudioInspector_VisualStudioInspector_Provider",
-            "path": "Modules/VisualStudioInspector/VisualStudioInspector_Provider.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Entry_AnonymousInspectorHubUserScript",
-            "path": "AnonymousInspectorHub.user.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
         }
     ]
 }
