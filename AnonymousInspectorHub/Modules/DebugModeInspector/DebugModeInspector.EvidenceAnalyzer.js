@@ -171,7 +171,6 @@
                 confidence,
                 classification:
                     item.classification ??
-                    item.classification ??
                     null,
                 source: item.source ?? null,
                 url: item.url ?? null,
