@@ -8,7 +8,6 @@
         static icon = "🔌";
         static alwaysInitialize = true;
         static menuVisibility = "dynamic";
-        static assetUrl = "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/Modules/APIAnalyzer/APIAnalyzer.NetworkMonitor.js";
 
         constructor() {
             super();
@@ -33,11 +32,12 @@
 
         async init() {
             this.available = false;
-            const source = await Framework.requestText(ApiAnalyzerModule.assetUrl);
+            const assetId = "Modules_ApiAnalyzerModule_APIAnalyzer.NetworkMonitor";
+            const source = Framework.getAssetTextById(assetId);
             if (typeof source !== "string" || !source.trim()) {
                 throw new Error("API Analyzer network monitor is unavailable.");
             }
-            new Function("Framework", source + "\n//# sourceURL=" + ApiAnalyzerModule.assetUrl)(Framework);
+            new Function("Framework", source + "\n//# sourceURL=asset://" + assetId)(Framework);
 
             const Monitor = globalThis.AnonymousInspectorAPIAnalyzer?.NetworkMonitor;
             if (typeof Monitor !== "function") {
