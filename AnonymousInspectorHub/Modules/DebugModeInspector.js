@@ -25,9 +25,6 @@
         // CONFIGURATION
         // ==================================================
 
-        static assetBaseUrl =
-            "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/Modules/DebugModeInspector/";
-
         static confidenceThreshold = 0.65;
 
         static maxRequests = 60;
@@ -205,10 +202,9 @@
         // ==================================================
 
         async loadScript(filename) {
-            const url =
-                DebugModeInspector.assetBaseUrl + filename;
-
-            const source = await Framework.requestText(url);
+            const componentId = String(filename).replace(/\\.js$/i, "");
+            const source = Framework.getAssetText(DebugModeInspector.id, componentId);
+            const url = "asset://" + DebugModeInspector.id + "::" + componentId;
 
             if (
                 typeof source !== "string" ||
