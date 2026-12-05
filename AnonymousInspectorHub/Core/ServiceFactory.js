@@ -146,14 +146,17 @@
                 registerModuleProvider: (id, ProviderClass) =>
                     moduleManager.registerProvider(id, ProviderClass),
 
-                scannerStart: (id, context) =>
-                    moduleManager.startScanner(id, context),
+                scannerStart: (id, context, ownerModuleId) =>
+                    moduleManager.startScanner(
+                        ownerModuleId ? moduleManager.getComponentRuntimeId(ownerModuleId, id) : id,
+                        context
+                    ),
 
-                scannerStop: id =>
-                    moduleManager.stopScanner(id),
+                scannerStop: (id, ownerModuleId) =>
+                    moduleManager.stopScanner(ownerModuleId ? moduleManager.getComponentRuntimeId(ownerModuleId, id) : id),
 
-                scannerGetStatus: id =>
-                    moduleManager.getScannerStatus(id),
+                scannerGetStatus: (id, ownerModuleId) =>
+                    moduleManager.getScannerStatus(ownerModuleId ? moduleManager.getComponentRuntimeId(ownerModuleId, id) : id),
 
                 providerGet: (id, ownerModuleId) =>
                     moduleManager.getProvider(id, ownerModuleId),
