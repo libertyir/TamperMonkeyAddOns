@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.3";
+    const VERSION = "1.0.4";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -146,7 +146,7 @@
                     !asset ||
                     typeof asset.id !== "string" ||
                     !asset.id.trim() ||
-                    typeof asset.path !== "string" ||
+                    (typeof asset.path !== "string" && typeof asset.url !== "string") ||
                     typeof asset.version !== "string" ||
                     !asset.version.trim()
                 ) {
@@ -158,18 +158,23 @@
                 }
                 ids.add(asset.id);
 
-                const normalizedPath = asset.path.replace(/^\/+/, "");
-                if (normalizedPath.split("/").some(part =>
-                    !part || part === "." || part === ".."
-                )) {
-                    throw new Error("Invalid asset path: " + asset.path);
+                if (typeof asset.path === "string") {
+                    const normalizedPath = asset.path.replace(/^\/+/, "");
+                    if (normalizedPath.split("/").some(part => !part || part === "." || part === "..")) {
+                        throw new Error("Invalid asset path: " + asset.path);
+                    }
+                    if (paths.has(normalizedPath)) throw new Error("Duplicate asset path: " + normalizedPath);
+                    paths.add(normalizedPath);
+                    asset.path = normalizedPath;
+                } else {
+                    try {
+                        const externalUrl = new URL(asset.url);
+                        if (!["https:", "http:"].includes(externalUrl.protocol)) throw new Error();
+                        asset.url = externalUrl.href;
+                    } catch {
+                        throw new Error("Invalid external asset URL: " + asset.url);
+                    }
                 }
-                if (paths.has(normalizedPath)) {
-                    throw new Error("Duplicate asset path: " + normalizedPath);
-                }
-
-                paths.add(normalizedPath);
-                asset.path = normalizedPath;
 
                 const hasModuleId = typeof asset.moduleId === "string" && !!asset.moduleId.trim();
                 const hasComponentId = typeof asset.componentId === "string" && !!asset.componentId.trim();
@@ -197,7 +202,7 @@
                     }
                     moduleEntryKeys.add(asset.moduleId);
                     this.moduleEntryAssetIds.set(asset.moduleId, asset.id);
-                } else if (role && role !== "component") {
+                } else if (role && !["component", "settings", "external"].includes(role)) {
                     throw new Error("Invalid asset role: " + role);
                 }
 
@@ -263,8 +268,9 @@
                 return;
             }
 
-            const url = BASE_URL + asset.path +
-                "?v=" + encodeURIComponent(asset.version) +
+            const assetUrl = asset.url || (BASE_URL + asset.path);
+            const url = assetUrl +
+                (assetUrl.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(asset.version) +
                 (forceLoad ? "&_aih=" + Date.now() : "");
 
             try {
