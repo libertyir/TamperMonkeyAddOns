@@ -395,6 +395,25 @@
             return this.scanner.resume();
         }
 
+        async requestRaw(url, options = {}) {
+            this.ensureInitialized();
+            try {
+                const result = await this.scanner.requestRaw(url, options);
+                this.emit("resource:raw-request", {
+                    url: result.url, method: result.method, status: result.status,
+                    headers: result.headers, size: result.size,
+                    truncated: result.truncated, source: options.source || "SiteIntelligence"
+                });
+                return result;
+            } catch (error) {
+                this.emit("error", {
+                    operation: "raw-request", url,
+                    method: options.method || "GET", error
+                });
+                throw error;
+            }
+        }
+
         async scan(url, options = {}) {
             this.ensureInitialized();
 
