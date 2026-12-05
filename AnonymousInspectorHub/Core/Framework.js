@@ -1039,8 +1039,8 @@
                     }
                 }),
                 Providers: Object.freeze({
-                    get(id) {
-                        return factory.invoke("providerGet", [id]);
+                    get(id, ownerModuleId = null) {
+                        return factory.invoke("providerGet", [id, ownerModuleId]);
                     }
                 })
             };
