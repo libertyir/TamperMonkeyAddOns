@@ -6,6 +6,8 @@
     class FrameworkDiagnostics {
         constructor() {
             this.routes = [
+                { platform: "ThinkPHP", path: "/index.php", label: "ThinkPHP front controller" },
+                { platform: "ThinkPHP", path: "/public/index.php", label: "ThinkPHP public entry point" },
                 { platform: "Laravel", path: "/up", label: "Laravel health endpoint" },
                 { platform: "Laravel", path: "/_ignition/health-check", label: "Laravel Ignition health check" },
                 { platform: "Laravel", path: "/telescope", label: "Laravel Telescope route" },
