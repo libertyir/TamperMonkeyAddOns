@@ -11,9 +11,9 @@
     }
     Framework.register(JavaScriptViewerModule.id, JavaScriptViewerModule);
     Framework.registerDescriptor(JavaScriptViewerModule.id, { dependencies: { components: [{ moduleId: "PlainTextViewerModule", componentId: "FileViewerHash" }] }, components: [
-        { id: "FileViewerHash", type: "module", path: "FileViewerHash.js" },
-        { id: "JavaScriptUnminifier", type: "module", path: "JavaScriptViewer/JavaScriptUnminifier.js" },
-        { id: "JavaScriptViewer", type: "module", path: "JavaScriptViewer/JavaScriptViewer.js" },
-        { id: "JavaScriptViewer_Provider", type: "provider", path: "JavaScriptViewer/JavaScriptViewer_Provider.js" }
+        
+        { id: "JavaScriptUnminifier", type: "module" },
+        { id: "JavaScriptViewer", type: "module" },
+        { id: "JavaScriptViewer_Provider", type: "provider" }
     ] });
 })(Framework);
