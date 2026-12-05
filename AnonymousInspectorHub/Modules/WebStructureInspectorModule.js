@@ -25,18 +25,15 @@
         components: [
             {
                 id: "WebStructureInspector_Scanner",
-                type: "module",
-                path: "WebStructureInspector/WebStructureInspector_Scanner.js"
+                type: "module"
             },
             {
                 id: "WebStructureInspector",
-                type: "module",
-                path: "WebStructureInspector/WebStructureInspector.js"
+                type: "module"
             },
             {
                 id: "WebStructureInspector_Provider",
-                type: "provider",
-                path: "WebStructureInspector/WebStructureInspector_Provider.js"
+                type: "provider"
             }
         ]
     });
