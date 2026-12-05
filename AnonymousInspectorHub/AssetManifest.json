@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.44",
+    "Version": "1.1.45",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1184,7 +1184,7 @@
         {
             "id": "Modules_DebugModeInspector_ThinkPHP",
             "path": "Modules/DebugModeInspector/DebugModeInspector.ThinkPHP.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         }
