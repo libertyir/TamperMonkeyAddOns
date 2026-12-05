@@ -1081,401 +1081,226 @@
         // ==================================================
 
         render() {
-            const root = this.createElement(
-                "div",
-                "aih-debug-inspector"
-            );
-
+            const root = this.createElement("div", "aih-debug-inspector");
             const style = this.createElement("style");
-
             style.textContent = `
-                .aih-debug-inspector {
-                    color: inherit;
-                    font-size: 13px;
-                }
-
-                .aih-debug-summary {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 10px;
-                    margin-bottom: 14px;
-                }
-
-                .aih-debug-stat {
-                    border: 1px solid rgba(128,128,128,.3);
-                    border-radius: 6px;
-                    padding: 10px 14px;
-                    min-width: 120px;
-                }
-
-                .aih-debug-stat strong {
-                    display: block;
-                    font-size: 19px;
-                    margin-bottom: 4px;
-                }
-
-                .aih-debug-card {
-                    border: 1px solid rgba(128,128,128,.3);
-                    border-radius: 6px;
-                    padding: 12px;
-                    margin: 10px 0;
-                }
-
-                .aih-debug-header {
-                    display: flex;
-                    justify-content: space-between;
-                    flex-wrap: wrap;
-                    gap: 8px;
-                    margin-bottom: 8px;
-                    font-weight: 600;
-                }
-
-                .aih-debug-meta {
-                    opacity: .7;
-                    margin: 6px 0;
-                }
-
-                .aih-debug-error {
-                    color: #d66;
-                    overflow-wrap: anywhere;
-                }
-
-                .aih-debug-button {
-                    cursor: pointer;
-                    padding: 7px 12px;
-                    border: 1px solid rgba(128,128,128,.4);
-                    border-radius: 4px;
-                    background: transparent;
-                    color: inherit;
-                    margin: 4px 4px 4px 0;
-                }
-
-                .aih-debug-button:hover {
-                    background: rgba(128,128,128,.15);
-                }
-
-                .aih-debug-finding {
-                    border-top: 1px solid rgba(128,128,128,.2);
-                    padding-top: 8px;
-                    margin-top: 8px;
-                    overflow-wrap: anywhere;
-                }
-
-                .aih-debug-cve {
-                    border-top: 1px solid rgba(128,128,128,.2);
-                    padding-top: 10px;
-                    margin-top: 10px;
-                    overflow-wrap: anywhere;
-                }
-
-                .aih-debug-cve-title {
-                    font-weight: 600;
-                    margin-bottom: 6px;
-                }
-
-                .aih-debug-cve a {
-                    color: inherit;
-                    text-decoration: underline;
-                }
-
-                .aih-debug-severity {
-                    display: inline-block;
-                    border: 1px solid rgba(128,128,128,.4);
-                    border-radius: 4px;
-                    padding: 2px 6px;
-                    margin-left: 5px;
-                    font-size: 11px;
-                }
+                .aih-debug-inspector { color:inherit; font-size:13px; }
+                .aih-debug-dashboard { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin:0 0 14px; }
+                .aih-debug-stat { border:1px solid rgba(128,128,128,.3); border-radius:8px; padding:11px 13px; min-width:0; background:rgba(128,128,128,.035); }
+                .aih-debug-stat strong { display:block; font-size:21px; line-height:1.3; margin-bottom:3px; overflow-wrap:anywhere; }
+                .aih-debug-stat span,.aih-debug-muted { opacity:.72; }
+                .aih-debug-card { border:1px solid rgba(128,128,128,.28); border-radius:8px; padding:12px; margin:10px 0; min-width:0; }
+                .aih-debug-section-title { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-weight:700; margin-bottom:10px; }
+                .aih-debug-status { display:inline-flex; align-items:center; border:1px solid rgba(128,128,128,.4); border-radius:20px; padding:3px 9px; font-size:11px; white-space:nowrap; }
+                .aih-debug-platforms { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px; }
+                .aih-debug-platform { border:1px solid rgba(128,128,128,.22); border-radius:7px; padding:9px; min-width:0; }
+                .aih-debug-platform-head { display:flex; justify-content:space-between; gap:8px; align-items:center; margin-bottom:5px; }
+                .aih-debug-meter { height:5px; border-radius:5px; background:rgba(128,128,128,.2); overflow:hidden; margin-top:7px; }
+                .aih-debug-meter > i { display:block; height:100%; background:currentColor; opacity:.65; }
+                .aih-debug-test { border-top:1px solid rgba(128,128,128,.18); padding:10px 0 2px; }
+                .aih-debug-test:first-of-type { border-top:0; }
+                .aih-debug-test-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; }
+                .aih-debug-test-meta { display:flex; gap:6px 12px; flex-wrap:wrap; margin:5px 0; font-size:11px; opacity:.75; }
+                .aih-debug-observation { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; padding:5px 7px; margin-top:4px; border-radius:5px; background:rgba(128,128,128,.07); overflow-wrap:anywhere; }
+                .aih-debug-finding { border-top:1px solid rgba(128,128,128,.18); padding:10px 0 2px; margin-top:7px; overflow-wrap:anywhere; }
+                .aih-debug-finding-title { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:5px; }
+                .aih-debug-tag { border:1px solid rgba(128,128,128,.35); border-radius:4px; padding:2px 6px; font-size:10px; opacity:.85; }
+                .aih-debug-path { display:block; padding:6px 8px; border-radius:5px; background:rgba(128,128,128,.08); overflow-wrap:anywhere; font-family:monospace; margin:5px 0; }
+                .aih-debug-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:6px 12px; }
+                .aih-debug-error { color:#d66; overflow-wrap:anywhere; }
+                .aih-debug-button { cursor:pointer; padding:7px 12px; border:1px solid rgba(128,128,128,.4); border-radius:5px; background:transparent; color:inherit; margin:4px 4px 4px 0; }
+                .aih-debug-button:hover { background:rgba(128,128,128,.15); }
+                .aih-debug-details { margin-top:7px; }
+                .aih-debug-details summary { cursor:pointer; opacity:.8; }
+                .aih-debug-cve { border-top:1px solid rgba(128,128,128,.2); padding-top:10px; margin-top:10px; overflow-wrap:anywhere; }
+                .aih-debug-cve-title { font-weight:600; margin-bottom:6px; }
+                .aih-debug-cve a { color:inherit; text-decoration:underline; }
+                .aih-debug-severity { display:inline-block; border:1px solid rgba(128,128,128,.4); border-radius:4px; padding:2px 6px; margin-left:5px; font-size:11px; }
             `;
-
             root.appendChild(style);
 
-            // ----------------------------------------------
-            // Summary
-            // ----------------------------------------------
+            const findings = this.results.flatMap(item => Array.isArray(item.findings) ? item.findings : []);
+            const confirmed = findings.filter(item => ["confirmed", "exposed"].includes(String(item.classification || "").toLowerCase()));
+            const suspected = findings.filter(item => String(item.classification || "").toLowerCase() === "suspected");
+            const requestStats = this.report?.requestStatistics || {};
+            const testCount = this.results.length;
+            const platformCount = this.detectedPlatforms.length;
+            const debugStatus = this.report?.status || (platformCount ? "Suspected" : "Not Detected");
+            const statusCard = this.createElement("div", "aih-debug-card");
+            const statusHead = this.createElement("div", "aih-debug-section-title");
+            statusHead.appendChild(this.createElement("span", "", "نتیجه تشخیص Debug Mode"));
+            statusHead.appendChild(this.createElement("span", "aih-debug-status", debugStatus));
+            statusCard.appendChild(statusHead);
+            statusCard.appendChild(this.createElement("div", "", this.report?.summary || "گزارش نهایی در دسترس نیست."));
+            const confidence = Math.round((Number(this.report?.confidence) || 0) * 100);
+            statusCard.appendChild(this.createElement("div", "aih-debug-test-meta",
+                "اطمینان کلی: " + confidence + "%  |  زمان اسکن: " + this.scanDuration + " ms  |  تاریخ: " + (this.scannedAt || "نامشخص")));
+            root.appendChild(statusCard);
 
-            const summary = this.createElement(
-                "div",
-                "aih-debug-summary"
-            );
-
-            const findingCount =
-                this.results.reduce(
-                    (total, item) =>
-                        total + (item.findings || []).length,
-                    0
-                );
-
-            const vulnerabilityCount =
-                this.vulnerabilityReport?.vulnerabilities?.length || 0;
-
+            const dashboard = this.createElement("div", "aih-debug-dashboard");
             const stats = [
-                [
-                    "Platforms Detected",
-                    this.detectedPlatforms.length
-                ],
-                [
-                    "Platforms Tested",
-                    this.results.length
-                ],
-                [
-                    "Findings",
-                    findingCount
-                ],
-                [
-                    "Known CVEs",
-                    vulnerabilityCount
-                ],
-                [
-                    "Scan Duration",
-                    this.scanDuration + " ms"
-                ]
+                ["فریم‌ورک شناسایی‌شده", platformCount],
+                ["آزمایش‌های اجراشده", testCount],
+                ["یافته‌های قطعی / افشاشده", confirmed.length],
+                ["نشانه‌های احتمالی", suspected.length],
+                ["درخواست‌های HTTP", requestStats.requestCount ?? "—"],
+                ["خطاهای درخواست", requestStats.failedRequests ?? "—"]
             ];
-
             for (const [label, value] of stats) {
-                const stat = this.createElement(
-                    "div",
-                    "aih-debug-stat"
-                );
-
-                stat.appendChild(
-                    this.createElement(
-                        "strong",
-                        "",
-                        value
-                    )
-                );
-
-                stat.appendChild(
-                    this.createElement(
-                        "span",
-                        "",
-                        label
-                    )
-                );
-
-                summary.appendChild(stat);
+                const box = this.createElement("div", "aih-debug-stat");
+                box.appendChild(this.createElement("strong", "", value));
+                box.appendChild(this.createElement("span", "", label));
+                dashboard.appendChild(box);
             }
+            root.appendChild(dashboard);
 
-            root.appendChild(summary);
-
-            // ----------------------------------------------
-            // Final status
-            // ----------------------------------------------
-
-            if (this.report) {
-                const status = this.createElement(
-                    "div",
-                    "aih-debug-card"
-                );
-
-                status.appendChild(
-                    this.createElement(
-                        "div",
-                        "aih-debug-header",
-                        "Inspection Result"
-                    )
-                );
-
-                status.appendChild(
-                    this.createElement(
-                        "div",
-                        "",
-                        this.report.status || "Not Detected"
-                    )
-                );
-
-                if (this.report.summary) {
-                    status.appendChild(
-                        this.createElement(
-                            "div",
-                            "aih-debug-meta",
-                            this.report.summary
-                        )
-                    );
+            const platformSection = this.createElement("div", "aih-debug-card");
+            platformSection.appendChild(this.createElement("div", "aih-debug-section-title", "تشخیص فناوری و فریم‌ورک"));
+            if (!this.detectedPlatforms.length) {
+                platformSection.appendChild(this.createElement("div", "aih-debug-muted", "هیچ فریم‌ورکی با اطمینان کافی شناسایی نشد. بررسی فعال پلتفرم‌ها همچنان در ادامه انجام شده است."));
+            } else {
+                const grid = this.createElement("div", "aih-debug-platforms");
+                for (const platform of this.detectedPlatforms) {
+                    const item = this.createElement("div", "aih-debug-platform");
+                    const head = this.createElement("div", "aih-debug-platform-head");
+                    head.appendChild(this.createElement("strong", "", platform.id));
+                    head.appendChild(this.createElement("span", "aih-debug-status", Math.round((Number(platform.confidence) || 0) * 100) + "%"));
+                    item.appendChild(head);
+                    item.appendChild(this.createElement("div", "aih-debug-muted", (platform.evidence || []).length + " شاهد تشخیصی"));
+                    const meter = this.createElement("div", "aih-debug-meter");
+                    const fill = this.createElement("i");
+                    fill.style.width = Math.max(0, Math.min(100, (Number(platform.confidence) || 0) * 100)) + "%";
+                    meter.appendChild(fill);
+                    item.appendChild(meter);
+                    grid.appendChild(item);
                 }
-
-                root.appendChild(status);
+                platformSection.appendChild(grid);
             }
+            root.appendChild(platformSection);
 
-            // ----------------------------------------------
-            // Actions
-            // ----------------------------------------------
+            const testsSection = this.createElement("div", "aih-debug-card");
+            testsSection.appendChild(this.createElement("div", "aih-debug-section-title", "آزمایش‌های انجام‌شده و خروجی آن‌ها"));
+            testsSection.appendChild(this.createElement("div", "aih-debug-muted", "هر ردیف یک گروه آزمایش است؛ حتی اگر نتیجه‌ای پیدا نشده باشد، وضعیت اجرا و تعداد بررسی‌ها نمایش داده می‌شود."));
+            for (const result of this.results) testsSection.appendChild(this.renderPlatformResult(result));
+            root.appendChild(testsSection);
 
-            root.appendChild(
-                this.createButton(
-                    "Copy Full Report",
-                    () => {
-                        Framework.copy(
-                            JSON.stringify(
-                                this.getResult(),
-                                null,
-                                2
-                            )
-                        );
-                    }
-                )
-            );
-
-            // ----------------------------------------------
-            // Platform results
-            // ----------------------------------------------
-
-            for (const result of this.results) {
-                root.appendChild(
-                    this.renderPlatformResult(result)
-                );
+            const findingsSection = this.createElement("div", "aih-debug-card");
+            findingsSection.appendChild(this.createElement("div", "aih-debug-section-title", "یافته‌ها و مسیرهای مرتبط"));
+            findingsSection.appendChild(this.createElement("div", "aih-debug-test-meta",
+                findings.length + " یافته | " + confirmed.length + " قطعی/افشاشده | " + suspected.length + " احتمالی"));
+            if (!findings.length) {
+                findingsSection.appendChild(this.createElement("div", "aih-debug-muted", "یافته‌ای ثبت نشده است. این نتیجه به معنی نبود قطعی آسیب‌پذیری نیست؛ فقط در محدوده تست‌های اجراشده شواهدی به دست نیامده است."));
+            } else {
+                findings.forEach((finding, index) => {
+                    const item = this.createElement("div", "aih-debug-finding");
+                    const title = this.createElement("div", "aih-debug-finding-title");
+                    title.appendChild(this.createElement("strong", "", (index + 1) + ". " + (finding.title || finding.type || finding.id || "یافته")));
+                    if (finding.classification) title.appendChild(this.createElement("span", "aih-debug-tag", finding.classification));
+                    if (finding.severity) title.appendChild(this.createElement("span", "aih-debug-tag", finding.severity));
+                    if (finding.confidence !== undefined) title.appendChild(this.createElement("span", "aih-debug-tag", Math.round((Number(finding.confidence) || 0) * 100) + "% اطمینان"));
+                    item.appendChild(title);
+                    if (finding.description) item.appendChild(this.createElement("div", "", finding.description));
+                    const path = finding.url || finding.location || finding.path || finding.value;
+                    if (path) item.appendChild(this.createElement("code", "aih-debug-path", path));
+                    item.appendChild(this.createElement("div", "aih-debug-test-meta",
+                        [finding.platform, finding.type, finding.source, finding.httpStatus ? "HTTP " + finding.httpStatus : null].filter(Boolean).join("  |  ")));
+                    findingsSection.appendChild(item);
+                });
             }
+            root.appendChild(findingsSection);
 
-            // ----------------------------------------------
-            // Vulnerability report
-            // ----------------------------------------------
+            if (this.vulnerabilityReport) root.appendChild(this.renderVulnerabilityReport(this.vulnerabilityReport));
 
-            if (this.vulnerabilityReport) {
-                root.appendChild(
-                    this.renderVulnerabilityReport(
-                        this.vulnerabilityReport
-                    )
-                );
-            }
-
-            // ----------------------------------------------
-            // Dependency errors
-            // ----------------------------------------------
-
-            if (this.dependencyErrors.length > 0) {
-                const errors = this.createElement(
-                    "div",
-                    "aih-debug-card"
-                );
-
-                errors.appendChild(
-                    this.createElement(
-                        "div",
-                        "aih-debug-header",
-                        "Dependency Errors"
-                    )
-                );
-
-                for (const item of this.dependencyErrors) {
-                    errors.appendChild(
-                        this.createElement(
-                            "div",
-                            "aih-debug-error",
-                            item.platform + ": " + item.message
-                        )
-                    );
-                }
-
+            if (this.dependencyErrors.length) {
+                const errors = this.createElement("div", "aih-debug-card");
+                errors.appendChild(this.createElement("div", "aih-debug-section-title", "خطاهای وابستگی و بخش‌های اجرا‌نشده"));
+                for (const item of this.dependencyErrors) errors.appendChild(this.createElement("div", "aih-debug-error", item.platform + ": " + item.message));
                 root.appendChild(errors);
             }
+            if (this.error) root.appendChild(this.createElement("div", "aih-debug-error", this.error));
 
-            if (this.error) {
-                root.appendChild(
-                    this.createElement(
-                        "div",
-                        "aih-debug-error",
-                        this.error
-                    )
-                );
-            }
-
+            root.appendChild(this.createButton("کپی گزارش کامل", () => {
+                Framework.copy(JSON.stringify(this.getResult(), null, 2));
+            }));
             return root;
         }
 
         // ==================================================
-        // PLATFORM RESULT RENDERING
+        // PLATFORM RESULT / TEST GROUP RENDERING
         // ==================================================
 
         renderPlatformResult(result) {
-            const card = this.createElement(
-                "div",
-                "aih-debug-card"
-            );
-
-            const header = this.createElement(
-                "div",
-                "aih-debug-header"
-            );
-
-            header.appendChild(
-                this.createElement(
-                    "span",
-                    "",
-                    result.platform
-                )
-            );
-
-            header.appendChild(
-                this.createElement(
-                    "span",
-                    "",
-                    result.status
-                )
-            );
-
-            card.appendChild(header);
-
-            if (result.error) {
-                card.appendChild(
-                    this.createElement(
-                        "div",
-                        "aih-debug-error",
-                        result.error
-                    )
-                );
+            const card = this.createElement("div", "aih-debug-test");
+            const findings = Array.isArray(result.findings) ? result.findings : [];
+            const metadata = result.metadata && typeof result.metadata === "object" ? result.metadata : {};
+            const observations = Array.isArray(metadata.observations) ? metadata.observations :
+                Array.isArray(metadata.routes) ? metadata.routes :
+                Array.isArray(metadata.tests) ? metadata.tests :
+                Array.isArray(metadata.targets) ? metadata.targets : [];
+            const probes = Number(metadata.probes ?? metadata.probeCount ?? metadata.tested ?? observations.length);
+            const head = this.createElement("div", "aih-debug-test-head");
+            head.appendChild(this.createElement("strong", "", result.platform || "آزمایش"));
+            head.appendChild(this.createElement("span", "aih-debug-status",
+                result.error ? "خطا" : (result.status || "نامشخص")));
+            card.appendChild(head);
+            card.appendChild(this.createElement("div", "aih-debug-test-meta",
+                "آزمایش/درخواست: " + (Number.isFinite(probes) ? probes : "—") +
+                "  |  یافته: " + findings.length +
+                "  |  نتیجه: " + (findings.length ? "دارای خروجی" : "بدون یافته")));
+            if (metadata.inspectionMode) card.appendChild(this.createElement("div", "aih-debug-muted", "روش اجرا: " + metadata.inspectionMode +
+                (metadata.passiveMatch ? "؛ تطبیق اولیه با اثرانگشت" : "؛ بررسی فعال")));
+            if (metadata.error || result.error) card.appendChild(this.createElement("div", "aih-debug-error", metadata.error || result.error));
+            if (observations.length) {
+                const details = this.createElement("details", "aih-debug-details");
+                details.appendChild(this.createElement("summary", "", "مشاهده مسیرها و خروجی خام تست‌ها (" + observations.length + ")"));
+                for (const observation of observations.slice(0, 100)) {
+                    const row = this.createElement("div", "aih-debug-observation");
+                    row.appendChild(this.createElement("span", "", observation.url || observation.path || observation.label || observation.route || observation.name || "مسیر نامشخص"));
+                    row.appendChild(this.createElement("strong", "", observation.status ?? observation.httpStatus ?? observation.result ?? "—"));
+                    row.appendChild(this.createElement("span", "aih-debug-muted", observation.contentType || observation.method || ""));
+                    details.appendChild(row);
+                }
+                card.appendChild(details);
             }
-
-            for (const finding of result.findings || []) {
-                const item = this.createElement(
-                    "div",
-                    "aih-debug-finding"
-                );
-
-                item.appendChild(
-                    this.createElement(
-                        "strong",
-                        "",
-                        finding.title ||
-                        finding.type ||
-                        "Finding"
-                    )
-                );
-
-                if (finding.description) {
-                    item.appendChild(
-                        this.createElement(
-                            "div",
-                            "",
-                            finding.description
-                        )
-                    );
-                }
-
-                if (finding.url) {
-                    item.appendChild(
-                        this.createElement(
-                            "div",
-                            "aih-debug-meta",
-                            finding.url
-                        )
-                    );
-                }
-
-                if (finding.confidence !== undefined) {
-                    item.appendChild(
-                        this.createElement(
-                            "div",
-                            "aih-debug-meta",
-                            "Confidence: " +
-                            finding.confidence
-                        )
-                    );
-                }
-
-                card.appendChild(item);
+            if (metadata.baselineComparison) {
+                const comparison = metadata.baselineComparison;
+                card.appendChild(this.createElement("div", "aih-debug-muted",
+                    "مقایسه با پاسخ پایه: " + (comparison.different ? "متفاوت" : "بدون تفاوت معنادار") +
+                    (comparison.sizeDelta !== undefined ? "؛ اختلاف اندازه: " + comparison.sizeDelta + " بایت" : "")));
             }
-
+            if (metadata.errors && metadata.errors.length) {
+                for (const error of metadata.errors.slice(0, 20)) {
+                    card.appendChild(this.createElement("div", "aih-debug-error",
+                        (error.target || error.url || "خطا") + ": " + (error.message || error)));
+                }
+            }
+            if (findings.length) {
+                const details = this.createElement("details", "aih-debug-details");
+                details.open = true;
+                details.appendChild(this.createElement("summary", "", "یافته‌های این آزمایش (" + findings.length + ")"));
+                for (const finding of findings) {
+                    const item = this.createElement("div", "aih-debug-finding");
+                    item.appendChild(this.createElement("strong", "", finding.title || finding.type || finding.id || "یافته"));
+                    if (finding.description) item.appendChild(this.createElement("div", "", finding.description));
+                    const path = finding.url || finding.location || finding.path;
+                    if (path) item.appendChild(this.createElement("code", "aih-debug-path", path));
+                    item.appendChild(this.createElement("div", "aih-debug-test-meta",
+                        [finding.classification, finding.severity, finding.confidence !== undefined ? Math.round((Number(finding.confidence) || 0) * 100) + "% اطمینان" : null].filter(Boolean).join("  |  ")));
+                    details.appendChild(item);
+                }
+                card.appendChild(details);
+            }
+            const known = new Set(["observations","routes","tests","targets","probes","probeCount","tested","errors","baselineComparison","inspectionMode","passiveMatch","completed","error"]);
+            const extra = Object.entries(metadata).filter(([key,value]) => !known.has(key) && value !== null && value !== undefined && typeof value !== "object");
+            if (extra.length) {
+                const details = this.createElement("details", "aih-debug-details");
+                details.appendChild(this.createElement("summary", "", "جزئیات تکمیلی"));
+                const grid = this.createElement("div", "aih-debug-grid");
+                for (const [key,value] of extra) grid.appendChild(this.createElement("div", "", key + ": " + value));
+                details.appendChild(grid);
+                card.appendChild(details);
+            }
+            if (!findings.length && !result.error) card.appendChild(this.createElement("div", "aih-debug-muted", "این آزمایش اجرا شد اما شاهدی مطابق معیارهای تشخیص پیدا نکرد."));
             return card;
         }
 
