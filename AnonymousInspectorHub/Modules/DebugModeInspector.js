@@ -1084,20 +1084,32 @@
             const root = this.createElement("div", "aih-debug-report");
             const style = this.createElement("style");
             style.textContent = `
-                .aih-debug-report{color:inherit;font-size:13px}.aih-report-summary{padding:12px 0 16px;border-bottom:1px solid rgba(128,128,128,.28);margin-bottom:14px}
-                .aih-report-summary h3{margin:0 0 7px;font-size:17px}.aih-report-summary p{margin:0;opacity:.8;line-height:1.55}
-                .aih-report-kpis{display:flex;flex-wrap:wrap;gap:20px;margin-top:12px}.aih-report-kpi strong{display:block;font-size:20px}.aih-report-kpi span,.aih-report-muted{opacity:.65;font-size:11px}
-                .aih-report-section{margin:17px 0}.aih-report-section h4{margin:0 0 8px;font-size:14px}
-                .aih-report-row{display:grid;grid-template-columns:minmax(105px,.7fr) minmax(0,2fr) auto;gap:9px;padding:9px 0;border-top:1px solid rgba(128,128,128,.18);align-items:start}
-                .aih-report-name{font-weight:650}.aih-report-detail{opacity:.82;overflow-wrap:anywhere}.aih-report-version{font:12px monospace;white-space:nowrap}
-                .aih-report-finding{padding:10px 0;border-top:1px solid rgba(128,128,128,.18)}.aih-report-finding:first-of-type{border-top:0}
-                .aih-report-head{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:5px}.aih-report-head strong{font-size:13px}
-                .aih-report-pill{border:1px solid rgba(128,128,128,.35);border-radius:4px;padding:2px 6px;font-size:10px;opacity:.8}
-                .aih-report-description{line-height:1.5;opacity:.83}.aih-report-path{display:block;margin-top:6px;padding:7px 9px;border-radius:5px;background:rgba(128,128,128,.08);font:12px/1.5 monospace;overflow-wrap:anywhere}
-                .aih-report-sub{margin-top:5px;font-size:11px;opacity:.62}.aih-report-log{border-top:1px solid rgba(128,128,128,.25);padding-top:10px;margin-top:18px}
-                .aih-report-log summary{cursor:pointer;opacity:.8}.aih-report-log ul{margin:8px 0;padding-left:19px}.aih-report-log li{margin:4px 0;opacity:.7}
-                .aih-report-error{color:#d66;margin-top:8px;overflow-wrap:anywhere}.aih-debug-button{cursor:pointer;padding:7px 12px;border:1px solid rgba(128,128,128,.4);border-radius:5px;background:transparent;color:inherit}
-                @media(max-width:520px){.aih-report-row{grid-template-columns:1fr auto}.aih-report-detail{grid-column:1/-1;grid-row:2}}
+                .aih-debug-report{color:inherit;font-size:13px;line-height:1.5}
+                .aih-report-summary{padding:16px;border:1px solid rgba(59,130,246,.28);border-left:4px solid #3b82f6;border-radius:10px;background:linear-gradient(120deg,rgba(59,130,246,.10),rgba(128,128,128,.035));margin:4px 0 18px}
+                .aih-report-summary h3{display:flex;align-items:center;gap:9px;margin:0 0 7px;font-size:17px}
+                .aih-report-summary p{margin:0;opacity:.82;line-height:1.6}
+                .aih-report-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin-top:15px}
+                .aih-report-kpi{padding:10px 11px;border:1px solid rgba(128,128,128,.2);border-radius:8px;background:rgba(128,128,128,.055)}
+                .aih-report-kpi strong{display:block;font-size:20px;line-height:1.2}.aih-report-kpi span,.aih-report-muted{opacity:.68;font-size:11px}
+                .aih-report-section{margin:18px 0;padding:13px 14px;border:1px solid rgba(128,128,128,.2);border-radius:9px;background:rgba(128,128,128,.025)}
+                .aih-report-section h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding-bottom:9px;border-bottom:1px solid rgba(128,128,128,.2);font-size:14px}
+                .aih-report-row{display:grid;grid-template-columns:minmax(105px,.7fr) minmax(0,2fr) auto;gap:9px;padding:10px 0;border-top:1px solid rgba(128,128,128,.14);align-items:start}
+                .aih-report-row:first-of-type{border-top:0}.aih-report-name{font-weight:700}.aih-report-detail{opacity:.82;overflow-wrap:anywhere}.aih-report-version{font:12px monospace;white-space:nowrap}
+                .aih-report-finding{padding:12px;margin:9px 0;border:1px solid rgba(128,128,128,.2);border-left:3px solid #64748b;border-radius:7px;background:rgba(128,128,128,.045)}
+                .aih-report-finding[data-severity="critical"]{border-left-color:#dc2626;background:rgba(220,38,38,.055)}
+                .aih-report-finding[data-severity="high"]{border-left-color:#ea580c;background:rgba(234,88,12,.05)}
+                .aih-report-finding[data-severity="info"]{border-left-color:#3b82f6}
+                .aih-report-head{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:7px}.aih-report-head strong{font-size:13px}
+                .aih-report-pill{border:1px solid rgba(128,128,128,.32);border-radius:999px;padding:2px 8px;font-size:10px;font-weight:650;opacity:.9}
+                .aih-report-description{line-height:1.55;opacity:.86}.aih-report-path{display:block;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(128,128,128,.10);font:12px/1.5 monospace;overflow-wrap:anywhere}
+                .aih-report-sub{margin-top:7px;font-size:11px;opacity:.7;overflow-wrap:anywhere}
+                .aih-report-context{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(128,128,128,.25)}
+                .aih-report-context div{min-width:0;overflow-wrap:anywhere;font-size:11px}.aih-report-context b{display:block;margin-bottom:2px;opacity:.65;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+                .aih-report-log{border-top:1px solid rgba(128,128,128,.25);padding-top:12px;margin-top:20px}
+                .aih-report-log summary{cursor:pointer;font-weight:650}.aih-report-log ul{margin:8px 0;padding-left:19px}.aih-report-log li{margin:5px 0;opacity:.72}
+                .aih-report-error{color:#d66;margin-top:10px;overflow-wrap:anywhere}
+                .aih-debug-button{cursor:pointer;margin-top:12px;padding:8px 13px;border:1px solid rgba(128,128,128,.4);border-radius:7px;background:rgba(128,128,128,.06);color:inherit}
+                @media(max-width:520px){.aih-report-row{grid-template-columns:1fr auto}.aih-report-detail{grid-column:1/-1;grid-row:2}.aih-report-context{grid-template-columns:1fr}}
             `;
             root.appendChild(style);
 
@@ -1108,48 +1120,69 @@
                 const key = [item.id,item.platform,item.url,item.value,item.type].join("|");
                 if (!seen.has(key)) { seen.add(key); unique.push(item); }
             }
+
+            const disclosures = unique.filter(item =>
+                item.type === "debug-error-disclosure" ||
+                item.type === "response-content-path-disclosure" ||
+                ["exposed","internal-path-disclosed","debug-details-disclosed"].includes(String(item.classification || "").toLowerCase())
+            );
+            const routeSignals = unique.filter(item => item.type === "framework-diagnostic-route");
             const debugEvidence = unique.filter(item => /debug|exception|stack.trace|error.page/i.test([item.type,item.title,item.description].join(" ")));
-            const confirmed = debugEvidence.some(item => ["confirmed","exposed","internal-path-disclosed"].includes(String(item.classification||"").toLowerCase()));
-            const status = confirmed ? "Debug information exposed" : debugEvidence.length ? "Debug indicators detected" : "No confirmed debug exposure";
-            const summary = this.report?.summary || (confirmed
-                ? "Direct debug-related information was identified in the inspected responses."
-                : debugEvidence.length
-                    ? "Potential debug-related signals were observed; the available evidence does not establish full debug exposure."
-                    : "The completed checks did not establish direct debug exposure.");
+            const confirmedDisclosure = disclosures.length > 0;
+            const status = confirmedDisclosure
+                ? "Sensitive information disclosed"
+                : routeSignals.length
+                    ? "Potential framework route detected"
+                    : debugEvidence.length
+                        ? "Debug-related indicators detected"
+                        : "No confirmed debug exposure";
+            const summary = confirmedDisclosure
+                ? "A response exposed internal application information. This confirms an information disclosure, not the identity of the framework or that debug mode is globally enabled."
+                : routeSignals.length
+                    ? "A conventional framework route responded to a metadata-only request. This is a weak signal and does not identify the framework by itself."
+                    : debugEvidence.length
+                        ? "Potential debug-related signals were observed, but the available evidence does not establish direct information exposure."
+                        : "The completed checks did not establish direct debug exposure.";
 
             const intro = this.createElement("section","aih-report-summary");
-            intro.appendChild(this.createElement("h3","",status));
+            intro.appendChild(this.createElement("h3","","🛡️ " + status));
             intro.appendChild(this.createElement("p","",summary));
             const metrics = this.createElement("div","aih-report-kpis");
             for (const [value,label] of [
                 [unique.length,"Actionable findings"],
-                [unique.filter(x=>["high","critical"].includes(String(x.severity||"").toLowerCase())).length,"High-priority"],
+                [unique.filter(x=>["high","critical"].includes(String(x.severity||"").toLowerCase())).length,"High priority"],
                 [this.detectedPlatforms.length,"Identified platforms"],
-                [this.scanDuration ? (this.scanDuration/1000).toFixed(1)+"s" : "—","Duration"]
+                [this.scanDuration ? (this.scanDuration/1000).toFixed(1)+"s" : "—","Scan duration"]
             ]) {
                 const box=this.createElement("div","aih-report-kpi");
                 box.appendChild(this.createElement("strong","",value));
                 box.appendChild(this.createElement("span","",label));
                 metrics.appendChild(box);
             }
-            intro.appendChild(metrics); root.appendChild(intro);
+            intro.appendChild(metrics);
+            root.appendChild(intro);
 
             const platformSection=this.createElement("section","aih-report-section");
-            platformSection.appendChild(this.createElement("h4","","Platform and framework"));
+            platformSection.appendChild(this.createElement("h4","","🧩 Platform and framework identification"));
             const platformMap=new Map();
-            for (const platform of this.detectedPlatforms) platformMap.set(platform.id,{id:platform.id,version:null,evidence:[]});
+            for (const platform of this.detectedPlatforms) {
+                platformMap.set(platform.id,{id:platform.id,version:null,evidence:[]});
+            }
+            for (const result of this.results) {
+                if (result.detected !== true || !result.platform || /^(Generic|Other|Extension Prober|Framework Diagnostics)$/i.test(result.platform)) continue;
+                if (!platformMap.has(result.platform)) platformMap.set(result.platform,{id:result.platform,version:null,evidence:[]});
+            }
             for (const item of unique) {
                 const id=item.platform||"";
-                if (!id || /^(Generic|Other)$/i.test(id)) continue;
-                if (!platformMap.has(id)) platformMap.set(id,{id,version:null,evidence:[]});
+                if (!id || !platformMap.has(id)) continue;
                 const entry=platformMap.get(id);
                 if (/version/i.test(String(item.type||"")) && item.value) entry.version=item.value;
                 if (item.title) entry.evidence.push(item.title);
             }
-            if (!platformMap.size) platformSection.appendChild(this.createElement("div","aih-report-muted","No specific framework fingerprint was established."));
+            if (!platformMap.size) platformSection.appendChild(this.createElement("div","aih-report-muted","No framework fingerprint has been confirmed. Route responses are listed separately as unconfirmed signals."));
             for (const platform of platformMap.values()) {
                 const row=this.createElement("div","aih-report-row");
-                row.appendChild(this.createElement("div","aih-report-name",platform.id));
+                row.appendChild(this.createElement("div","aih-report-name","✓ " + platform.id));
                 row.appendChild(this.createElement("div","aih-report-detail",[...new Set(platform.evidence)].slice(0,2).join("; ")||"Platform fingerprint detected."));
                 row.appendChild(this.createElement("div","aih-report-version",platform.version||"Version unknown"));
                 platformSection.appendChild(row);
@@ -1158,7 +1191,7 @@
 
             const serverItems=unique.filter(item=>/\b(iis|apache|nginx|caddy|lighttpd|tomcat|kestrel)\b/i.test([item.platform,item.type,item.title,item.description,item.value].join(" ")));
             const serverSection=this.createElement("section","aih-report-section");
-            serverSection.appendChild(this.createElement("h4","","Web server"));
+            serverSection.appendChild(this.createElement("h4","","🖥️ Web server"));
             if(serverItems.length) for(const item of serverItems) serverSection.appendChild(this.renderFinding(item));
             else serverSection.appendChild(this.createElement("div","aih-report-muted","Server software: Unknown. Current evidence does not reliably identify the web server."));
             root.appendChild(serverSection);
@@ -1167,7 +1200,7 @@
             const observations=extensionResult?.metadata?.observations||[];
             const extensionItems=unique.filter(item=>item.type==="extension-response-behavior");
             const extensionSection=this.createElement("section","aih-report-section");
-            extensionSection.appendChild(this.createElement("h4","","Script and file handler behavior"));
+            extensionSection.appendChild(this.createElement("h4","","🔀 Script and file handler behavior"));
             if(extensionItems.length) {
                 for(const item of extensionItems) {
                     const row=this.createElement("article","aih-report-finding");
@@ -1180,10 +1213,18 @@
             if(observations.length) extensionSection.appendChild(this.createElement("div","aih-report-sub","Compared "+observations.length+" extensions with a randomized baseline: "+observations.map(x=>"."+x.extension).join(", ")));
             root.appendChild(extensionSection);
 
+            const routeSection=this.createElement("section","aih-report-section");
+            routeSection.appendChild(this.createElement("h4","","🧭 Unconfirmed framework route checks"));
+            if(routeSignals.length) {
+                for(const item of routeSignals) routeSection.appendChild(this.renderFinding(item));
+            } else routeSection.appendChild(this.createElement("div","aih-report-muted","No conventional framework routes returned a reportable response."));
+            routeSection.appendChild(this.createElement("div","aih-report-sub","A responding route is not sufficient to identify a framework. Confirmation requires independent framework-specific evidence."));
+            root.appendChild(routeSection);
+
             const pathItems=unique.filter(item=>item.type==="response-content-path-disclosure"||/path|route|endpoint|stack.trace|source.location/i.test(String(item.type||""))||Array.isArray(item.candidates));
-            const otherItems=unique.filter(item=>!pathItems.includes(item)&&item.type!=="extension-response-behavior"&&!serverItems.includes(item));
+            const otherItems=unique.filter(item=>!pathItems.includes(item)&&!routeSignals.includes(item)&&item.type!=="extension-response-behavior"&&!serverItems.includes(item));
             const evidenceSection=this.createElement("section","aih-report-section");
-            evidenceSection.appendChild(this.createElement("h4","","Exposed paths and diagnostic findings"));
+            evidenceSection.appendChild(this.createElement("h4","","🔎 Exposed paths and diagnostic findings"));
             if(!pathItems.length&&!otherItems.length) evidenceSection.appendChild(this.createElement("div","aih-report-muted","No path disclosure or actionable diagnostic finding was extracted."));
             for(const item of [...pathItems,...otherItems]) evidenceSection.appendChild(this.renderFinding(item));
             root.appendChild(evidenceSection);
@@ -1191,7 +1232,7 @@
             if(this.vulnerabilityReport) root.appendChild(this.renderVulnerabilityReport(this.vulnerabilityReport));
 
             const log=this.createElement("details","aih-report-log");
-            log.appendChild(this.createElement("summary","","Inspection log ("+this.results.length+" stages)"));
+            log.appendChild(this.createElement("summary","","📋 Inspection log ("+this.results.length+" stages)"));
             const list=this.createElement("ul");
             for(const result of this.results) {
                 const meta=result.metadata||{},count=Array.isArray(result.findings)?result.findings.length:0;
@@ -1202,41 +1243,61 @@
                 if(result.status==="Partial"||result.error) parts.push("partial");
                 list.appendChild(this.createElement("li","",parts.join(" · ")));
             }
-            log.appendChild(list); root.appendChild(log);
+            log.appendChild(list);
+            root.appendChild(log);
 
             if(this.dependencyErrors.length||this.error) {
                 root.appendChild(this.createElement("div","aih-report-error",[this.error,...this.dependencyErrors.map(x=>x.platform+": "+x.message)].filter(Boolean).join(" | ")));
             }
-            root.appendChild(this.createButton("Copy full report",()=>Framework.copy(JSON.stringify(this.getResult(),null,2))));
+            root.appendChild(this.createButton("📄 Copy full report",()=>Framework.copy(JSON.stringify(this.getResult(),null,2))));
             return root;
         }
 
         renderFinding(finding) {
+            const severity=String(finding.severity||"info").toLowerCase();
             const item=this.createElement("article","aih-report-finding");
+            item.dataset.severity=severity;
             const head=this.createElement("div","aih-report-head");
             head.appendChild(this.createElement("strong","",finding.title||finding.type||finding.id||"Finding"));
-            if(finding.severity) head.appendChild(this.createElement("span","aih-report-pill",String(finding.severity).toUpperCase()));
+            head.appendChild(this.createElement("span","aih-report-pill",severity.toUpperCase()));
+            if(finding.classification) head.appendChild(this.createElement("span","aih-report-pill",String(finding.classification).replace(/-/g," ")));
             if(finding.confidence!==undefined) head.appendChild(this.createElement("span","aih-report-pill",Math.round((Number(finding.confidence)||0)*100)+"% confidence"));
             item.appendChild(head);
             if(finding.description) item.appendChild(this.createElement("div","aih-report-description",finding.description));
+
             if(Array.isArray(finding.candidates)) {
                 for(const candidate of finding.candidates) {
                     const path=this.createElement("code","aih-report-path",candidate.path);
                     path.title=candidate.evidence||candidate.path;
                     item.appendChild(path);
-                    item.appendChild(this.createElement("div","aih-report-sub",candidate.type+" · "+Math.round((Number(candidate.confidence)||0)*100)+"% candidate confidence"));
+                    item.appendChild(this.createElement("div","aih-report-sub",(candidate.type||"Candidate")+" · "+Math.round((Number(candidate.confidence)||0)*100)+"% candidate confidence"));
                 }
             } else {
-                const value=finding.location||finding.path||finding.value||finding.url;
+                const value=finding.location||finding.path||finding.value;
                 if(value) item.appendChild(this.createElement("code","aih-report-path",value));
             }
-            item.appendChild(this.createElement("div","aih-report-sub",[finding.platform,finding.source,finding.httpStatus?"HTTP "+finding.httpStatus:null].filter(Boolean).join(" · ")));
+
+            const context=this.createElement("div","aih-report-context");
+            const addContext=(label,value)=>{
+                if(value===undefined||value===null||value==="") return;
+                const cell=this.createElement("div","");
+                cell.appendChild(this.createElement("b","",label));
+                cell.appendChild(this.createElement("span","",value));
+                context.appendChild(cell);
+            };
+            addContext("Response URL",finding.url);
+            addContext("Request method",finding.method||(finding.type==="framework-diagnostic-route"?"HEAD":null));
+            addContext("Test / probe",finding.probe||(finding.type==="framework-diagnostic-route"?"Conventional route metadata check":null));
+            addContext("HTTP status",finding.httpStatus||finding.value==="HTTP 200"?"HTTP 200":finding.value);
+            addContext("Evidence source",finding.source);
+            if(finding.responseHeaders) {
+                const headers=finding.responseHeaders;
+                addContext("Server header",headers.server);
+                addContext("Content type",headers.contentType);
+            }
+            if(context.childNodes.length) item.appendChild(context);
             return item;
         }
-
-        // ==================================================
-        // VULNERABILITY REPORT RENDERING
-        // ==================================================
 
         renderVulnerabilityReport(report) {
             const card = this.createElement(
