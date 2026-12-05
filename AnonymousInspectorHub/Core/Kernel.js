@@ -227,8 +227,7 @@
                 );
 
                 this.coreLoader = new root.AnonymousInspectorCoreLoader({
-                    requestText: url => this.requestText(url),
-                    baseUrl: this.baseUrl,
+                    assetManager: this.assetManager,
                     getStorageAdapterDefinition: () =>
                         this.getStorageAdapterDefinition()
                 });
