@@ -909,6 +909,38 @@
         // HTTP REQUEST
         // --------------------------------------------------
 
+        async requestRaw(url, options = {}) {
+            this.ensureInitialized();
+            const method = String(options.method || "GET").toUpperCase();
+            const allowed = new Set(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]);
+            if (!allowed.has(method)) throw new Error("Unsupported diagnostic HTTP method: " + method);
+            const normalizedUrl = this.normalizeUrl(url);
+            const response = await this.request(normalizedUrl, method, options);
+            try {
+                const limit = Number.isInteger(options.maxResponseSize)
+                    ? Math.max(1024, Math.min(options.maxResponseSize, this.maxContentSize))
+                    : this.maxContentSize;
+                const read = method === "HEAD"
+                    ? { content: "", truncated: false }
+                    : await this.readLimited(response, limit);
+                return {
+                    url: response.url || normalizedUrl,
+                    finalUrl: response.url || normalizedUrl,
+                    method,
+                    status: response.status,
+                    responseType: response.responseType,
+                    headers: response.headers || {},
+                    body: read.content,
+                    size: new TextEncoder().encode(read.content).byteLength,
+                    truncated: read.truncated,
+                    ok: response.status >= 200 && response.status < 300,
+                    redirected: response.status >= 300 && response.status < 400
+                };
+            } finally {
+                this.releaseResponse(response);
+            }
+        }
+
         async request(url, method, options = {}) {
             if (this.paused) {
                 throw new Error("ResourceScanner is paused.");
@@ -952,8 +984,12 @@
                     signal: controller.signal,
                     headers: {
                         "Cache-Control": "no-cache, no-store",
-                        "Pragma": "no-cache"
-                    }
+                        "Pragma": "no-cache",
+                        ...(options.headers || {})
+                    },
+                    ...(options.body !== undefined && !["GET", "HEAD"].includes(method)
+                        ? { body: options.body }
+                        : {})
                 });
 
                 this.setTaskPhase(
