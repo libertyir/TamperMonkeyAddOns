@@ -17,6 +17,9 @@ class AssetVersionsUI extends Framework.BaseSettings {
         const container = this.element("div", {
             style: "max-width:900px;"
         });
+        const alert = this.element("div", {
+            style: "display:none;margin:12px 0;padding:12px;border:1px solid #a34b42;border-left:4px solid #ff6b5f;border-radius:6px;background:#38201f;color:#ffd2ce;font-size:13px;font-weight:bold;line-height:1.7;"
+        });
         const summary = this.element("div", {
             style: "margin:12px 0;padding:12px;background:#202020;border:1px solid #444;border-radius:6px;color:#ddd;font-size:12px;line-height:1.8;"
         });
@@ -41,7 +44,7 @@ class AssetVersionsUI extends Framework.BaseSettings {
                 textContent: "This view compares the latest server manifest with the versions stored in GM cache. Checking does not download asset files.",
                 style: "font-size:12px;color:#aaa;line-height:1.6;margin-bottom:12px;"
             }),
-            summary, refresh, status, list
+            alert, summary, refresh, status, list
         );
 
         const cachePrefix = "aih_asset_manager_v1:asset:";
@@ -130,8 +133,8 @@ class AssetVersionsUI extends Framework.BaseSettings {
             // Show every mismatch (outdated or missing) first, alphabetically by asset path.
             // Keep matching assets below them, also alphabetically.
             rows.sort((a, b) => {
-                const aMismatch = a.local !== a.server;
-                const bMismatch = b.local !== b.server;
+                const aMismatch = a.label !== "Current · cached";
+                const bMismatch = b.label !== "Current · cached";
                 if (aMismatch !== bMismatch) return aMismatch ? -1 : 1;
                 return a.path.localeCompare(b.path, undefined, {
                     numeric: true,
@@ -142,6 +145,35 @@ class AssetVersionsUI extends Framework.BaseSettings {
             const current = rows.filter(row => row.local === row.server).length;
             const outdated = rows.filter(row => row.local !== "—" && row.local !== row.server).length;
             const missing = rows.filter(row => row.local === "—").length;
+
+            const mismatchCount = rows.length - current;
+            alert.replaceChildren();
+            if (mismatchCount > 0) {
+                alert.style.display = "block";
+                alert.style.borderColor = "#a34b42";
+                alert.style.borderLeftColor = "#ff6b5f";
+                alert.style.background = "#38201f";
+                alert.style.color = "#ffd2ce";
+                alert.append(
+                    this.element("span", {
+                        textContent: "⚠ " + mismatchCount + " asset version mismatch(es) detected. Refresh this page to load the updated assets.",
+                        style: "display:block;margin-bottom:8px;"
+                    }),
+                    this.element("button", {
+                        type: "button",
+                        textContent: "Refresh page now",
+                        style: "padding:7px 11px;border:1px solid #b75b52;border-radius:4px;background:#542b28;color:#fff;cursor:pointer;"
+                    })
+                );
+                alert.lastChild.addEventListener("click", () => location.reload());
+            } else {
+                alert.style.display = "block";
+                alert.style.borderColor = "#416b48";
+                alert.style.borderLeftColor = "#72c77d";
+                alert.style.background = "#1f3022";
+                alert.style.color = "#bfe8c4";
+                alert.textContent = "✓ All cached asset versions match the server manifest.";
+            }
 
             summary.textContent =
                 "Manifest: " + (manifest.Version || "unknown") +
