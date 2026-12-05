@@ -127,6 +127,12 @@
                 getAssetText: (moduleId, componentId) =>
                     moduleManager.getAssetText(moduleId, componentId),
 
+                getAssetTextById: assetId => {
+                    const source = kernel.assetManager.getTextById(assetId);
+                    if (typeof source !== "string") throw new Error("Asset is not cached: " + assetId);
+                    return source;
+                },
+
                 registerModuleProvider: (id, ProviderClass) =>
                     moduleManager.registerProvider(id, ProviderClass),
 
