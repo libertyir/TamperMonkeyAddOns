@@ -20,18 +20,15 @@
         components: [
             {
                 id: "ServerInfo_Scanner",
-                type: "module",
-                path: "ServerInfo/ServerInfo_Scanner.js"
+                type: "module"
             },
             {
                 id: "ServerInfo_Viewer",
-                type: "module",
-                path: "ServerInfo/ServerInfo_Viewer.js"
+                type: "module"
             },
             {
                 id: "ServerInfo_Provider",
-                type: "provider",
-                path: "ServerInfo/ServerInfo_Provider.js"
+                type: "provider"
             }
         ]
     });
