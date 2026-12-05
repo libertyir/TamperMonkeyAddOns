@@ -22,18 +22,15 @@
         components: [
             {
                 id: "GitRepositoryInspector_Scanner",
-                type: "module",
-                path: "GitRepositoryInspector/GitRepositoryInspector_Scanner.js"
+                type: "module"
             },
             {
                 id: "GitRepositoryInspector_Viewer",
-                type: "module",
-                path: "GitRepositoryInspector/GitRepositoryInspector_Viewer.js"
+                type: "module"
             },
             {
                 id: "GitRepositoryInspector_Provider",
-                type: "provider",
-                path: "GitRepositoryInspector/GitRepositoryInspector_Provider.js"
+                type: "provider"
             }
         ]
     });
