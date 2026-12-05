@@ -158,7 +158,7 @@
                 }
                 ids.add(asset.id);
 
-                const normalizedPath = asset.path.replace(/^\\/+/, "");
+                const normalizedPath = asset.path.replace(/^\/+/, "");
                 if (normalizedPath.split("/").some(part =>
                     !part || part === "." || part === ".."
                 )) {
@@ -240,7 +240,7 @@
 
         // Transitional compatibility for bootstrap consumers; removed after migration.
         getText(path) {
-            const normalized = String(path || "").replace(/^\\/+/, "");
+            const normalized = String(path || "").replace(/^\/+/, "");
             const asset = this.manifest?.Assets?.find(item => item.path === normalized);
             return asset ? this.getTextById(asset.id) : this.getTextById(normalized);
         }
