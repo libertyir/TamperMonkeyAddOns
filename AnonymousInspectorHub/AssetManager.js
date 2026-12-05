@@ -448,7 +448,8 @@
             const path = decodeURIComponent(
                 url.pathname.slice(base.pathname.length)
             );
-            const content = this.getText(path);
+            const definition = this.manifest?.Assets?.find(item => item.path === path);
+            const content = definition ? this.getTextById(definition.id) : null;
 
             const respond = () => {
                 if (typeof details.onload !== "function") return;
