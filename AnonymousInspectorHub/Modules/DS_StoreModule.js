@@ -22,23 +22,19 @@
         components: [
             {
                 id: "DS_Store_Scanner",
-                type: "module",
-                path: "DS_Store/DS_Store_Scanner.js"
+                type: "module"
             },
             {
                 id: "DS_Store_Viewer",
-                type: "module",
-                path: "DS_Store/DS_Store_Viewer.js"
+                type: "module"
             },
             {
                 id: "DS_Store_Crawler",
-                type: "module",
-                path: "DS_Store/DS_Store_Crawler.js"
+                type: "module"
             },
             {
                 id: "DS_Store_Provider",
-                type: "provider",
-                path: "DS_Store/DS_Store_Provider.js"
+                type: "provider"
             }
         ]
     });
