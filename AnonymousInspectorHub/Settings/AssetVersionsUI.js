@@ -37,8 +37,8 @@ class AssetVersionsUI extends Framework.BaseSettings {
 
         container.append(
             this.element("div", {
-                textContent: "Server and Local Asset Status",
-                style: "font-size:16px;font-weight:bold;color:#fff;margin-bottom:6px;"
+                textContent: "Asset Versions",
+                style: "font-size:17px;font-weight:bold;color:#fff;margin-bottom:6px;display:flex;align-items:center;gap:8px;"
             }),
             this.element("div", {
                 textContent: "This view compares the latest server manifest with the versions stored in GM cache. Checking does not download asset files.",
@@ -123,8 +123,8 @@ class AssetVersionsUI extends Framework.BaseSettings {
                     label = "Current · cached";
                     color = "#8bcf91";
                 } else if (local) {
-                    label = "Update available";
-                    color = "#e7bd72";
+                    label = "⬆ Update available";
+                    color = "#ffb84d";
                 }
 
                 return { path: asset.path, server: asset.version, local: local || "—", label, color };
@@ -133,9 +133,10 @@ class AssetVersionsUI extends Framework.BaseSettings {
             // Show every mismatch (outdated or missing) first, alphabetically by asset path.
             // Keep matching assets below them, also alphabetically.
             rows.sort((a, b) => {
-                const aMismatch = a.label !== "Current · cached";
-                const bMismatch = b.label !== "Current · cached";
-                if (aMismatch !== bMismatch) return aMismatch ? -1 : 1;
+                const priority = row => row.label.includes("Update available") ? 0 :
+                    row.label === "Missing locally" ? 1 : 2;
+                const difference = priority(a) - priority(b);
+                if (difference) return difference;
                 return a.path.localeCompare(b.path, undefined, {
                     numeric: true,
                     sensitivity: "base"
@@ -175,6 +176,15 @@ class AssetVersionsUI extends Framework.BaseSettings {
                 alert.textContent = "✓ All cached asset versions match the server manifest.";
             }
 
+            const updateTitle = container.firstChild;
+            const updateCount = outdated;
+            updateTitle.append(this.element("span", {
+                textContent: updateCount ? "⬆ " + updateCount + " Update Available" + (updateCount === 1 ? "" : "s") : "✓ Up to date",
+                style: "font-size:11px;font-weight:bold;color:" + (updateCount ? "#ffb84d" : "#8bcf91") +
+                    ";padding:3px 7px;border:1px solid " + (updateCount ? "#9a6b2e" : "#416b48") +
+                    ";border-radius:10px;background:" + (updateCount ? "#382b1b" : "#1f3022") + ";"
+            }));
+
             summary.textContent =
                 "Manifest: " + (manifest.Version || "unknown") +
                 " | Assets: " + rows.length +
@@ -193,8 +203,13 @@ class AssetVersionsUI extends Framework.BaseSettings {
             list.append(header);
 
             for (const rowData of rows) {
+                const isUpdateAvailable = rowData.label.includes("Update available");
                 const row = this.element("div", {
-                    style: "display:grid;grid-template-columns:minmax(0,2fr) 65px 65px minmax(140px,1.3fr);gap:8px;padding:7px 4px;border-top:1px solid #303030;font-size:11px;align-items:start;"
+                    style: "display:grid;grid-template-columns:minmax(0,2fr) 65px 65px minmax(140px,1.3fr);gap:8px;padding:7px 4px;border-top:1px solid " +
+                        (isUpdateAvailable ? "#8a642f" : "#303030") + ";border-left:3px solid " +
+                        (isUpdateAvailable ? "#ffb84d" : "transparent") +
+                        ";background:" + (isUpdateAvailable ? "rgba(255,184,77,.07)" : "transparent") +
+                        ";font-size:11px;align-items:start;"
                 });
                 row.append(
                     this.element("span", {
