@@ -59,8 +59,7 @@
             "DebugModeInspector.CVE.NVD.js",
             "DebugModeInspector.CVE.OSV.js",
             "DebugModeInspector.CVE.GitHub.js",
-            "DebugModeInspector.VulnerabilityLookup.js",
-            "DebugModeInspector.Diagnostics.js"
+            "DebugModeInspector.VulnerabilityLookup.js"
         ];
 
         // ==================================================
@@ -262,9 +261,18 @@
             // ----------------------------------------------
 
             this.vulnerabilityLookup = null;
-            this.diagnosticsScanner = typeof namespace.DiagnosticsScanner === "function"
-                ? new namespace.DiagnosticsScanner()
-                : null;
+            this.diagnosticsScanner = null;
+            try {
+                await this.loadScript("DebugModeInspector.Diagnostics.js");
+                if (typeof namespace.DiagnosticsScanner === "function") {
+                    this.diagnosticsScanner = new namespace.DiagnosticsScanner();
+                }
+            } catch (error) {
+                this.dependencyErrors.push({
+                    platform: "Generic Diagnostics",
+                    message: error.message
+                });
+            }
 
             if (
                 typeof namespace.VulnerabilityLookup === "function"
@@ -288,8 +296,7 @@
                 ["PlatformDetector", this.platformDetector],
                 ["EvidenceAnalyzer", this.evidenceAnalyzer],
                 ["ReportBuilder", this.reportBuilder],
-                ["VulnerabilityLookup", this.vulnerabilityLookup],
-                ["DiagnosticsScanner", this.diagnosticsScanner]
+                ["VulnerabilityLookup", this.vulnerabilityLookup]
             ];
 
             const missing = required
@@ -661,18 +668,25 @@
             // ----------------------------------------------
 
             if (this.diagnosticsScanner) {
-                const diagnosticResult = await this.diagnosticsScanner.run({
-                    origin: context.origin,
-                    url: context.url,
-                    requestManager: this.requestManagerInstance
-                });
-                this.results.push({
-                    platform: "Generic Diagnostics",
-                    status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
-                    findings: Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [],
-                    metadata: diagnosticResult?.metadata || {},
-                    error: null
-                });
+                try {
+                    const diagnosticResult = await this.diagnosticsScanner.run({
+                        origin: context.origin,
+                        url: context.url,
+                        requestManager: this.requestManagerInstance
+                    });
+                    this.results.push({
+                        platform: "Generic Diagnostics",
+                        status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
+                        findings: Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [],
+                        metadata: diagnosticResult?.metadata || {},
+                        error: null
+                    });
+                } catch (error) {
+                    this.dependencyErrors.push({
+                        platform: "Generic Diagnostics",
+                        message: error.message
+                    });
+                }
             }
 
             // ----------------------------------------------
