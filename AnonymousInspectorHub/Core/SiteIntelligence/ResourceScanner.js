@@ -45,6 +45,8 @@
             this.requestLogKey = "aih_resource_scanner_http_logs_v1";
             this.requestLogLimit = 1000;
             this.requestLogWrite = Promise.resolve();
+            this.requestLogPending = [];
+            this.requestLogTimer = null;
             this.requestLogSequence = 0;
 
             this.onStateChange =
@@ -241,22 +243,44 @@
                 return Promise.resolve(false);
             }
 
+            this.requestLogPending.push(record);
+            if (this.requestLogPending.length > this.requestLogLimit) {
+                this.requestLogPending.splice(0, this.requestLogPending.length - this.requestLogLimit);
+            }
+            if (!this.requestLogTimer) {
+                this.requestLogTimer = setTimeout(() => {
+                    this.requestLogTimer = null;
+                    this.flushRequestLog();
+                }, 200);
+            }
+            return this.requestLogWrite;
+        }
+
+        flushRequestLog() {
+            const gm = this.gm;
+            if (!this.requestLogPending.length ||
+                typeof gm.getValue !== "function" ||
+                typeof gm.setValue !== "function") {
+                return this.requestLogWrite;
+            }
+
+            const batch = this.requestLogPending.splice(0, this.requestLogPending.length);
             this.requestLogWrite = this.requestLogWrite.then(async () => {
                 try {
                     const stored = await gm.getValue(this.requestLogKey, []);
                     const logs = Array.isArray(stored) ? stored : [];
-                    logs.push(record);
+                    logs.push(...batch);
                     if (logs.length > this.requestLogLimit) {
                         logs.splice(0, logs.length - this.requestLogLimit);
                     }
                     await gm.setValue(this.requestLogKey, logs);
                     return true;
                 } catch (error) {
+                    this.requestLogPending = batch.concat(this.requestLogPending).slice(-this.requestLogLimit);
                     console.warn("[ResourceScanner] HTTP log persistence failed:", error);
                     return false;
                 }
             }).catch(() => false);
-
             return this.requestLogWrite;
         }
 
@@ -1645,6 +1669,11 @@
                 clearInterval(this.temporaryCleanupTimer);
                 this.temporaryCleanupTimer = null;
             }
+            if (this.requestLogTimer) {
+                clearTimeout(this.requestLogTimer);
+                this.requestLogTimer = null;
+            }
+            this.flushRequestLog();
 
             const pending = this.queue.splice(0);
 

@@ -14,6 +14,9 @@
 
             this.origin = null;
             this.storageKey = null;
+            this.recordIndexKey = null;
+            this.recordKeyPrefix = null;
+            this.recordIndex = new Set();
 
             this.records = new Map();
 
@@ -75,27 +78,54 @@
                 "site-intelligence:resources:" +
                 encodeURIComponent(this.origin);
 
-            const saved = await this.storage.getMetadata(
-                this.storageKey
-            );
+            this.recordIndexKey = this.storageKey + ":index:v2";
+            this.recordKeyPrefix = this.storageKey + ":record:v2:";
+            this.recordIndex = new Set();
 
-            if (
-                saved &&
-                typeof saved === "object" &&
-                !Array.isArray(saved)
-            ) {
-                for (const [key, record] of Object.entries(saved)) {
-                    if (
-                        record &&
-                        typeof record === "object" &&
-                        record.url &&
-                        this.normalizeUrl(record.url) === key
-                    ) {
-                        this.records.set(
-                            key,
-                            this.cloneRecord(record)
-                        );
+            const index = await this.storage.getMetadata(this.recordIndexKey);
+
+            if (Array.isArray(index)) {
+                for (let offset = 0; offset < index.length; offset += 8) {
+                    const batch = index.slice(offset, offset + 8);
+                    const values = await Promise.all(batch.map(async url => {
+                        if (typeof url !== "string") return null;
+                        try {
+                            const key = this.normalizeUrl(url);
+                            if (key !== url) return null;
+                            const record = await this.storage.getMetadata(this.getRecordStorageKey(key));
+                            return record && typeof record === "object" && record.url === key
+                                ? [key, record]
+                                : null;
+                        } catch {
+                            return null;
+                        }
+                    }));
+                    for (const entry of values) {
+                        if (!entry) continue;
+                        this.records.set(entry[0], entry[1]);
+                        this.recordIndex.add(entry[0]);
                     }
+                }
+            } else {
+                // Keep the legacy snapshot until all individual records and
+                // the new index have been persisted successfully.
+                const legacy = await this.storage.getMetadata(this.storageKey);
+                if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) {
+                    const entries = Object.entries(legacy);
+                    for (let offset = 0; offset < entries.length; offset += 8) {
+                        const batch = entries.slice(offset, offset + 8);
+                        await Promise.all(batch.map(async ([key, record]) => {
+                            if (!record || typeof record !== "object" || !record.url) return;
+                            let normalized;
+                            try { normalized = this.normalizeUrl(record.url); } catch { return; }
+                            if (normalized !== key) return;
+                            this.records.set(key, record);
+                            this.recordIndex.add(key);
+                            await this.storage.saveMetadata(this.getRecordStorageKey(key), record);
+                        }));
+                    }
+                    await this.storage.saveMetadata(this.recordIndexKey, [...this.recordIndex]);
+                    await this.storage.deleteMetadata(this.storageKey);
                 }
             }
 
@@ -261,37 +291,37 @@
         // PERSISTENCE
         // --------------------------------------------------
 
-        persist() {
+        getRecordStorageKey(url) {
+            return this.recordKeyPrefix + encodeURIComponent(url);
+        }
+
+        persist(url) {
             this.ensureInitialized();
-
+            const key = this.normalizeUrl(url);
             const operation = async () => {
-                const snapshot = {};
-
-                for (const [key, record] of this.records) {
-                    snapshot[key] = this.cloneRecord(record);
-                }
+                const record = this.records.get(key);
+                if (!record) return false;
 
                 await this.storage.saveMetadata(
-                    this.storageKey,
-                    snapshot
+                    this.getRecordStorageKey(key),
+                    record
                 );
+
+                if (!this.recordIndex.has(key)) {
+                    this.recordIndex.add(key);
+                    await this.storage.saveMetadata(
+                        this.recordIndexKey,
+                        [...this.recordIndex]
+                    );
+                }
+                return true;
             };
 
             this.pendingWrites++;
-
-            const queuedOperation =
-                this.writeQueue.then(
-                    operation,
-                    operation
-                );
-
-            this.writeQueue = queuedOperation.finally(() => {
-                this.pendingWrites = Math.max(
-                    0,
-                    this.pendingWrites - 1
-                );
+            const queued = this.writeQueue.then(operation, operation);
+            this.writeQueue = queued.finally(() => {
+                this.pendingWrites = Math.max(0, this.pendingWrites - 1);
             });
-
             return this.writeQueue;
         }
 
@@ -417,7 +447,7 @@
 
             this.records.set(normalizedUrl, record);
 
-            await this.persist();
+            await this.persist(normalizedUrl);
 
             return this.cloneRecord(record);
         }
@@ -432,7 +462,14 @@
             const removed = this.records.delete(normalizedUrl);
 
             if (removed) {
-                await this.persist();
+                const operation = async () => {
+                    await this.storage.deleteMetadata(this.getRecordStorageKey(normalizedUrl));
+                    this.recordIndex.delete(normalizedUrl);
+                    await this.storage.saveMetadata(this.recordIndexKey, [...this.recordIndex]);
+                };
+                const queued = this.writeQueue.then(operation, operation);
+                this.writeQueue = queued;
+                await queued;
             }
 
             return removed;
@@ -441,11 +478,19 @@
         async clear() {
             this.ensureInitialized();
 
+            await this.writeQueue;
+            const keys = [...this.recordIndex];
+            for (let offset = 0; offset < keys.length; offset += 8) {
+                await Promise.all(keys.slice(offset, offset + 8).map(url =>
+                    this.storage.deleteMetadata(this.getRecordStorageKey(url))
+                ));
+            }
             this.records.clear();
-
-            await this.storage.deleteMetadata(
-                this.storageKey
-            );
+            this.recordIndex.clear();
+            await Promise.all([
+                this.storage.deleteMetadata(this.recordIndexKey),
+                this.storage.deleteMetadata(this.storageKey)
+            ]);
 
             return true;
         }
@@ -644,6 +689,9 @@
 
             this.origin = null;
             this.storageKey = null;
+            this.recordIndexKey = null;
+            this.recordKeyPrefix = null;
+            this.recordIndex.clear();
             this.initialized = false;
         }
     }

@@ -19,6 +19,7 @@
             this.records = ns.stores.get(this.origin);
             this.version = 1;
             this.maxRecords = 5000;
+            this.saveTimer = null;
             this.statusPriority = {
                 observed: 1,
                 guessed: 2,
@@ -121,6 +122,10 @@
         }
 
         async save() {
+            if (this.saveTimer) {
+                clearTimeout(this.saveTimer);
+                this.saveTimer = null;
+            }
             const records = [...this.records.values()];
 
             await this.Framework.Storage.saveMetadata(
@@ -132,6 +137,16 @@
                     records
                 }
             );
+        }
+
+        scheduleSave() {
+            if (this.saveTimer) return;
+            this.saveTimer = setTimeout(() => {
+                this.saveTimer = null;
+                this.save().catch(error =>
+                    console.error("[WebStructureInspector] Storage error:", error)
+                );
+            }, 200);
         }
 
         async upsertMany(items) {
@@ -205,12 +220,7 @@
             }
 
             if (persist) {
-                this.save().catch(error =>
-                    console.error(
-                        "[WebStructureInspector] Storage error:",
-                        error
-                    )
-                );
+                this.scheduleSave();
             }
 
             return record;
@@ -252,12 +262,7 @@
             }
 
             if (persist) {
-                this.save().catch(error =>
-                    console.error(
-                        "[WebStructureInspector] Storage error:",
-                        error
-                    )
-                );
+                this.scheduleSave();
             }
 
             return record;
@@ -302,12 +307,7 @@
             this.records.delete(key);
 
             if (persist) {
-                this.save().catch(error =>
-                    console.error(
-                        "[WebStructureInspector] Storage error:",
-                        error
-                    )
-                );
+                this.scheduleSave();
             }
 
             return true;

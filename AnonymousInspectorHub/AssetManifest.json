@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.52",
+    "Version": "1.1.53",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -113,14 +113,14 @@
         {
             "id": "Core_SiteIntelligence_ResourceRepository",
             "path": "Core/SiteIntelligence/ResourceRepository.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_SiteIntelligence_ResourceScanner",
             "path": "Core/SiteIntelligence/ResourceScanner.js",
-            "version": "1.0.10",
+            "version": "1.0.11",
             "type": "javascript",
             "required": true
         },
@@ -1009,7 +1009,7 @@
         {
             "id": "Modules_WebStructureInspector_WebStructureInspector_ResourceStore",
             "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceStore.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false
         },
