@@ -463,23 +463,7 @@
 
             moduleManager =
                 new root.AnonymousInspectorModuleManager({
-                    baseUrl: kernel.baseUrl + "Modules/",
-                    requestText: async url => {
-                        const content = await kernel.requestText(url);
-
-                        if (typeof content === "string") {
-                            kernel.siteIntelligenceService?.publishContent?.(
-                                url,
-                                content,
-                                {
-                                    source: "ModuleManager",
-                                    contentType: "text/javascript"
-                                }
-                            );
-                        }
-
-                        return content;
-                    },
+                    assetManager: kernel.assetManager,
                     Framework: kernel.Framework,
                     BaseModule: kernel.Framework.BaseModule,
                     gm: GM.api
@@ -506,11 +490,7 @@
 
             settingsManager =
                 new root.AnonymousInspectorSettingsManager({
-                    manifestUrl:
-                        kernel.baseUrl + "Settings/manifest.json",
-
-                    baseUrl: kernel.baseUrl + "Settings/",
-                    requestText: url => kernel.requestText(url),
+                    assetManager: kernel.assetManager,
                     Framework: kernel.Framework,
                     BaseSettings: kernel.Framework.BaseSettings,
                     gm: GM.api,
