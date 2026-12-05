@@ -3,8 +3,7 @@
 
     class ModuleManager {
         constructor(options = {}) {
-            this.baseUrl = options.baseUrl || "";
-            this.requestText = options.requestText;
+            this.assetManager = options.assetManager || null;
             this.Framework = options.Framework;
             this.BaseModule = options.BaseModule;
 
@@ -13,7 +12,7 @@
             this.modules = new Map();
             this.activeInstances = new Map();
             this.descriptors = new Map();
-            this.componentPaths = new Map();
+            this.componentOwners = new Map();
             this.providers = new Map();
             this.providerInstances = new Map();
             this.scannerInstances = new Map();
@@ -104,18 +103,19 @@
             }
             const components = descriptor.components.map(component => {
                 if (!component || typeof component.id !== "string" ||
-                    typeof component.path !== "string" ||
                     !["module", "provider"].includes(component.type)) {
                     throw new Error("Invalid descriptor component: " + id);
                 }
                 this.validateId(component.id);
-                const path = component.path.replace(/^\/+/, "");
-                if (path.split("/").some(part => !part || part === "." || part === "..") ||
-                    !/\.js$/i.test(path)) {
-                    throw new Error("Invalid descriptor component path: " + path);
+                if (this.componentOwners.has(component.id)) {
+                    throw new Error("Component ID is already owned by another module: " + component.id);
                 }
-                this.componentPaths.set(component.id, path);
-                return Object.freeze({ id: component.id, type: component.type, path });
+                this.componentOwners.set(component.id, id);
+                return Object.freeze({
+                    id: component.id,
+                    type: component.type,
+                    dependencies: component.dependencies || {}
+                });
             });
             this.descriptors.set(id, Object.freeze({
                 id,
@@ -214,21 +214,19 @@
         async loadDescriptorComponents(id) {
             const descriptor = this.descriptors.get(id);
             if (!descriptor) return;
+            if (!this.assetManager) throw new Error("ModuleManager requires AssetManager.");
             for (const component of descriptor.components) {
                 if (component.type === "module" && this.modules.has(component.id)) continue;
                 if (component.type === "provider" && this.providers.has(component.id)) continue;
-                const url = this.baseUrl + component.path;
-                const source = await this.requestText(url);
-                if (typeof source !== "string" || !source.trim()) {
-                    throw new Error("Module component unavailable: " + component.path);
-                }
-                this.executeSource(source, url);
+                const assetId = this.assetManager.getComponentAssetId(id, component.id);
+                if (!assetId) throw new Error("Component asset is not declared in AssetManifest: " + id + "::" + component.id);
+                const source = this.assetManager.getTextById(assetId);
+                if (typeof source !== "string" || !source.trim()) throw new Error("Component asset is not cached: " + assetId);
+                this.executeSource(source, "asset://" + assetId);
                 const registered = component.type === "module"
                     ? this.modules.has(component.id)
                     : this.providers.has(component.id);
-                if (!registered) {
-                    throw new Error("Module component did not register: " + component.id);
-                }
+                if (!registered) throw new Error("Module component did not register: " + component.id);
             }
         }
 
@@ -1094,43 +1092,14 @@
             }
         }
 
-        async loadSource(id, sourcePath = null) {
-            if (typeof this.requestText !== "function") {
-                throw new Error(
-                    "Module source loader is unavailable."
-                );
-            }
-
-            const relativePath = typeof sourcePath === "string" && sourcePath.trim()
-                ? sourcePath.replace(/^\/+/, "")
-                : this.componentPaths.get(id) || id + ".js";
-
-            if (
-                relativePath.split("/").some(part =>
-                    !part || part === "." || part === ".."
-                ) ||
-                !/\.js$/i.test(relativePath)
-            ) {
-                throw new Error("Invalid module source path: " + relativePath);
-            }
-
-            const url = this.baseUrl + relativePath;
-            const source = await this.requestText(url);
-
-            if (source === null || source === undefined) {
-                throw new Error(
-                    "Module file unavailable: " + id
-                );
-            }
-
-            this.executeSource(source, url);
-
-            if (!this.modules.has(id)) {
-                throw new Error(
-                    "Module did not register: " + id
-                );
-            }
-
+        async loadSource(id) {
+            if (!this.assetManager) throw new Error("ModuleManager requires AssetManager.");
+            const assetId = this.assetManager.getModuleEntryAssetId(id);
+            if (!assetId) throw new Error("Module entry is not declared in AssetManifest: " + id);
+            const source = this.assetManager.getTextById(assetId);
+            if (typeof source !== "string" || !source.trim()) throw new Error("Module entry asset is not cached: " + assetId);
+            this.executeSource(source, "asset://" + assetId);
+            if (!this.modules.has(id)) throw new Error("Module did not register: " + id);
             await this.loadDescriptorComponents(id);
             return this.modules.get(id);
         }
