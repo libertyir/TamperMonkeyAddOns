@@ -54,6 +54,12 @@
             "DebugModeInspector.RequestManager.js",
             "DebugModeInspector.EvidenceAnalyzer.js",
             "DebugModeInspector.ReportBuilder.js",
+            "DebugModeInspector.ResponseBaseline.js",
+            "DebugModeInspector.ErrorSignatureAnalyzer.js",
+            "DebugModeInspector.ExtensionProber.js",
+            "DebugModeInspector.FrameworkFingerprinter.js",
+            "DebugModeInspector.FrameworkDiagnostics.js",
+            "DebugModeInspector.EvidenceCorrelator.js",
 
             // Vulnerability dependencies
             "DebugModeInspector.CVE.NVD.js",
@@ -83,6 +89,12 @@
 
             this.vulnerabilityLookup = null;
             this.diagnosticsScanner = null;
+            this.responseBaseline = null;
+            this.errorSignatureAnalyzer = null;
+            this.extensionProber = null;
+            this.frameworkFingerprinter = null;
+            this.frameworkDiagnostics = null;
+            this.evidenceCorrelator = null;
             this.vulnerabilityReport = null;
 
             this.loadedPlatforms = new Map();
@@ -256,6 +268,27 @@
                     ? new namespace.ReportBuilder()
                     : namespace.ReportBuilder || null;
 
+            this.responseBaseline =
+                new namespace.ResponseBaseline();
+
+            this.errorSignatureAnalyzer =
+                new namespace.ErrorSignatureAnalyzer();
+
+            this.extensionProber =
+                new namespace.ExtensionProber({
+                    baseline: this.responseBaseline,
+                    errorAnalyzer: this.errorSignatureAnalyzer
+                });
+
+            this.frameworkFingerprinter =
+                new namespace.FrameworkFingerprinter();
+
+            this.frameworkDiagnostics =
+                new namespace.FrameworkDiagnostics();
+
+            this.evidenceCorrelator =
+                new namespace.EvidenceCorrelator();
+
             // ----------------------------------------------
             // Vulnerability lookup
             // ----------------------------------------------
@@ -390,9 +423,7 @@
                 maxResponseSize:
                     DebugModeInspector.maxResponseSize,
 
-                allowedMethods: [
-                    "GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"
-                ]
+                allowedMethods: ["GET", "HEAD", "OPTIONS"]
             });
         }
 
@@ -726,14 +757,104 @@
             }
 
             // ----------------------------------------------
-            // 8. Vulnerability lookup
+            // 9. Passive framework fingerprinting
+            // ----------------------------------------------
+
+            const fingerprintResult =
+                this.frameworkFingerprinter.run({
+                    detectedPlatforms: this.detectedPlatforms,
+                    context
+                });
+
+            if (fingerprintResult.findings.length) {
+                this.results.push({
+                    platform: "Framework Fingerprinting",
+                    status: "Completed",
+                    findings: fingerprintResult.findings,
+                    metadata: fingerprintResult.metadata,
+                    error: null
+                });
+            }
+
+            // ----------------------------------------------
+            // 10. Randomized extension behavior probes
+            // ----------------------------------------------
+
+            try {
+                const extensionResult = await this.extensionProber.run({
+                    origin: context.origin,
+                    requestManager: this.requestManagerInstance
+                });
+
+                this.results.push({
+                    platform: "Extension Prober",
+                    status: extensionResult.metadata?.completed === false
+                        ? "Partial"
+                        : "Completed",
+                    findings: extensionResult.findings || [],
+                    metadata: extensionResult.metadata || {},
+                    error: extensionResult.metadata?.error || null
+                });
+            } catch (error) {
+                this.dependencyErrors.push({
+                    platform: "Extension Prober",
+                    message: error.message
+                });
+            }
+
+            // ----------------------------------------------
+            // 11. Framework diagnostic route metadata
+            // ----------------------------------------------
+
+            try {
+                const frameworkResult = await this.frameworkDiagnostics.run({
+                    origin: context.origin,
+                    requestManager: this.requestManagerInstance,
+                    detectedPlatforms: this.detectedPlatforms
+                });
+
+                this.results.push({
+                    platform: "Framework Diagnostics",
+                    status: frameworkResult.metadata?.completed === false
+                        ? "Partial"
+                        : "Completed",
+                    findings: frameworkResult.findings || [],
+                    metadata: frameworkResult.metadata || {},
+                    error: frameworkResult.metadata?.error || null
+                });
+            } catch (error) {
+                this.dependencyErrors.push({
+                    platform: "Framework Diagnostics",
+                    message: error.message
+                });
+            }
+
+            // ----------------------------------------------
+            // 12. Cross-source evidence correlation
+            // ----------------------------------------------
+
+            const correlationResult =
+                this.evidenceCorrelator.correlate(this.results);
+
+            if (correlationResult.findings.length) {
+                this.results.push({
+                    platform: "Evidence Correlation",
+                    status: "Completed",
+                    findings: correlationResult.findings,
+                    metadata: correlationResult.metadata,
+                    error: null
+                });
+            }
+
+            // ----------------------------------------------
+            // 13. Vulnerability lookup
             // ----------------------------------------------
 
             this.vulnerabilityReport =
                 await this.inspectVulnerabilities(context);
 
             // ----------------------------------------------
-            // 9. Analyze evidence
+            // 14. Analyze evidence
             // ----------------------------------------------
 
             const analysis =
@@ -747,7 +868,7 @@
                 });
 
             // ----------------------------------------------
-            // 10. Build final report
+            // 15. Build final report
             // ----------------------------------------------
 
             this.report =
