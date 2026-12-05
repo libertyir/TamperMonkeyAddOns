@@ -94,34 +94,15 @@
         request(url, responseType = "text") {
             const assetManager = this.kernel.assetManager;
 
-            if (
-                responseType !== "arraybuffer" &&
-                assetManager &&
-                assetManager.initialized &&
-                typeof assetManager.getText === "function"
-            ) {
+            if (assetManager && this.kernel.baseUrl) {
                 try {
                     const requestedUrl = new URL(url, this.kernel.baseUrl);
                     const baseUrl = new URL(this.kernel.baseUrl);
-
-                    if (
-                        requestedUrl.origin === baseUrl.origin &&
-                        requestedUrl.pathname.startsWith(baseUrl.pathname)
-                    ) {
-                        const path = decodeURIComponent(
-                            requestedUrl.pathname.slice(baseUrl.pathname.length)
-                        );
-                        const cachedSource = assetManager.getText(path);
-
-                        if (typeof cachedSource === "string") {
-                            return Promise.resolve(cachedSource);
-                        }
+                    if (requestedUrl.origin === baseUrl.origin && requestedUrl.pathname.startsWith(baseUrl.pathname)) {
+                        return Promise.reject(new Error("Direct project asset requests are forbidden. Resolve the Asset ID through AssetManager."));
                     }
-                } catch (error) {
-                    console.warn(
-                        "[Anonymous Inspector] Asset cache lookup failed:",
-                        error
-                    );
+                } catch {
+                    // Invalid or non-URL values continue through normal request validation.
                 }
             }
 
