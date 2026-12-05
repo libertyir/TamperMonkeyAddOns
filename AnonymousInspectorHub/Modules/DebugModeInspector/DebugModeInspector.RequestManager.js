@@ -392,9 +392,23 @@
             if ((status === 403 || status === 404) && this.contentAnalyzer) {
                 const findings = this.contentAnalyzer.analyze(result, { url: result.url, source: "RequestManager HTTP " + status });
                 for (const finding of findings) {
-                    const duplicate = this.contentFindings.some(item => item.url === finding.url &&
-                        item.httpStatus === finding.httpStatus && item.value === finding.value);
-                    if (!duplicate) {
+                    const signature = (finding.candidates || [])
+                        .map(candidate => String(candidate.path || "").toLowerCase())
+                        .sort()
+                        .join("|");
+                    const duplicate = this.contentFindings.find(item =>
+                        item.httpStatus === finding.httpStatus &&
+                        (item.candidates || []).map(candidate => String(candidate.path || "").toLowerCase()).sort().join("|") === signature
+                    );
+                    if (duplicate) {
+                        duplicate.occurrences = (Number(duplicate.occurrences) || 1) + 1;
+                        duplicate.observedUrls = Array.isArray(duplicate.observedUrls) ? duplicate.observedUrls : [duplicate.url].filter(Boolean);
+                        if (finding.url && !duplicate.observedUrls.includes(finding.url) && duplicate.observedUrls.length < 5) {
+                            duplicate.observedUrls.push(finding.url);
+                        }
+                    } else {
+                        finding.occurrences = 1;
+                        finding.observedUrls = finding.url ? [finding.url] : [];
                         this.contentFindings.push(finding);
                         if (this.contentFindings.length > 100) this.contentFindings.shift();
                     }
