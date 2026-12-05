@@ -20,18 +20,15 @@
         components: [
             {
                 id: "DirectoryBrowsing_Scanner",
-                type: "module",
-                path: "DirectoryBrowsing/DirectoryBrowsing_Scanner.js"
+                type: "module"
             },
             {
                 id: "DirectoryBrowsing_Viewer",
-                type: "module",
-                path: "DirectoryBrowsing/DirectoryBrowsing_Viewer.js"
+                type: "module"
             },
             {
                 id: "DirectoryBrowsing_Provider",
-                type: "provider",
-                path: "DirectoryBrowsing/DirectoryBrowsing_Provider.js"
+                type: "provider"
             }
         ]
     });
