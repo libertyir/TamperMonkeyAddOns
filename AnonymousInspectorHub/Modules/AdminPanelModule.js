@@ -20,18 +20,15 @@
         components: [
             {
                 id: "AdminPanel_Scanner",
-                type: "module",
-                path: "AdminPanel/AdminPanel_Scanner.js"
+                type: "module"
             },
             {
                 id: "AdminPanel_Viewer",
-                type: "module",
-                path: "AdminPanel/AdminPanel_Viewer.js"
+                type: "module"
             },
             {
                 id: "AdminPanel_Provider",
-                type: "provider",
-                path: "AdminPanel/AdminPanel_Provider.js"
+                type: "provider"
             }
         ]
     });
