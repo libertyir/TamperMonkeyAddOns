@@ -137,10 +137,14 @@
                 let url;
                 try {
                     url = new URL(route.path, origin).href;
-                    const response = await manager.get(url);
+                    const response = await manager.get(url, {
+                        allowErrorContent: route.diagnosticProbe === true,
+                        cache: false
+                    });
                     probes++;
 
-                    if (!response?.ok || typeof response.body !== "string" || !response.body) {
+                    if ((!response?.ok && !route.diagnosticProbe) ||
+                        typeof response?.body !== "string" || !response.body) {
                         continue;
                     }
 
