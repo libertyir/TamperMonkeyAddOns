@@ -145,11 +145,7 @@
             let KaitaiStream = globalThis.KaitaiStream;
 
             if (typeof KaitaiStream !== "function") {
-                const runtimeUrl =
-                    "https://cdn.jsdelivr.net/npm/kaitai-struct@0.10.0/KaitaiStream.js";
-
-                const runtimeSource =
-                    await Framework.requestText(runtimeUrl);
+                const runtimeSource = Framework.getAssetTextById("External_KaitaiStream");
 
                 if (!runtimeSource) {
                     throw new Error("KaitaiStream runtime source is empty.");
@@ -185,11 +181,7 @@
             }
 
             if (typeof Parser !== "function") {
-                const parserUrl =
-                    "https://formats.kaitai.io/ds_store/src/javascript/DsStore.js";
-
-                const parserSource =
-                    await Framework.requestText(parserUrl);
+                const parserSource = Framework.getAssetTextById("External_DsStoreParser");
 
                 if (!parserSource) {
                     throw new Error("DS_Store parser source is empty.");
