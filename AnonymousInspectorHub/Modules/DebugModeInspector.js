@@ -445,10 +445,8 @@
             }
 
             return {
-                mode: "fallback",
-                platforms: [
-                    ...this.loadedPlatforms.keys()
-                ],
+                mode: "no-platform-match",
+                platforms: [],
                 candidates
             };
         }
