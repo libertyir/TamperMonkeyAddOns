@@ -133,6 +133,8 @@
                     return source;
                 },
 
+                getAssetVersionReport: () => kernel.assetManager.getVersionReport(),
+
                 registerModuleProvider: (id, ProviderClass) =>
                     moduleManager.registerProvider(id, ProviderClass),
 
