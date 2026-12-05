@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.53",
+    "Version": "1.1.54",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -9,6 +9,13 @@
             "id": "Entry_AnonymousInspectorHubUserScript",
             "path": "AnonymousInspectorHub.user.js",
             "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "userscript_entry",
+            "path": "AnonymousInspectorHub.user.js",
+            "version": "1.1.6",
             "type": "javascript",
             "required": false
         },
@@ -177,6 +184,13 @@
             "id": "Core_ViewerRegistry",
             "path": "Core/ViewerRegistry.js",
             "version": "1.0.0",
+            "type": "javascript",
+            "required": true
+        },
+        {
+            "id": "main_entry",
+            "path": "main.js",
+            "version": "1.5.3",
             "type": "javascript",
             "required": true
         },
@@ -356,6 +370,13 @@
             "required": false
         },
         {
+            "id": "Modules_DebugModeInspector_DebugModeInspector.ErrorSignatureAnalyzer",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.ErrorSignatureAnalyzer.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_DebugModeInspector_DebugModeInspector_EvidenceAnalyzer",
             "path": "Modules/DebugModeInspector/DebugModeInspector.EvidenceAnalyzer.js",
             "version": "1.0.3",
@@ -363,9 +384,37 @@
             "required": false
         },
         {
+            "id": "Modules_DebugModeInspector_DebugModeInspector.EvidenceCorrelator",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.EvidenceCorrelator.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_DebugModeInspector.ExtensionProber",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.ExtensionProber.js",
+            "version": "1.0.2",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Modules_DebugModeInspector_DebugModeInspector_Flask",
             "path": "Modules/DebugModeInspector/DebugModeInspector.Flask.js",
             "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_DebugModeInspector.FrameworkDiagnostics",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkDiagnostics.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_DebugModeInspector.FrameworkFingerprinter",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkFingerprinter.js",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -429,6 +478,27 @@
             "id": "Modules_DebugModeInspector_DebugModeInspector_RequestManager",
             "path": "Modules/DebugModeInspector/DebugModeInspector.RequestManager.js",
             "version": "1.0.12",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_DebugModeInspector.ResponseBaseline",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.ResponseBaseline.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.ResponseContentAnalyzer.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_ThinkPHP",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.ThinkPHP.js",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -1084,6 +1154,13 @@
             "required": false
         },
         {
+            "id": "Settings_RequestLogsUI",
+            "path": "Settings/RequestLogsUI.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false
+        },
+        {
             "id": "Settings_SitesUI",
             "path": "Settings/SitesUI.js",
             "version": "1.0.0",
@@ -1124,69 +1201,6 @@
             "version": "1.0.0",
             "type": "javascript",
             "required": true
-        },
-        {
-            "id": "Settings_RequestLogsUI",
-            "path": "Settings/RequestLogsUI.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_DebugModeInspector.ResponseBaseline",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.ResponseBaseline.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_DebugModeInspector.ErrorSignatureAnalyzer",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.ErrorSignatureAnalyzer.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_DebugModeInspector.ExtensionProber",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.ExtensionProber.js",
-            "version": "1.0.2",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_DebugModeInspector.FrameworkFingerprinter",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkFingerprinter.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_DebugModeInspector.FrameworkDiagnostics",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkDiagnostics.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_DebugModeInspector.EvidenceCorrelator",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.EvidenceCorrelator.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.ResponseContentAnalyzer.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Modules_DebugModeInspector_ThinkPHP",
-            "path": "Modules/DebugModeInspector/DebugModeInspector.ThinkPHP.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false
         }
     ]
 }
