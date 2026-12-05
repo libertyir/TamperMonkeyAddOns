@@ -42,6 +42,10 @@
             this.maxTaskHistory = 100;
             this.responseBaselines = new Map();
             this.responseBaselineTTL = 30 * 60 * 1000;
+            this.requestLogKey = "aih_resource_scanner_http_logs_v1";
+            this.requestLogLimit = 1000;
+            this.requestLogWrite = Promise.resolve();
+            this.requestLogSequence = 0;
 
             this.onStateChange =
                 typeof options.onStateChange === "function"
@@ -200,6 +204,60 @@
                     error
                 );
             }
+        }
+
+        sanitizeLogHeaders(headers = {}) {
+            const result = {};
+            const sensitive = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token)$/i;
+            for (const [name, rawValue] of Object.entries(headers || {}).slice(0, 40)) {
+                const key = String(name).toLowerCase();
+                result[key] = sensitive.test(key)
+                    ? "[REDACTED]"
+                    : String(rawValue).slice(0, 500);
+            }
+            return result;
+        }
+
+        getRequestLogLocation(value) {
+            try {
+                const parsed = new URL(value);
+                for (const key of [...parsed.searchParams.keys()]) {
+                    if (/(token|key|secret|password|passwd|auth|session|signature)/i.test(key)) {
+                        parsed.searchParams.set(key, "[REDACTED]");
+                    }
+                }
+                return {
+                    origin: parsed.origin,
+                    path: parsed.pathname + parsed.search
+                };
+            } catch {
+                return { origin: "", path: String(value || "") };
+            }
+        }
+
+        persistRequestLog(record) {
+            const gm = this.gm;
+            if (typeof gm.getValue !== "function" || typeof gm.setValue !== "function") {
+                return Promise.resolve(false);
+            }
+
+            this.requestLogWrite = this.requestLogWrite.then(async () => {
+                try {
+                    const stored = await gm.getValue(this.requestLogKey, []);
+                    const logs = Array.isArray(stored) ? stored : [];
+                    logs.push(record);
+                    if (logs.length > this.requestLogLimit) {
+                        logs.splice(0, logs.length - this.requestLogLimit);
+                    }
+                    await gm.setValue(this.requestLogKey, logs);
+                    return true;
+                } catch (error) {
+                    console.warn("[ResourceScanner] HTTP log persistence failed:", error);
+                    return false;
+                }
+            }).catch(() => false);
+
+            return this.requestLogWrite;
         }
 
         setTaskPhase(url, method, phase, httpStatus = null) {
@@ -964,6 +1022,14 @@
                 method + " request"
             );
 
+            const requestHeaders = {
+                "Cache-Control": "no-cache, no-store",
+                "Pragma": "no-cache",
+                ...(options.headers || {})
+            };
+            const logLocation = this.getRequestLogLocation(url);
+            const logId = Date.now().toString(36) + "-" + (++this.requestLogSequence).toString(36);
+
             const controller = new AbortController();
             this.requestControllers.add(controller);
 
@@ -994,11 +1060,7 @@
                     redirect: "manual",
                     cache: "no-store",
                     signal: controller.signal,
-                    headers: {
-                        "Cache-Control": "no-cache, no-store",
-                        "Pragma": "no-cache",
-                        ...(options.headers || {})
-                    },
+                    headers: requestHeaders,
                     ...(options.body !== undefined && !["GET", "HEAD"].includes(method)
                         ? { body: options.body }
                         : {})
@@ -1010,6 +1072,20 @@
                     method + " response: HTTP " + response.status,
                     response.status
                 );
+
+                this.persistRequestLog({
+                    id: logId,
+                    timestamp: new Date().toISOString(),
+                    origin: logLocation.origin,
+                    path: logLocation.path,
+                    method,
+                    requestHeaders: this.sanitizeLogHeaders(requestHeaders),
+                    status: response.status,
+                    responseHeaders: this.sanitizeLogHeaders(
+                        this.extractHeaders(response.headers)
+                    ),
+                    error: null
+                });
 
                 return {
                     status: response.type === "opaqueredirect"
@@ -1025,6 +1101,17 @@
                 };
 
             } catch (error) {
+                this.persistRequestLog({
+                    id: logId,
+                    timestamp: new Date().toISOString(),
+                    origin: logLocation.origin,
+                    path: logLocation.path,
+                    method,
+                    requestHeaders: this.sanitizeLogHeaders(requestHeaders),
+                    status: null,
+                    responseHeaders: {},
+                    error: String(error?.message || error).slice(0, 300)
+                });
                 release();
 
                 if (error.name === "AbortError") {
