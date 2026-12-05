@@ -3,13 +3,13 @@
 
     const STORAGE_ADAPTER_REGISTRY = Object.freeze({
         gm: {
-            path: "Storage/GMStorageAdapter.js",
+            assetId: "Storage_GMStorageAdapter",
             className: "AnonymousInspectorGMStorageAdapter",
             create: (AdapterClass, kernel) =>
                 new AdapterClass({ gm: kernel.gm })
         },
         indexedDB: {
-            path: "Storage/IndexedDBAdapter.js",
+            assetId: "Storage_IndexedDBAdapter",
             className: "AnonymousInspectorIndexedDBAdapter",
             create: AdapterClass =>
                 new AdapterClass({
