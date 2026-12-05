@@ -20,18 +20,15 @@
         components: [
             {
                 id: "GraphQL_Scanner",
-                type: "module",
-                path: "GraphQL/GraphQL_Scanner.js"
+                type: "module"
             },
             {
                 id: "GraphQL_Viewer",
-                type: "module",
-                path: "GraphQL/GraphQL_Viewer.js"
+                type: "module"
             },
             {
                 id: "GraphQL_Provider",
-                type: "provider",
-                path: "GraphQL/GraphQL_Provider.js"
+                type: "provider"
             }
         ]
     });
