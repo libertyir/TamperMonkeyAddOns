@@ -20,18 +20,15 @@
         components: [
             {
                 id: "Metrics_Scanner",
-                type: "module",
-                path: "Metrics/Metrics_Scanner.js"
+                type: "module"
             },
             {
                 id: "Metrics_Viewer",
-                type: "module",
-                path: "Metrics/Metrics_Viewer.js"
+                type: "module"
             },
             {
                 id: "Metrics_Provider",
-                type: "provider",
-                path: "Metrics/Metrics_Provider.js"
+                type: "provider"
             }
         ]
     });
