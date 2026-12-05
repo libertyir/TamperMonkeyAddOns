@@ -909,7 +909,7 @@
         // HTTP REQUEST
         // --------------------------------------------------
 
-        async request(url, method) {
+        async request(url, method, options = {}) {
             if (this.paused) {
                 throw new Error("ResourceScanner is paused.");
             }
@@ -923,9 +923,12 @@
             const controller = new AbortController();
             this.requestControllers.add(controller);
 
+            const requestTimeout = Number.isFinite(options.timeout)
+                ? Math.min(Math.max(options.timeout, 1000), this.timeout)
+                : this.timeout;
             const timeoutId = setTimeout(
                 () => controller.abort(),
-                this.timeout
+                requestTimeout
             );
 
             let released = false;
