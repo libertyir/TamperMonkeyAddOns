@@ -105,12 +105,6 @@
                 );
             }
 
-            if (this.requestCount >= this.maxRequests) {
-                throw new Error(
-                    "Maximum request limit reached."
-                );
-            }
-
             const normalizedUrl =
                 this.normalizeUrl(url);
 
@@ -301,10 +295,10 @@
                     error: null
                 });
 
-                if (
-                    cacheEnabled &&
-                    result.ok
-                ) {
+                // A completed HTTP response is cacheable even when its
+                // semantic result is 403/404. Network failures are thrown
+                // before reaching this point and are never cached.
+                if (cacheEnabled) {
                     this.setCached(
                         url,
                         normalizedMethod,
