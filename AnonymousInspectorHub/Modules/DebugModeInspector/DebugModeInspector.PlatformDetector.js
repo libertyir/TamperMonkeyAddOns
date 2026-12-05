@@ -118,6 +118,27 @@
                 globals: []
             },
 
+            ThinkPHP: {
+                headers: [
+                    { name: "x-powered-by", pattern: /thinkphp/i, weight: 0.72 },
+                    { name: "server", pattern: /thinkphp/i, weight: 0.55 }
+                ],
+                patterns: [
+                    /ThinkPHP(?:\s+(?:Framework\s*)?[vV]?\s*\d+(?:\.\d+){1,2})/i,
+                    /think[\\/]exception[\\/](?:ErrorException|Handle|HttpException)/i,
+                    /think[\\/](?:App|Request|Route|route|facade)\b/i,
+                    /vendor[\\/]topthink[\\/]framework/i,
+                    /thinkphp[\\/]library[\\/]think/i,
+                    /think_exception\.tpl/i,
+                    /APP_DEBUG|SHOW_ERROR_MSG|app_debug/i
+                ],
+                paths: [
+                    /\/thinkphp\//i,
+                    /\/vendor\/topthink\/framework\//i
+                ],
+                globals: []
+            },
+
             WordPress: {
                 headers: [
                     { name: "x-powered-by", pattern: /wordpress/i, weight: 0.68 },
