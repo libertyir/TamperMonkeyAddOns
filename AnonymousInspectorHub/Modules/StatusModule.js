@@ -20,18 +20,15 @@
         components: [
             {
                 id: "Status_Scanner",
-                type: "module",
-                path: "Status/Status_Scanner.js"
+                type: "module"
             },
             {
                 id: "Status_Viewer",
-                type: "module",
-                path: "Status/Status_Viewer.js"
+                type: "module"
             },
             {
                 id: "Status_Provider",
-                type: "provider",
-                path: "Status/Status_Provider.js"
+                type: "provider"
             }
         ]
     });
