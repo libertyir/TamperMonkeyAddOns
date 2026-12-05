@@ -211,21 +211,46 @@
             return instance;
         }
 
-        async loadDescriptorComponents(id) {
+        async loadDescriptorComponents(id, componentTypes = null) {
             const descriptor = this.descriptors.get(id);
             if (!descriptor) return;
+
+            const allowedTypes = Array.isArray(componentTypes)
+                ? new Set(componentTypes)
+                : null;
+
             for (const component of descriptor.components) {
+                if (allowedTypes) {
+                    if (component.type === "provider") {
+                        if (!allowedTypes.has("provider")) continue;
+                    } else if (component.type === "module") {
+                        const kind = component.id.endsWith("_Scanner")
+                            ? "scanner"
+                            : component.id.endsWith("_Viewer")
+                                ? "viewer"
+                                : "auxiliary";
+                        if (!allowedTypes.has(kind) && !allowedTypes.has("all")) {
+                            continue;
+                        }
+                    } else {
+                        continue;
+                    }
+                }
+
                 if (component.type === "module" && this.modules.has(component.id)) continue;
                 if (component.type === "provider" && this.providers.has(component.id)) continue;
+
                 const url = this.baseUrl + component.path;
                 const source = await this.requestText(url);
                 if (typeof source !== "string" || !source.trim()) {
                     throw new Error("Module component unavailable: " + component.path);
                 }
                 this.executeSource(source, url);
+
                 const registered = component.type === "module"
                     ? this.modules.has(component.id)
                     : this.providers.has(component.id);
+
                 if (!registered) {
                     throw new Error("Module component did not register: " + component.id);
                 }
@@ -1072,10 +1097,13 @@
         // MODULE LOADING
         // --------------------------------------------------
 
-        async load(id, sourcePath = null) {
+        async load(id, sourcePath = null, options = {}) {
             this.validateId(id);
 
             if (this.modules.has(id)) {
+                if (Array.isArray(options.componentTypes)) {
+                    await this.loadDescriptorComponents(id, options.componentTypes);
+                }
                 return this.modules.get(id);
             }
 
@@ -1083,7 +1111,7 @@
                 return this.loadingPromises.get(id);
             }
 
-            const promise = this.loadSource(id, sourcePath);
+            const promise = this.loadSource(id, sourcePath, options);
 
             this.loadingPromises.set(id, promise);
 
@@ -1094,7 +1122,7 @@
             }
         }
 
-        async loadSource(id, sourcePath = null) {
+        async loadSource(id, sourcePath = null, options = {}) {
             if (typeof this.requestText !== "function") {
                 throw new Error(
                     "Module source loader is unavailable."
@@ -1131,7 +1159,12 @@
                 );
             }
 
-            await this.loadDescriptorComponents(id);
+            await this.loadDescriptorComponents(
+                id,
+                Array.isArray(options.componentTypes)
+                    ? options.componentTypes
+                    : null
+            );
             return this.modules.get(id);
         }
 
