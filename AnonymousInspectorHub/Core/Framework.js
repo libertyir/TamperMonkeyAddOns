@@ -1028,14 +1028,14 @@
                 // Viewer and module component infrastructure
                 Viewers: factory.createViewerAPI(),
                 Scanners: Object.freeze({
-                    start(id, context = {}) {
-                        return factory.invoke("scannerStart", [id, context]);
+                    start(id, context = {}, ownerModuleId = null) {
+                        return factory.invoke("scannerStart", [id, context, ownerModuleId]);
                     },
-                    stop(id) {
-                        return factory.invoke("scannerStop", [id]);
+                    stop(id, ownerModuleId = null) {
+                        return factory.invoke("scannerStop", [id, ownerModuleId]);
                     },
-                    getStatus(id) {
-                        return factory.invoke("scannerGetStatus", [id]);
+                    getStatus(id, ownerModuleId = null) {
+                        return factory.invoke("scannerGetStatus", [id, ownerModuleId]);
                     }
                 }),
                 Providers: Object.freeze({
