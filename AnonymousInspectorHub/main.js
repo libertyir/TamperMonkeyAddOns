@@ -1,8 +1,7 @@
 (function (root) {
     "use strict";
 
-    const KERNEL_URL =
-        "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/Core/Kernel.js";
+    const KERNEL_URL = "asset://Core_Kernel";
 
     let kernel = null;
     let loading = null;
@@ -190,12 +189,12 @@
             if (
                 !assetManager ||
                 !assetManager.initialized ||
-                typeof assetManager.getText !== "function"
+                typeof assetManager.getTextById !== "function"
             ) {
                 throw new Error("AssetManager is not initialized.");
             }
 
-            const source = assetManager.getText("Core/Kernel.js");
+            const source = assetManager.getTextById("Core_Kernel");
 
             if (typeof source !== "string" || !source.trim()) {
                 throw new Error("Kernel.js is missing from the asset cache.");
