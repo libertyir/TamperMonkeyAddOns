@@ -875,6 +875,10 @@
                     return factory.invoke("getAssetTextById", [assetId]);
                 },
 
+                getAssetDataById(assetId) {
+                    return factory.invoke("getAssetDataById", [assetId]);
+                },
+
                 getAssetVersionReport() {
                     return factory.invoke("getAssetVersionReport", []);
                 },
