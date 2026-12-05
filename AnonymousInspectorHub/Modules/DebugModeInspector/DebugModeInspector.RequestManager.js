@@ -31,7 +31,11 @@
             this.maxResponseSize =
                 options.maxResponseSize || 128 * 1024;
 
-            this.allowedMethods = new Set(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]);
+            this.allowedMethods = new Set(
+                Array.isArray(options.allowedMethods)
+                    ? options.allowedMethods.map(method => String(method).toUpperCase())
+                    : ["GET", "HEAD", "OPTIONS"]
+            );
 
             this.requestCount = 0;
 
