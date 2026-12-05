@@ -188,14 +188,43 @@
             try { origin = new URL(context.url || context.currentUrl || location.href).origin; }
             catch { return null; }
 
-            const paths = [
-                "HEAD", "config", "packed-refs", "refs/heads/main", "refs/heads/master",
-                "refs/heads/develop", "refs/heads/production", "refs/tags", "description",
-                "info/exclude", "FETCH_HEAD", "objects/info/packs", "logs/HEAD",
-                "logs/refs/heads/main", "logs/refs/heads/master"
-            ];
+            // Preflight: do not enumerate .git descendants until valid root metadata is found.
             const files = [];
             let totalBytes = 0;
+            const checkedPaths = new Set();
+
+            for (const path of ["HEAD", "config"]) {
+                if (this.cancelled) throw new Error("Git repository inspection was cancelled.");
+                checkedPaths.add(path);
+                const file = await this.fetchMetadata(origin, path);
+                if (!file) continue;
+                const remaining = 131072 - totalBytes;
+                file.content = file.content.slice(0, remaining);
+                totalBytes += file.content.length;
+                files.push(file);
+            }
+
+            const rootMetadataFound = files.some(file =>
+                file.path === "HEAD" || file.path === "config"
+            );
+            if (!rootMetadataFound) {
+                this.available = false;
+                return null;
+            }
+
+            const preflightHead = files.find(file => file.path === "HEAD");
+            const preflightHeadInfo = preflightHead ? this.parseHead(preflightHead.content) : null;
+            const paths = [
+                "packed-refs",
+                ...(preflightHeadInfo?.symbolic ? [preflightHeadInfo.ref] : []),
+                "refs/heads/main", "refs/heads/master",
+                "refs/heads/develop", "refs/heads/production", "refs/tags",
+                "description", "info/exclude", "FETCH_HEAD", "objects/info/packs",
+                "logs/HEAD", "logs/refs/heads/main", "logs/refs/heads/master"
+            ].filter((path, index, list) =>
+                !checkedPaths.has(path) && list.indexOf(path) === index
+            );
+
             for (const path of paths) {
                 if (this.cancelled) throw new Error("Git repository inspection was cancelled.");
                 if (totalBytes >= 131072) break;
