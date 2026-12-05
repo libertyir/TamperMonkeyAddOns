@@ -21,6 +21,7 @@
                 /panic:|goroutine \d+ \[running\]/i,
                 /ReferenceError:|TypeError: .* at .*\.js:\d+/i
             ];
+            this.contentAnalyzer = namespace.ResponseContentAnalyzer ? new namespace.ResponseContentAnalyzer() : null;
             this.pathPattern = new RegExp("[A-Z]:[\\\\/](?:inetpub|wwwroot|home|sites|app)[^\\s\"'<>]*|/(?:var/www|home/[^/]+|srv/www|usr/share/nginx|opt/[^/]+|app)/[^\\s\"'<>]*", "i");
         }
 
@@ -68,6 +69,7 @@
                 const body = typeof response.body === "string" ? response.body : "";
                 const matches = this.errorPatterns.map(pattern => body.match(pattern)).filter(Boolean);
                 const physicalPath = body.match(this.pathPattern);
+                if (this.contentAnalyzer) findings.push(...this.contentAnalyzer.analyze(response, { url, source: label }));
                 if (!matches.length && !physicalPath) return;
                 const signature = [response.status, matches[0]?.[0], physicalPath?.[0]].join("|");
                 if (seen.has(signature)) return;
