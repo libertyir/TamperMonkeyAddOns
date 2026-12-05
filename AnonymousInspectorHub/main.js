@@ -14,42 +14,57 @@
     // TAMPERMONKEY API
     // --------------------------------------------------
 
-    const gmAPI = {
-        getValue:
-            typeof GM_getValue === "function"
-                ? GM_getValue
-                : null,
+    // TEMPORARY MEMORY ISOLATION TEST:
+    // AssetManager has its own direct GM bindings in AssetManager.js.
+    // Every other project component receives inert GM stubs.
+    const DIAGNOSTIC_ISOLATION_MODE = true;
 
-        setValue:
-            typeof GM_setValue === "function"
-                ? GM_setValue
-                : null,
+    const gmAPI = DIAGNOSTIC_ISOLATION_MODE
+        ? {
+            getValue: (_key, fallback) => fallback,
+            setValue: () => undefined,
+            deleteValue: () => undefined,
+            listValues: () => [],
+            xmlHttpRequest: null,
+            setClipboard: null,
+            registerMenuCommand: null
+        }
+        : {
+            getValue:
+                typeof GM_getValue === "function"
+                    ? GM_getValue
+                    : null,
 
-        deleteValue:
-            typeof GM_deleteValue === "function"
-                ? GM_deleteValue
-                : null,
+            setValue:
+                typeof GM_setValue === "function"
+                    ? GM_setValue
+                    : null,
 
-        listValues:
-            typeof GM_listValues === "function"
-                ? GM_listValues
-                : null,
+            deleteValue:
+                typeof GM_deleteValue === "function"
+                    ? GM_deleteValue
+                    : null,
 
-        xmlHttpRequest:
-            typeof GM_xmlhttpRequest === "function"
-                ? GM_xmlhttpRequest
-                : null,
+            listValues:
+                typeof GM_listValues === "function"
+                    ? GM_listValues
+                    : null,
 
-        setClipboard:
-            typeof GM_setClipboard === "function"
-                ? GM_setClipboard
-                : null,
+            xmlHttpRequest:
+                typeof GM_xmlhttpRequest === "function"
+                    ? GM_xmlhttpRequest
+                    : null,
 
-        registerMenuCommand:
-            typeof GM_registerMenuCommand === "function"
-                ? GM_registerMenuCommand
-                : null
-    };
+            setClipboard:
+                typeof GM_setClipboard === "function"
+                    ? GM_setClipboard
+                    : null,
+
+            registerMenuCommand:
+                typeof GM_registerMenuCommand === "function"
+                    ? GM_registerMenuCommand
+                    : null
+        };
 
     // --------------------------------------------------
     // IMMEDIATE FLOATING BUTTON
@@ -252,7 +267,22 @@
 
             const instance = await loadKernel();
 
-            return instance.start(...configuredModuleIds);
+            // Diagnostic isolation: initialize the shell only. No modules,
+            // scanners, viewers, providers or module descriptors are loaded.
+            const moduleIds = DIAGNOSTIC_ISOLATION_MODE
+                ? []
+                : configuredModuleIds;
+
+            const result = await instance.start(...moduleIds);
+
+            if (DIAGNOSTIC_ISOLATION_MODE) {
+                console.warn(
+                    "[AIH Diagnostic] Isolation mode active: " +
+                    "only AssetManager has real GM access; all modules are disabled."
+                );
+            }
+
+            return result;
         })();
 
         try {
