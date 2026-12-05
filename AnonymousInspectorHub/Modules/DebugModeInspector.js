@@ -786,8 +786,8 @@
 
                 this.report.vulnerabilityReport =
                     this.vulnerabilityReport;
-                this.report.detectionMode = selection.mode;
-                this.report.selectedPlatforms = selection.platforms;
+                this.report.detectionMode = detectionMode;
+                this.report.selectedPlatforms = platformExecutionOrder.slice();
                 this.report.requestStatistics =
                     this.requestManagerInstance?.getStatistics?.() || null;
                 this.report.dependencyErrors = this.dependencyErrors.slice();
