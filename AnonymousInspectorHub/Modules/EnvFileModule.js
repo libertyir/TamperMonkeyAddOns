@@ -20,18 +20,15 @@
         components: [
             {
                 id: "EnvFile_Scanner",
-                type: "module",
-                path: "EnvFile/EnvFile_Scanner.js"
+                type: "module"
             },
             {
                 id: "EnvFile_Viewer",
-                type: "module",
-                path: "EnvFile/EnvFile_Viewer.js"
+                type: "module"
             },
             {
                 id: "EnvFile_Provider",
-                type: "provider",
-                path: "EnvFile/EnvFile_Provider.js"
+                type: "provider"
             }
         ]
     });
