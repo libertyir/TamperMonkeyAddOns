@@ -6,6 +6,11 @@
     class ErrorSignatureAnalyzer {
         constructor() {
             this.signatures = [
+                { id: "thinkphp-debug-exception", platform: "ThinkPHP", pattern: /think[\\/]exception[\\/](?:ErrorException|Handle|HttpException)|think\\(?:Error|exception\\ErrorException)/i, severity: "high", confidence: 0.97, title: "ThinkPHP detailed exception page exposed" },
+                { id: "thinkphp-stack", platform: "ThinkPHP", pattern: /(?:thinkphp[\\/]library[\\/]think|vendor[\\/]topthink[\\/]framework)[\s\S]{0,400}(?:Stack trace|#\d+|Exception)/i, severity: "high", confidence: 0.94, title: "ThinkPHP framework stack trace exposed" },
+                { id: "thinkphp-debug-config", platform: "ThinkPHP", pattern: /\b(?:APP_DEBUG|SHOW_ERROR_MSG|app_debug)\s*[:=]\s*(?:true|1|on)/i, severity: "medium", confidence: 0.88, title: "ThinkPHP debug configuration appears enabled" },
+                { id: "thinkphp-sql-error", platform: "ThinkPHP", pattern: /(?:think\\db\\|PDOException|SQLSTATE\[[A-Z0-9]+\])/i, severity: "high", confidence: 0.91, title: "ThinkPHP database exception details exposed" },
+                { id: "thinkphp-version", platform: "ThinkPHP", pattern: /ThinkPHP(?:\s+(?:Framework\s*)?)?\s*[vV]?\s*\d+(?:\.\d+){1,2}/i, severity: "medium", confidence: 0.86, title: "ThinkPHP framework version disclosed" },
                 { id: "php-fatal", platform: "PHP", pattern: /PHP Fatal error:|Fatal error:.*(?:\.php|on line \d+)/i, severity: "high", confidence: 0.96, title: "PHP fatal error details exposed" },
                 { id: "php-warning", platform: "PHP", pattern: /PHP Warning:|Warning:.* in .+ on line \d+/i, severity: "medium", confidence: 0.86, title: "PHP warning details exposed" },
                 { id: "php-exception", platform: "PHP", pattern: /Uncaught (?:Error|Exception|Throwable):/i, severity: "high", confidence: 0.94, title: "Uncaught PHP exception exposed" },
