@@ -30,7 +30,7 @@
 
         static confidenceThreshold = 0.65;
 
-        static maxRequests = 20;
+        static maxRequests = 40;
 
         static requestTimeout = 7000;
 
@@ -494,16 +494,22 @@
                         this.evidenceAnalyzer
                 });
 
+                const findings = Array.isArray(output?.findings)
+                    ? output.findings
+                    : [];
+                const confidenceValues = findings
+                    .map(item => Number(item?.confidence))
+                    .filter(Number.isFinite);
+
                 return {
                     platform: platformId,
                     status: "Completed",
-
-                    findings: Array.isArray(output?.findings)
-                        ? output.findings
-                        : [],
-
+                    detected: findings.length > 0,
+                    confidence: confidenceValues.length
+                        ? Math.max(...confidenceValues)
+                        : 0,
+                    findings,
                     metadata: output?.metadata || {},
-
                     error: null
                 };
 
@@ -517,7 +523,10 @@
                 return {
                     platform: platformId,
                     status: "Error",
+                    detected: false,
+                    confidence: 0,
                     findings: [],
+                    metadata: {},
                     error: error.message
                 };
             }
@@ -650,18 +659,45 @@
             // 7. Execute selected platforms
             // ----------------------------------------------
 
-            for (
-                const platformId of
-                selection.platforms
-            ) {
-                const result =
-                    await this.executePlatform(
-                        platformId,
-                        context
-                    );
+            // Passive fingerprints only prioritize execution. They do not
+            // decide which platform inspectors are allowed to run.
+            const platformExecutionOrder = [
+                ...selection.platforms,
+                ...[...this.loadedPlatforms.keys()].filter(
+                    id => !selection.platforms.includes(id)
+                )
+            ];
+
+            for (const platformId of platformExecutionOrder) {
+                const result = await this.executePlatform(
+                    platformId,
+                    context
+                );
+
+                result.metadata = {
+                    ...(result.metadata || {}),
+                    inspectionMode: "full-platform-sweep",
+                    passiveMatch: selection.platforms.includes(platformId)
+                };
 
                 this.results.push(result);
+
+                if (result.detected === true &&
+                    !this.detectedPlatforms.some(item => item.id === platformId)) {
+                    this.detectedPlatforms.push({
+                        id: platformId,
+                        confidence: result.confidence,
+                        evidence: (result.findings || []).map(item => ({
+                            type: "active-platform-finding",
+                            value: item.id || item.type || item.description || platformId
+                        }))
+                    });
+                }
             }
+
+            const detectionMode = selection.platforms.length
+                ? "detected-priority-full-sweep"
+                : "full-platform-sweep";
 
             // ----------------------------------------------
             // 8. Generic diagnostic endpoints
@@ -725,7 +761,7 @@
                     duration:
                         Date.now() - this.scanStartedAt,
 
-                    detectionMode: selection.mode,
+                    detectionMode,
 
                     detectedPlatforms:
                         this.detectedPlatforms,
