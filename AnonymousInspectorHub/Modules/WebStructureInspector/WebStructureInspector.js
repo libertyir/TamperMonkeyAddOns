@@ -16,9 +16,6 @@
             defaultTTL: "always"
         };
 
-        static assetBaseUrl =
-            "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/Modules/WebStructureInspector/";
-
         static dependencies = [
             "WebStructureInspector.ResourceStore.js",
             "WebStructureInspector.ResourceAnalyzer.js",
@@ -72,8 +69,9 @@
         }
 
         async loadDependency(filename) {
-            const url = WebStructureInspector.assetBaseUrl + filename;
-            const source = await Framework.requestText(url);
+            const componentId = String(filename).replace(/\\.js$/i, "");
+            const source = Framework.getAssetText("WebStructureInspectorModule", componentId);
+            const url = "asset://WebStructureInspectorModule::" + componentId;
 
             if (typeof source !== "string" || !source.trim()) {
                 throw new Error("Unable to load dependency: " + filename);
