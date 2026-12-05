@@ -234,19 +234,16 @@
 
         getTextById(assetId) {
             const id = String(assetId || "");
-            if (!this.assetDefinitions.has(id)) return null;
+            if (!this.initialized || !this.assetDefinitions.has(id)) return null;
             return this.assets.has(id) ? this.assets.get(id) : null;
         }
 
-        // Transitional compatibility for bootstrap consumers; removed after migration.
-        getText(path) {
-            const normalized = String(path || "").replace(/^\/+/, "");
-            const asset = this.manifest?.Assets?.find(item => item.path === normalized);
-            return asset ? this.getTextById(asset.id) : this.getTextById(normalized);
+        hasAsset(assetId) {
+            return this.assetDefinitions.has(String(assetId || ""));
         }
 
         async downloadAsset(asset, forceLoad) {
-            const cacheKey = this.getAssetCacheKey(asset.path);
+            const cacheKey = this.getAssetCacheKey(asset.id);
             const cached = await this.readCache(cacheKey);
 
             if (
@@ -417,13 +414,6 @@
             });
 
             return this.initializePromise;
-        }
-
-        getText(path) {
-            const normalized = String(path || "").replace(/^\/+/, "");
-            return this.assets.has(normalized)
-                ? this.assets.get(normalized)
-                : null;
         }
 
         handleRequest(details) {
