@@ -31,7 +31,7 @@
             this.maxResponseSize =
                 options.maxResponseSize || 128 * 1024;
 
-            this.allowedMethods = new Set(["GET"]);
+            this.allowedMethods = new Set(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]);
 
             this.requestCount = 0;
 
@@ -240,7 +240,10 @@
             const normalizedMethod = request.method;
 
             const cacheEnabled =
-                options.cache !== false;
+                options.cache !== false &&
+                options.force !== true &&
+                options.raw !== true &&
+                normalizedMethod === "GET";
 
             if (cacheEnabled) {
                 const cached = this.getCached(
@@ -341,24 +344,51 @@
 
             const headers = {
                 "Accept": "text/html,application/json,text/plain,*/*",
-                "Cache-Control": "no-cache"
+                "Cache-Control": "no-cache",
+                ...(options.headers || {})
             };
 
-            if (method !== "GET") {
-                throw new Error("Only GET requests are supported.");
+            if (method !== "GET" || options.raw === true || options.force === true) {
+                return this.performRawRequest(url, method, timeout, headers, options);
             }
 
-            return this.performGetRequest(
-                url,
-                timeout,
-                headers,
-                options
-            );
+            return this.performGetRequest(url, timeout, headers, options);
         }
 
         // ==================================================
         // GET REQUEST
         // ==================================================
+
+        async performRawRequest(url, method, timeout, headers, options = {}) {
+            const service = this.Framework?.SiteIntelligence;
+            if (!service || typeof service.requestRaw !== "function") {
+                throw new Error("Core raw-request transport is unavailable.");
+            }
+            const response = await service.requestRaw(url.href, {
+                source: "DebugModeInspector.RequestManager",
+                method, headers, body: options.body, timeout,
+                maxResponseSize: this.maxResponseSize
+            });
+            const body = typeof response.body === "string" ? response.body : "";
+            const status = Number(response.status) || 0;
+            return {
+                url: response.url || url.href,
+                finalUrl: response.finalUrl || response.url || url.href,
+                method, status, httpStatus: status,
+                ok: status >= 200 && status < 300,
+                body, size: this.getResponseSize(body),
+                truncated: response.truncated === true,
+                headers: response.headers || {},
+                contentType: response.headers?.["content-type"] || null,
+                redirected: response.redirected === true,
+                responseType: response.responseType || null,
+                semanticStatus: status >= 200 && status < 300 ? "accessible" :
+                    status === 401 || status === 403 ? "forbidden" :
+                    status === 404 ? "not-found" :
+                    status >= 400 ? "http-error" : "network-error",
+                error: status >= 400 ? "HTTP " + status : null
+            };
+        }
 
         async performGetRequest(url, timeout, headers, options = {}) {
             if (!this.Framework?.SiteIntelligence ||
@@ -435,12 +465,13 @@
                 status: httpStatus ?? "accessible",
                 httpStatus,
                 semanticStatus,
-                ok: true,
+                ok: httpStatus === null || httpStatus === undefined ||
+                    (httpStatus >= 200 && httpStatus < 300),
                 body,
                 size,
                 headers: record.headers || {},
                 redirected: false,
-                error: null
+                error: httpStatus >= 400 ? "HTTP " + httpStatus : null
             };
         }
 
@@ -455,8 +486,16 @@
             });
         }
 
-        async head() {
-            throw new Error("HEAD requests are disabled. Use GET through the shared request pipeline.");
+        async head(url, options = {}) {
+            return this.request(url, { ...options, method: "HEAD", raw: true, cache: false });
+        }
+
+        async options(url, options = {}) {
+            return this.request(url, { ...options, method: "OPTIONS", raw: true, cache: false });
+        }
+
+        async send(url, method, options = {}) {
+            return this.request(url, { ...options, method, raw: true, cache: false });
         }
 
         // ==================================================
