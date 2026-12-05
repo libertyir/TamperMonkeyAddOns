@@ -13,6 +13,7 @@
             this.activeInstances = new Map();
             this.descriptors = new Map();
             this.componentOwners = new Map();
+            this.allowedModuleIds = new Set();
             this.providers = new Map();
             this.providerInstances = new Map();
             this.scannerInstances = new Map();
@@ -212,6 +213,10 @@
             return instance;
         }
 
+        setAllowedModuleIds(moduleIds = []) {
+            this.allowedModuleIds = new Set(moduleIds);
+        }
+
         getAssetText(moduleId, componentId) {
             if (!this.assetManager) throw new Error("AssetManager is unavailable.");
             const assetId = this.assetManager.getComponentAssetId(moduleId, componentId);
@@ -230,14 +235,13 @@
             for (const dependency of dependencies) {
                 const ownerId = dependency.moduleId;
                 const componentId = dependency.componentId;
-                const assetId = this.assetManager.getComponentAssetId(ownerId, componentId);
-                if (!assetId) throw new Error("Dependency asset is not declared: " + ownerId + "::" + componentId);
                 if (this.modules.has(componentId) || this.providers.has(componentId)) continue;
-                const source = this.assetManager.getTextById(assetId);
-                if (typeof source !== "string" || !source.trim()) throw new Error("Dependency asset is not cached: " + assetId);
-                this.executeSource(source, "asset://" + assetId);
+                if (!this.allowedModuleIds.has(ownerId)) {
+                    throw new Error("Runtime dependency owner is not enabled: " + ownerId);
+                }
+                await this.load(ownerId);
                 if (!this.modules.has(componentId) && !this.providers.has(componentId)) {
-                    throw new Error("Dependency did not register: " + ownerId + "::" + componentId);
+                    throw new Error("Runtime dependency is not registered in memory: " + ownerId + "::" + componentId);
                 }
             }
 
