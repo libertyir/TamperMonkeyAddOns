@@ -119,12 +119,14 @@
                     throw new Error("Invalid descriptor component: " + id);
                 }
                 this.validateId(component.id);
-                if (this.componentOwners.has(component.id)) {
-                    throw new Error("Component ID is already owned by another module: " + component.id);
+                const runtimeId = this.getComponentRuntimeId(id, component.id);
+                if (this.componentOwners.has(runtimeId)) {
+                    throw new Error("Duplicate component registration: " + runtimeId);
                 }
-                this.componentOwners.set(component.id, id);
+                this.componentOwners.set(runtimeId, id);
                 return Object.freeze({
                     id: component.id,
+                    runtimeId,
                     type: component.type,
                     dependencies: component.dependencies || {}
                 });
@@ -249,8 +251,7 @@
             if (!descriptor) return;
             if (!this.assetManager) throw new Error("ModuleManager requires AssetManager.");
 
-            const dependencies = descriptor.dependencies?.components || [];
-            for (const dependency of dependencies) {
+            for (const dependency of descriptor.dependencies?.components || []) {
                 const ownerId = dependency.moduleId;
                 const componentId = dependency.componentId;
                 const dependencyRuntimeId = this.getComponentRuntimeId(ownerId, componentId);
@@ -270,7 +271,9 @@
                 const assetId = this.assetManager.getComponentAssetId(id, component.id);
                 if (!assetId) throw new Error("Component asset is not declared in AssetManifest: " + id + "::" + component.id);
                 const source = this.assetManager.getTextById(assetId);
-                if (typeof source !== "string" || !source.trim()) throw new Error("Component asset is not cached: " + assetId);
+                if (typeof source !== "string" || !source.trim()) {
+                    throw new Error("Component asset is not cached: " + assetId);
+                }
                 this.executeSource(source, "asset://" + assetId, id);
                 const registered = component.type === "module"
                     ? this.modules.has(component.runtimeId)
@@ -284,29 +287,21 @@
             if (typeof ModuleClass.prototype.scan !== "function") {
                 throw new Error("Scanner does not implement scan(): " + id);
             }
+            const ownerId = this.getComponentOwner(id);
+            const localId = String(id).includes("::") ? String(id).split("::").pop() : String(id);
+            const providerId = ModuleClass.providerId || localId.replace(/_Scanner$/, "_Provider");
+
             if (context.force !== true) {
-                const provider = this.getProvider(
-                    providerId
-                );
-
+                const provider = this.getProvider(providerId, ownerId);
                 if (!provider || typeof provider.shouldScan !== "function") {
-                    throw new Error(
-                        "Scanner provider is missing its scan gate: " +
-                        id.replace(/_Scanner$/, "_Provider")
-                    );
+                    throw new Error("Scanner provider is missing its scan gate: " + providerId);
                 }
-
                 const scope = this.normalizeScope(
-                    context.scope ||
-                    context.directoryUrl ||
+                    context.scope || context.directoryUrl ||
                     this.createDefaultScope(this.getScanPolicy(ModuleClass))
                 );
                 const ttl = await this.getEffectiveTTL(id, ModuleClass);
-                const key = [
-                    "module-result",
-                    id,
-                    encodeURIComponent(scope)
-                ].join(":");
+                const key = ["module-result", id, encodeURIComponent(scope)].join(":");
                 const cachedRecord = await this.Framework.Storage.getMetadata(key);
                 const shouldScan = await provider.shouldScan({
                     scannerId: id,
@@ -316,81 +311,45 @@
                     cachedRecord,
                     force: false
                 });
-
-                if (!shouldScan) {
-                    return cachedRecord.data || null;
-                }
+                if (!shouldScan) return cachedRecord.data || null;
             }
 
             const previous = this.scannerInstances.get(id);
-            if (previous && previous.status === "running") {
-                throw new Error("Scanner is already running: " + id);
-            }
+            if (previous && previous.status === "running") throw new Error("Scanner is already running: " + id);
             if (previous) {
-                if (typeof previous.instance.destroy === "function") {
-                    await previous.instance.destroy();
-                }
+                if (typeof previous.instance.destroy === "function") await previous.instance.destroy();
                 this.scannerInstances.delete(id);
             }
             const instance = new ModuleClass();
             const state = {
-                id,
-                instance,
-                status: "running",
+                id, instance, status: "running",
                 startedAt: new Date().toISOString(),
-                completedAt: null,
-                error: null
+                completedAt: null, error: null
             };
             this.scannerInstances.set(id, state);
             try {
                 const result = await instance.scan(context);
-
-                if (state.status === "stopped") {
-                    return null;
-                }
-
+                if (state.status === "stopped") return null;
                 state.status = "completed";
                 state.completedAt = new Date().toISOString();
-
                 const scope = this.normalizeScope(
-                    context.scope ||
-                    context.directoryUrl ||
-                    result?.directoryUrl ||
-                    this.createDefaultScope(
-                        this.getScanPolicy(ModuleClass)
-                    )
+                    context.scope || context.directoryUrl || result?.directoryUrl ||
+                    this.createDefaultScope(this.getScanPolicy(ModuleClass))
                 );
-
                 if (this.Framework && this.Framework.Storage) {
-                    const key = [
-                        "module-result",
-                        id,
-                        encodeURIComponent(scope)
-                    ].join(":");
-
+                    const key = ["module-result", id, encodeURIComponent(scope)].join(":");
                     const data = result && typeof result === "object"
-                        ? {
-                            ...result,
-                            directoryUrl: result.directoryUrl || scope
-                        }
+                        ? { ...result, directoryUrl: result.directoryUrl || scope }
                         : null;
-
                     await this.Framework.Storage.saveMetadata(key, {
-                        moduleId: id,
-                        scope,
-                        schemaVersion: 1,
-                        createdAt: state.completedAt,
-                        data,
+                        moduleId: id, scope, schemaVersion: 1,
+                        createdAt: state.completedAt, data,
                         unavailable: !data || data.available === false
                     });
                 }
-
                 return result;
             } catch (error) {
-                if (state.status === "stopped") {
-                    return null;
-                }
-
+                if (state.status === "stopped") return null;
                 state.status = "failed";
                 state.error = error.message || String(error);
                 state.completedAt = new Date().toISOString();
@@ -1125,26 +1084,32 @@
         // MODULE LOADING
         // --------------------------------------------------
 
-        async load(id, sourcePath = null) {
+        async load(id) {
             this.validateId(id);
+            if (this.modules.has(id)) return this.modules.get(id);
+            if (this.providers.has(id)) return this.providers.get(id);
+            if (this.loadingPromises.has(id)) return this.loadingPromises.get(id);
 
-            if (this.modules.has(id)) {
-                return this.modules.get(id);
+            if (String(id).includes("::")) {
+                const ownerId = this.getComponentOwner(id) || String(id).split("::", 1)[0];
+                if (!this.allowedModuleIds.has(ownerId)) {
+                    throw new Error("Component owner is not enabled: " + ownerId);
+                }
+                const promise = (async () => {
+                    await this.load(ownerId);
+                    const componentClass = this.modules.get(id) || this.providers.get(id);
+                    if (!componentClass) throw new Error("Component did not register: " + id);
+                    return componentClass;
+                })();
+                this.loadingPromises.set(id, promise);
+                try { return await promise; }
+                finally { this.loadingPromises.delete(id); }
             }
 
-            if (this.loadingPromises.has(id)) {
-                return this.loadingPromises.get(id);
-            }
-
-            const promise = this.loadSource(id, sourcePath);
-
+            const promise = this.loadSource(id);
             this.loadingPromises.set(id, promise);
-
-            try {
-                return await promise;
-            } finally {
-                this.loadingPromises.delete(id);
-            }
+            try { return await promise; }
+            finally { this.loadingPromises.delete(id); }
         }
 
         async loadSource(id) {
@@ -1152,7 +1117,9 @@
             const assetId = this.assetManager.getModuleEntryAssetId(id);
             if (!assetId) throw new Error("Module entry is not declared in AssetManifest: " + id);
             const source = this.assetManager.getTextById(assetId);
-            if (typeof source !== "string" || !source.trim()) throw new Error("Module entry asset is not cached: " + assetId);
+            if (typeof source !== "string" || !source.trim()) {
+                throw new Error("Module entry asset is not cached: " + assetId);
+            }
             this.executeSource(source, "asset://" + assetId, id);
             if (!this.modules.has(id)) throw new Error("Module did not register: " + id);
             await this.loadDescriptorComponents(id);
