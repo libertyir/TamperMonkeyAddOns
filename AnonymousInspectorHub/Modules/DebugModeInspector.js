@@ -59,7 +59,8 @@
             "DebugModeInspector.CVE.NVD.js",
             "DebugModeInspector.CVE.OSV.js",
             "DebugModeInspector.CVE.GitHub.js",
-            "DebugModeInspector.VulnerabilityLookup.js"
+            "DebugModeInspector.VulnerabilityLookup.js",
+            "DebugModeInspector.Diagnostics.js"
         ];
 
         // ==================================================
@@ -82,6 +83,7 @@
             this.reportBuilder = null;
 
             this.vulnerabilityLookup = null;
+            this.diagnosticsScanner = null;
             this.vulnerabilityReport = null;
 
             this.loadedPlatforms = new Map();
@@ -260,6 +262,9 @@
             // ----------------------------------------------
 
             this.vulnerabilityLookup = null;
+            this.diagnosticsScanner = typeof namespace.DiagnosticsScanner === "function"
+                ? new namespace.DiagnosticsScanner()
+                : null;
 
             if (
                 typeof namespace.VulnerabilityLookup === "function"
@@ -283,7 +288,8 @@
                 ["PlatformDetector", this.platformDetector],
                 ["EvidenceAnalyzer", this.evidenceAnalyzer],
                 ["ReportBuilder", this.reportBuilder],
-                ["VulnerabilityLookup", this.vulnerabilityLookup]
+                ["VulnerabilityLookup", this.vulnerabilityLookup],
+                ["DiagnosticsScanner", this.diagnosticsScanner]
             ];
 
             const missing = required
@@ -651,6 +657,25 @@
             }
 
             // ----------------------------------------------
+            // 8. Generic diagnostic endpoints
+            // ----------------------------------------------
+
+            if (this.diagnosticsScanner) {
+                const diagnosticResult = await this.diagnosticsScanner.run({
+                    origin: context.origin,
+                    url: context.url,
+                    requestManager: this.requestManagerInstance
+                });
+                this.results.push({
+                    platform: "Generic Diagnostics",
+                    status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
+                    findings: Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [],
+                    metadata: diagnosticResult?.metadata || {},
+                    error: null
+                });
+            }
+
+            // ----------------------------------------------
             // 8. Vulnerability lookup
             // ----------------------------------------------
 
@@ -711,6 +736,11 @@
 
                 this.report.vulnerabilityReport =
                     this.vulnerabilityReport;
+                this.report.detectionMode = selection.mode;
+                this.report.selectedPlatforms = selection.platforms;
+                this.report.requestStatistics =
+                    this.requestManagerInstance?.getStatistics?.() || null;
+                this.report.dependencyErrors = this.dependencyErrors.slice();
             }
 
             this.scanDuration =
