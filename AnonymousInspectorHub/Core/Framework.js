@@ -875,6 +875,10 @@
                     return factory.invoke("getAssetTextById", [assetId]);
                 },
 
+                getAssetVersionReport() {
+                    return factory.invoke("getAssetVersionReport", []);
+                },
+
                 registerProvider(id, ProviderClass) {
                     return factory.invoke("registerModuleProvider", [id, ProviderClass]);
                 },
