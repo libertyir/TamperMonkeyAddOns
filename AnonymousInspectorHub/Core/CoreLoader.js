@@ -1,86 +1,49 @@
-
 (function (root) {
     "use strict";
 
     class CoreLoader {
         constructor(options = {}) {
-            if (typeof options.requestText !== "function") {
-                throw new Error(
-                    "CoreLoader requires a requestText function."
-                );
+            if (!options.assetManager || typeof options.assetManager.getTextById !== "function") {
+                throw new Error("CoreLoader requires AssetManager.");
             }
-
-            if (typeof options.baseUrl !== "string") {
-                throw new Error(
-                    "CoreLoader requires a baseUrl."
-                );
+            if (typeof options.getStorageAdapterDefinition !== "function") {
+                throw new Error("CoreLoader requires a storage adapter definition provider.");
             }
-
-            if (
-                typeof options.getStorageAdapterDefinition !==
-                "function"
-            ) {
-                throw new Error(
-                    "CoreLoader requires a storage adapter definition provider."
-                );
-            }
-
-            this.requestText = options.requestText;
-            this.baseUrl = options.baseUrl.replace(/\/?$/, "/");
-            this.getStorageAdapterDefinition =
-                options.getStorageAdapterDefinition;
-
-            this.loadedFiles = [];
+            this.assetManager = options.assetManager;
+            this.getStorageAdapterDefinition = options.getStorageAdapterDefinition;
+            this.loadedAssets = [];
             this.loading = false;
             this.loaded = false;
         }
 
-        getFileList() {
-            const files = [
-                "Core/Application.js",
-                "Core/Framework.js",
-                "Core/ModuleManager.js",
-                "Core/ViewerRegistry.js",
-                "Core/ViewerHost.js",
-                "Core/SettingsManager.js",
-                "Core/SiteManager.js",
-                "Core/CryptoManager.js",
-                "Core/StorageManager.js",
-
-                // Site Intelligence
-                "Core/SiteIntelligence/ResourceRepository.js",
-                "Core/SiteIntelligence/ResourceScanner.js",
-                "Core/SiteIntelligence/SiteStructureManager.js",
-                "Core/SiteIntelligence/SiteIntelligenceService.js",
-                "Core/SiteIntelligence/SiteIntelligenceDialog.js",
-
-                // Storage
-                "Storage/StorageAdapter.js"
+        getAssetIds() {
+            const ids = [
+                "Core_Application",
+                "Core_Framework",
+                "Core_ModuleManager",
+                "Core_ViewerRegistry",
+                "Core_ViewerHost",
+                "Core_SettingsManager",
+                "Core_SiteManager",
+                "Core_CryptoManager",
+                "Core_StorageManager",
+                "Core_SiteIntelligence_ResourceRepository",
+                "Core_SiteIntelligence_ResourceScanner",
+                "Core_SiteIntelligence_SiteStructureManager",
+                "Core_SiteIntelligence_SiteIntelligenceService",
+                "Core_SiteIntelligence_SiteIntelligenceDialog",
+                "Storage_StorageAdapter",
+                "Core_UIManager"
             ];
-
-            const adapterDefinition =
-                this.getStorageAdapterDefinition();
-
-            if (
-                !adapterDefinition ||
-                typeof adapterDefinition.path !== "string" ||
-                typeof adapterDefinition.className !== "string"
-            ) {
-                throw new Error(
-                    "Invalid storage adapter definition."
-                );
+            const adapter = this.getStorageAdapterDefinition();
+            if (!adapter || typeof adapter.assetId !== "string") {
+                throw new Error("Invalid storage adapter asset definition.");
             }
-
-            files.push(adapterDefinition.path);
-            files.push("Core/UIManager.js");
-
-            return {
-                files,
-                adapterDefinition
-            };
+            ids.push(adapter.assetId);
+            return { ids, adapter };
         }
 
-        getRequiredComponents(adapterDefinition) {
+        getRequiredComponents(adapter) {
             return [
                 "AnonymousInspectorApplication",
                 "AnonymousInspectorFrameworkFactory",
@@ -92,10 +55,8 @@
                 "AnonymousInspectorCryptoManager",
                 "AnonymousInspectorStorageManager",
                 "AnonymousInspectorStorageAdapter",
-                adapterDefinition.className,
+                adapter.className,
                 "AnonymousInspectorUIManager",
-
-                // Site Intelligence
                 "AnonymousInspectorResourceRepository",
                 "AnonymousInspectorResourceScanner",
                 "AnonymousInspectorSiteStructureManager",
@@ -104,96 +65,44 @@
             ];
         }
 
-        async loadFile(path) {
-            const url = this.baseUrl + path;
-            const source = await this.requestText(url);
-
-            if (
-                typeof source !== "string" ||
-                !source.trim()
-            ) {
-                throw new Error(
-                    "Core file unavailable: " + path
-                );
+        async loadAsset(assetId) {
+            const source = this.assetManager.getTextById(assetId);
+            if (typeof source !== "string" || !source.trim()) {
+                throw new Error("Required core asset is not cached: " + assetId);
             }
-
             try {
-                new Function(
-                    source + "\n//# sourceURL=" + url
-                )();
+                new Function(source + "\n//# sourceURL=asset://" + assetId)();
             } catch (error) {
-                throw new Error(
-                    "Failed to execute core file: " +
-                    path +
-                    " - " +
-                    error.message
-                );
+                throw new Error("Failed to execute core asset " + assetId + ": " + error.message);
             }
-
-            this.loadedFiles.push(path);
+            this.loadedAssets.push(assetId);
         }
 
-        validateComponents(adapterDefinition) {
-            const required =
-                this.getRequiredComponents(adapterDefinition);
-
-            const missing = required.filter(
-                name => typeof root[name] !== "function"
-            );
-
-            if (missing.length) {
-                throw new Error(
-                    "Core components not loaded: " +
-                    missing.join(", ")
-                );
-            }
+        validateComponents(adapter) {
+            const missing = this.getRequiredComponents(adapter).filter(name => typeof root[name] !== "function");
+            if (missing.length) throw new Error("Core components not loaded: " + missing.join(", "));
         }
 
         async load() {
-            if (this.loaded) {
-                return this.getStatus();
-            }
-
-            if (this.loading) {
-                throw new Error(
-                    "CoreLoader is already loading."
-                );
-            }
-
+            if (this.loaded) return this.getStatus();
+            if (this.loading) throw new Error("CoreLoader is already loading.");
             this.loading = true;
-            this.loadedFiles = [];
-
+            this.loadedAssets = [];
             try {
-                const {
-                    files,
-                    adapterDefinition
-                } = this.getFileList();
-
-                for (const path of files) {
-                    await this.loadFile(path);
-                }
-
-                this.validateComponents(adapterDefinition);
-
+                const { ids, adapter } = this.getAssetIds();
+                for (const id of ids) await this.loadAsset(id);
+                this.validateComponents(adapter);
                 this.loaded = true;
-
                 return this.getStatus();
-
             } finally {
                 this.loading = false;
             }
         }
 
         getStatus() {
-            return {
-                loaded: this.loaded,
-                loading: this.loading,
-                loadedFiles: [...this.loadedFiles],
-                totalFiles: this.loadedFiles.length
-            };
+            return { loaded: this.loaded, loading: this.loading, loadedAssets: [...this.loadedAssets], totalAssets: this.loadedAssets.length };
         }
     }
 
     root.AnonymousInspectorCoreLoader = CoreLoader;
-
 })(globalThis);
