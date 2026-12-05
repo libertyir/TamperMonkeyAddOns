@@ -8,7 +8,7 @@
 
     class DiagnosticsScanner {
         constructor(options = {}) {
-            this.maxProbes = options.maxProbes ?? 10;
+            this.maxProbes = options.maxProbes ?? 12;
             this.routes = [
                 {
                     path: "/_debugbar/open",
@@ -111,7 +111,29 @@
             const errors = [];
             let probes = 0;
 
-            for (const route of this.routes.slice(0, this.maxProbes)) {
+            const routes = [
+                ...this.routes,
+                {
+                    path: "/.aih-debug-probe-" + Math.random().toString(36).slice(2, 10),
+                    id: "controlled-error-page-probe",
+                    platform: "Generic",
+                    title: "Controlled nonexistent-route error response",
+                    diagnosticProbe: true,
+                    patterns: [
+                        /Whoops!|Laravel.Exceptions|Ignition.Solutions/i,
+                        /Django Version:|Page not found at|Using the URLconf defined in/i,
+                        /Werkzeug Debugger|Traceback \(most recent call last\)/i,
+                        /Server Error in .*Application|Developer Exception Page|System.Web.HttpException/i,
+                        /PHP (?:Fatal error|Warning|Parse error):|Stack trace:/i,
+                        /Whitelabel Error Page|org.springframework.|java.lang./i,
+                        /at [\w.$]+ \(.*\.js:\d+:\d+\)|ReferenceError:|TypeError:/i,
+                        /ActionController::RoutingError|ActionDispatch::RoutingError/i,
+                        /goroutine \d+ \[running\]|panic:/i
+                    ]
+                }
+            ];
+
+            for (const route of routes.slice(0, this.maxProbes)) {
                 let url;
                 try {
                     url = new URL(route.path, origin).href;
@@ -131,15 +153,18 @@
                     findings.push({
                         id: route.id,
                         platform: route.platform,
-                        type: "diagnostic-endpoint",
-                        classification: "exposed",
-                        confidence: 0.96,
+                        type: route.diagnosticProbe ? "debug-error-disclosure" : "diagnostic-endpoint",
+                        classification: route.diagnosticProbe ? "debug-details-disclosed" : "exposed",
+                        confidence: route.diagnosticProbe ? 0.93 : 0.96,
                         title: route.title,
-                        description: route.title + " is publicly accessible and returned its expected diagnostic signature.",
+                        description: route.diagnosticProbe
+                            ? "A harmless request to a randomized nonexistent route returned framework exception details, indicating verbose error reporting may be enabled."
+                            : route.title + " is publicly accessible and returned its expected diagnostic signature.",
                         value: this.safeSnippet(response.body, match[0]),
                         source: "Bounded same-origin diagnostic route check",
                         url,
-                        severity: "medium"
+                        severity: route.diagnosticProbe ? "high" : "medium",
+                        diagnosticProbe: route.diagnosticProbe === true
                     });
                 } catch (error) {
                     probes++;
