@@ -484,6 +484,24 @@
             return { abort() {} };
         }
 
+        async getVersionReport() {
+            if (!this.manifest) throw new Error("AssetManager manifest is unavailable.");
+            const assets = await Promise.all(this.manifest.Assets.map(async asset => {
+                const cached = await this.readCache(this.getAssetCacheKey(asset.id));
+                return {
+                    id: asset.id,
+                    path: asset.path || asset.url || asset.id,
+                    server: asset.version,
+                    local: typeof cached?.version === "string" ? cached.version : null
+                };
+            }));
+            return {
+                Version: this.manifest.Version,
+                ForceLoad: this.manifest.ForceLoad === true,
+                Assets: assets
+            };
+        }
+
         getStatus() {
             return {
                 version: this.version,
