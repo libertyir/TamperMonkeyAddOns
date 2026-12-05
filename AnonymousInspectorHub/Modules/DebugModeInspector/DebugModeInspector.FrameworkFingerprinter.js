@@ -11,6 +11,7 @@
             const generator = document.querySelector('meta[name="generator" i]')?.getAttribute("content") || "";
             const sample = html + "\n" + text + "\n" + generator;
             const definitions = [
+                { id: "ThinkPHP", version: /ThinkPHP(?:\s+(?:Framework\s*)?)?\s*[vV]?\s*(\d+(?:\.\d+){1,2})/i, marker: /think[\\/]exception[\\/]|vendor[\\/]topthink[\\/]framework|thinkphp[\\/]library[\\/]think|ThinkPHP/i },
                 { id: "Laravel", version: /Laravel Framework\s+v?([\d.]+)/i, marker: /Illuminate\\|Laravel Framework/i },
                 { id: "Django", version: /Django Version:\s*([\d.]+)/i, marker: /csrfmiddlewaretoken|django/i },
                 { id: "PHP", version: /PHP\/([\d.]+)/i, marker: /PHP Version|PHP\/\d/i },
