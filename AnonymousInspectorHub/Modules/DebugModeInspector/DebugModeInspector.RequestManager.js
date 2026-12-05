@@ -410,7 +410,7 @@
                     ok: false,
                     body: "",
                     size: 0,
-                    headers: {},
+                    headers: record.headers || {},
                     redirected: false,
                     semanticStatus: denied ? "forbidden" : "not-found",
                     error: denied ? "Access denied by the target." : "Resource not found."
@@ -432,7 +432,7 @@
                 ok: true,
                 body,
                 size,
-                headers: {},
+                headers: record.headers || {},
                 redirected: false,
                 error: null
             };
