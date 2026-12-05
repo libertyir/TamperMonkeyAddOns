@@ -366,40 +366,77 @@
         // ==================================================
 
         async performGetRequest(url, timeout, headers) {
-            const responseText =
-                await this.Framework.requestText(
-                    url.href
-                );
+            if (!this.Framework?.SiteIntelligence ||
+                typeof this.Framework.SiteIntelligence.scan !== "function") {
+                throw new Error("Core SiteIntelligence scanner is unavailable.");
+            }
 
-            if (responseText === null) {
+            let timer;
+            let scanResult;
+            try {
+                const scanPromise = this.Framework.SiteIntelligence.scan(url.href, {
+                    source: "DebugModeInspector",
+                    force: true,
+                    needContent: true,
+                    validateContent: false,
+                    maxContentSize: this.maxResponseSize
+                });
+                scanResult = await Promise.race([
+                    scanPromise,
+                    new Promise((_, reject) => {
+                        timer = setTimeout(
+                            () => reject(new Error("Request timed out.")),
+                            timeout
+                        );
+                    })
+                ]);
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+
+            if (!scanResult || typeof scanResult !== "object") {
+                throw new Error("Core scanner returned no response record.");
+            }
+
+            const record = scanResult.record || {};
+            const httpStatus = record.httpStatus ?? scanResult.httpStatus ??
+                (typeof scanResult.status === "number" ? scanResult.status : null);
+            const semanticStatus = record.semanticStatus ?? scanResult.semanticStatus ?? null;
+            const normalizedStatus = String(scanResult.status || "").toLowerCase();
+            const denied = httpStatus === 403 || semanticStatus === "forbidden" ||
+                ["forbidden", "access-denied"].includes(normalizedStatus);
+            const missing = httpStatus === 404 || semanticStatus === "not-found" ||
+                normalizedStatus === "not-found";
+
+            if (denied || missing) {
                 return {
                     url: url.href,
                     method: "GET",
-                    status: 404,
+                    status: httpStatus || (denied ? 403 : 404),
                     ok: false,
                     body: "",
                     size: 0,
                     headers: {},
                     redirected: false,
-                    error: "Resource unavailable."
+                    semanticStatus: denied ? "forbidden" : "not-found",
+                    error: denied ? "Access denied by the target." : "Resource not found."
                 };
             }
 
-            if (typeof responseText !== "string") {
-                throw new Error(
-                    "Unexpected response format."
-                );
+            if (!scanResult.contentAvailable || typeof scanResult.content !== "string") {
+                throw new Error("Response content is unavailable; HTTP status was not assumed.");
             }
 
-            const size =
-                this.validateResponseSize(responseText);
-
+            const body = scanResult.content;
+            const size = this.validateResponseSize(body);
             return {
                 url: url.href,
                 method: "GET",
-                status: 200,
+                status: httpStatus ?? "accessible",
+                httpStatus,
+                semanticStatus,
                 ok: true,
-                body: responseText,
+                body,
                 size,
                 headers: {},
                 redirected: false,
