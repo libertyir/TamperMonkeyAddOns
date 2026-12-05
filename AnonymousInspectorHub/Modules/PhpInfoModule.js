@@ -20,18 +20,15 @@
         components: [
             {
                 id: "PhpInfo_Scanner",
-                type: "module",
-                path: "PhpInfo/PhpInfo_Scanner.js"
+                type: "module"
             },
             {
                 id: "PhpInfo_Viewer",
-                type: "module",
-                path: "PhpInfo/PhpInfo_Viewer.js"
+                type: "module"
             },
             {
                 id: "PhpInfo_Provider",
-                type: "provider",
-                path: "PhpInfo/PhpInfo_Provider.js"
+                type: "provider"
             }
         ]
     });
