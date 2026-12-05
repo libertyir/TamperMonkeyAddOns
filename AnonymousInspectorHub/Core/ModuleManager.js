@@ -239,6 +239,9 @@
 
         getAssetText(moduleId, componentId) {
             if (!this.assetManager) throw new Error("AssetManager is unavailable.");
+            if (!this.allowedModuleIds.has(moduleId)) {
+                throw new Error("Asset owner module is not enabled: " + moduleId);
+            }
             const assetId = this.assetManager.getComponentAssetId(moduleId, componentId);
             if (!assetId) throw new Error("Unknown component asset: " + moduleId + "::" + componentId);
             const source = this.assetManager.getTextById(assetId);
