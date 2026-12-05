@@ -184,7 +184,7 @@
                     throw new Error("Asset ownership must define moduleId and componentId together: " + asset.id);
                 }
 
-                if (hasModuleId) {
+                if (hasModuleId && hasComponentId) {
                     const componentKey = asset.moduleId + "::" + asset.componentId;
                     if (componentKeys.has(componentKey)) {
                         throw new Error("Duplicate module component asset mapping: " + componentKey);
