@@ -20,18 +20,15 @@
         components: [
             {
                 id: "ApiDocs_Scanner",
-                type: "module",
-                path: "ApiDocs/ApiDocs_Scanner.js"
+                type: "module"
             },
             {
                 id: "ApiDocs_Viewer",
-                type: "module",
-                path: "ApiDocs/ApiDocs_Viewer.js"
+                type: "module"
             },
             {
                 id: "ApiDocs_Provider",
-                type: "provider",
-                path: "ApiDocs/ApiDocs_Provider.js"
+                type: "provider"
             }
         ]
     });
