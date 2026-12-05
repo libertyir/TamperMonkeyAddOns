@@ -57,33 +57,33 @@
         }
 
         // The environment cannot load itself; this is the one bootstrap request.
-        fetchBootstrapFile(path) {
+        fetchBootstrapFile(assetId) {
             const assetManager = this.assetManager;
 
             if (
                 !assetManager ||
                 !assetManager.initialized ||
-                typeof assetManager.getText !== "function"
+                typeof assetManager.getTextById !== "function"
             ) {
                 return Promise.reject(
                     new Error("AssetManager is not ready.")
                 );
             }
 
-            const source = assetManager.getText(path);
+            const source = assetManager.getTextById(assetId);
 
             if (typeof source !== "string") {
                 return Promise.reject(
-                    new Error("Project asset is not cached: " + path)
+                    new Error("Project asset is not cached: " + assetId)
                 );
             }
 
             return Promise.resolve(source);
         }
 
-        async loadComponent(path, globalName) {
-            const source = await this.fetchBootstrapFile(path);
-            const url = this.baseUrl + path;
+        async loadComponent(assetId, globalName) {
+            const source = await this.fetchBootstrapFile(assetId);
+            const url = "asset://" + assetId;
 
             new Function(source + "\n//# sourceURL=" + url)();
 
@@ -107,26 +107,26 @@
             }
 
             await this.loadComponent(
-                "Core/KernelEnvironment.js",
+                "Core_KernelEnvironment",
                 "AnonymousInspectorKernelEnvironment"
             );
             this.environment =
                 new root.AnonymousInspectorKernelEnvironment(this);
 
             await this.loadComponent(
-                "Core/KernelConfig.js",
+                "Core_KernelConfig",
                 "AnonymousInspectorKernelConfig"
             );
             await this.loadComponent(
-                "Core/SiteInitializer.js",
+                "Core_SiteInitializer",
                 "AnonymousInspectorSiteInitializer"
             );
             await this.loadComponent(
-                "Core/ModuleRunner.js",
+                "Core_ModuleRunner",
                 "AnonymousInspectorModuleRunner"
             );
             await this.loadComponent(
-                "Core/ApplicationStartup.js",
+                "Core_ApplicationStartup",
                 "AnonymousInspectorApplicationStartup"
             );
 
@@ -222,7 +222,7 @@
 
             this.bootstrapPromise = (async () => {
                 await this.loadComponent(
-                    "Core/CoreLoader.js",
+                    "Core_CoreLoader",
                     "AnonymousInspectorCoreLoader"
                 );
 
@@ -236,11 +236,11 @@
                 await this.coreLoader.load();
 
                 await this.loadComponent(
-                    "Core/ServiceFactory.js",
+                    "Core_ServiceFactory",
                     "AnonymousInspectorServiceFactory"
                 );
                 await this.loadComponent(
-                    "Core/ServiceRegistrar.js",
+                    "Core_ServiceRegistrar",
                     "AnonymousInspectorServiceRegistrar"
                 );
 
