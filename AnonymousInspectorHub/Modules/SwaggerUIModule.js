@@ -20,18 +20,15 @@
         components: [
             {
                 id: "SwaggerUI_Scanner",
-                type: "module",
-                path: "SwaggerUI/SwaggerUI_Scanner.js"
+                type: "module"
             },
             {
                 id: "SwaggerUI_Viewer",
-                type: "module",
-                path: "SwaggerUI/SwaggerUI_Viewer.js"
+                type: "module"
             },
             {
                 id: "SwaggerUI_Provider",
-                type: "provider",
-                path: "SwaggerUI/SwaggerUI_Provider.js"
+                type: "provider"
             }
         ]
     });
