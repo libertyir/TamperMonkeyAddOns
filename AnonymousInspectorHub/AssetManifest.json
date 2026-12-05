@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.48",
+    "Version": "1.1.49",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1065,7 +1065,7 @@
         {
             "id": "Settings_GeneralUI",
             "path": "Settings/GeneralUI.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false
         },
