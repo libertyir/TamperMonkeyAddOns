@@ -21,7 +21,7 @@ class ThinkPHP{
  analyzeBody(body,url,status,source){
   if(typeof body!=="string"||!body)return [];
   const sample=body.slice(0,this.maxBodyLength),findings=[],version=sample.match(this.versionPattern);
-  if(version)findings.push({id:"thinkphp-version-disclosure",platform:ThinkPHP.id,type:"framework-version-fingerprint",classification:"exposed",confidence:0.88,severity:"info",title:"ThinkPHP framework version disclosed",description:"The ThinkPHP framework version is present in a public response. It is used for version-aware advisory lookup, not treated as proof of vulnerability.",value:version[1],source,url});
+  if(version)findings.push({id:"thinkphp-version-disclosure",platform:ThinkPHP.id,type:"framework-version-fingerprint",classification:"exposed",confidence:0.88,severity:"info",title:"ThinkPHP framework version disclosed",description:"The ThinkPHP framework version is present in a public response. It is used for version-aware advisory lookup, not treated as proof of vulnerability.",value:version[1],version:version[1],source,url});
   for(const signature of this.signatures){const match=sample.match(signature.regex);if(!match)continue;findings.push({id:signature.id,platform:ThinkPHP.id,type:"thinkphp-debug-disclosure",classification:"exposed",confidence:signature.confidence,severity:signature.severity,title:signature.title,description:signature.description,value:this.safeSnippet(match[0]),source,url,httpStatus:Number(status)||null});}
   if(this.errorAnalyzer)findings.push(...this.errorAnalyzer.analyze({body:sample,status,url},{source,url}).filter(item=>item.platform===ThinkPHP.id));
   return findings;
