@@ -351,7 +351,8 @@
             return this.performGetRequest(
                 url,
                 timeout,
-                headers
+                headers,
+                options
             );
         }
 
@@ -359,7 +360,7 @@
         // GET REQUEST
         // ==================================================
 
-        async performGetRequest(url, timeout, headers) {
+        async performGetRequest(url, timeout, headers, options = {}) {
             if (!this.Framework?.SiteIntelligence ||
                 typeof this.Framework.SiteIntelligence.scan !== "function") {
                 throw new Error("Core SiteIntelligence scanner is unavailable.");
@@ -373,6 +374,7 @@
                     force: true,
                     needContent: true,
                     validateContent: false,
+                    allowErrorContent: options.allowErrorContent === true,
                     maxContentSize: this.maxResponseSize
                 });
                 scanResult = await Promise.race([
@@ -403,14 +405,18 @@
                 normalizedStatus === "not-found";
 
             if (denied || missing) {
+                const errorBody = options.allowErrorContent === true &&
+                    scanResult.contentAvailable && typeof scanResult.content === "string"
+                    ? scanResult.content
+                    : "";
                 return {
                     url: url.href,
                     method: "GET",
                     status: httpStatus || (denied ? 403 : 404),
                     ok: false,
-                    body: "",
-                    size: 0,
-                    headers: record.headers || {},
+                    body: errorBody,
+                    size: this.validateResponseSize(errorBody),
+                    headers: record.headers || scanResult.headers || {},
                     redirected: false,
                     semanticStatus: denied ? "forbidden" : "not-found",
                     error: denied ? "Access denied by the target." : "Resource not found."
