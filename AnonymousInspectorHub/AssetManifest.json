@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.22",
+    "Version": "1.1.23",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -323,7 +323,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_CVE_NVD",
             "path": "Modules/DebugModeInspector/DebugModeInspector.CVE.NVD.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -435,7 +435,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_VulnerabilityLookup",
             "path": "Modules/DebugModeInspector/DebugModeInspector.VulnerabilityLookup.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
