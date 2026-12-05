@@ -56,6 +56,7 @@
             "DebugModeInspector.ReportBuilder.js",
             "DebugModeInspector.ResponseBaseline.js",
             "DebugModeInspector.ErrorSignatureAnalyzer.js",
+            "DebugModeInspector.ResponseContentAnalyzer.js",
             "DebugModeInspector.ExtensionProber.js",
             "DebugModeInspector.FrameworkFingerprinter.js",
             "DebugModeInspector.FrameworkDiagnostics.js",
