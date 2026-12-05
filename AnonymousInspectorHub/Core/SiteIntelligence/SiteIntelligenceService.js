@@ -47,28 +47,21 @@
         // --------------------------------------------------
 
         async initialize(options = {}) {
-            if (this.initialized) {
-                return this;
-            }
-
             if (this.destroyed) {
                 throw new Error(
                     "SiteIntelligenceService has been destroyed."
                 );
             }
 
-            if (this.initializePromise) {
-                return this.initializePromise;
+            // Register the service without hydrating the site's complete
+            // resource repository during the hub's mandatory startup.
+            // Data components are created on the first real API operation.
+            if (options.origin) {
+                this.origin = options.origin;
             }
 
-            this.initializePromise =
-                this.initializeService(options);
-
-            try {
-                return await this.initializePromise;
-            } finally {
-                this.initializePromise = null;
-            }
+            this.registered = true;
+            return this;
         }
 
         async initializeService(options) {
@@ -179,11 +172,31 @@
             }
         }
 
-        ensureInitialized() {
-            if (!this.initialized || this.destroyed) {
+        async ensureInitialized() {
+            if (this.destroyed) {
                 throw new Error(
-                    "SiteIntelligenceService is not initialized."
+                    "SiteIntelligenceService has been destroyed."
                 );
+            }
+
+            if (this.initialized) {
+                return this;
+            }
+
+            if (this.initializePromise) {
+                await this.initializePromise;
+                return this;
+            }
+
+            this.initializePromise = this.initializeService({
+                origin: this.origin
+            });
+
+            try {
+                await this.initializePromise;
+                return this;
+            } finally {
+                this.initializePromise = null;
             }
         }
 
@@ -277,7 +290,7 @@
         // --------------------------------------------------
 
         async discover(url, options = {}) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             try {
                 const record =
@@ -310,7 +323,7 @@
         }
 
         async discoverMany(resources, options = {}) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             if (!Array.isArray(resources)) {
                 throw new Error(
@@ -352,8 +365,6 @@
         }
 
         publishContent(url, content, metadata = {}) {
-            this.ensureInitialized();
-
             if (typeof url !== "string" || typeof content !== "string") {
                 return false;
             }
@@ -396,7 +407,7 @@
         }
 
         async requestRaw(url, options = {}) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
             try {
                 const result = await this.scanner.requestRaw(url, options);
                 this.emit("resource:raw-request", {
@@ -415,7 +426,7 @@
         }
 
         async scan(url, options = {}) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             try {
                 const result =
@@ -457,7 +468,7 @@
         }
 
         async scanMany(urls, options = {}) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             if (!Array.isArray(urls)) {
                 throw new Error(
@@ -582,7 +593,7 @@
             url,
             options = {}
         ) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             if (
                 typeof moduleId !== "string" ||
@@ -631,25 +642,25 @@
         // --------------------------------------------------
 
         async getResource(url) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.repository.get(url);
         }
 
         async getAllResources() {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.repository.getAll();
         }
 
         async hasResource(url) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.repository.has(url);
         }
 
         async isResourceFresh(url, ttl = "7d") {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.repository.isResourceFresh(
                 url,
@@ -663,7 +674,7 @@
         // --------------------------------------------------
 
         async getStructure(options = {}) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             if (options.refresh === true) {
                 await this.structure.refresh();
@@ -673,31 +684,31 @@
         }
 
         async getNode(url) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.structure.getNode(url);
         }
 
         async getChildren(url = "/") {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.structure.getChildren(url);
         }
 
         async getParent(url) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.structure.getParent(url);
         }
 
         async getAncestors(url) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.structure.getAncestors(url);
         }
 
         async getResourcesByStatus(status) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.structure.getResourcesByStatus(
                 status
@@ -705,7 +716,7 @@
         }
 
         async getResourcesBySource(source) {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.structure.getResourcesBySource(
                 source
@@ -713,7 +724,7 @@
         }
 
         async getStatistics() {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             return this.structure.getStatistics();
         }
@@ -723,7 +734,7 @@
         // --------------------------------------------------
 
         async refresh() {
-            this.ensureInitialized();
+            await this.ensureInitialized();
 
             const structure =
                 await this.structure.refresh();
