@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.56",
+    "Version": "1.1.57",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -71,14 +71,14 @@
         {
             "id": "Core_ModuleManager",
             "path": "Core/ModuleManager.js",
-            "version": "1.0.2",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.8",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
