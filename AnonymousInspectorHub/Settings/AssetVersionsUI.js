@@ -127,6 +127,18 @@ class AssetVersionsUI extends Framework.BaseSettings {
                 return { path: asset.path, server: asset.version, local: local || "—", label, color };
             }));
 
+            // Show every mismatch (outdated or missing) first, alphabetically by asset path.
+            // Keep matching assets below them, also alphabetically.
+            rows.sort((a, b) => {
+                const aMismatch = a.local !== a.server;
+                const bMismatch = b.local !== b.server;
+                if (aMismatch !== bMismatch) return aMismatch ? -1 : 1;
+                return a.path.localeCompare(b.path, undefined, {
+                    numeric: true,
+                    sensitivity: "base"
+                });
+            });
+
             const current = rows.filter(row => row.local === row.server).length;
             const outdated = rows.filter(row => row.local !== "—" && row.local !== row.server).length;
             const missing = rows.filter(row => row.local === "—").length;
