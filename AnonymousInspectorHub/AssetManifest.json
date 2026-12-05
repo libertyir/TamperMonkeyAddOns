@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.43",
+    "Version": "1.1.44",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -309,7 +309,7 @@
         {
             "id": "Modules_DebugModeInspector",
             "path": "Modules/DebugModeInspector.js",
-            "version": "1.0.9",
+            "version": "1.0.10",
             "type": "javascript",
             "required": false
         },
@@ -337,7 +337,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_Diagnostics",
             "path": "Modules/DebugModeInspector/DebugModeInspector.Diagnostics.js",
-            "version": "1.0.9",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -407,7 +407,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_PlatformDetector",
             "path": "Modules/DebugModeInspector/DebugModeInspector.PlatformDetector.js",
-            "version": "1.0.5",
+            "version": "1.0.6",
             "type": "javascript",
             "required": false
         },
@@ -435,7 +435,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_VulnerabilityLookup",
             "path": "Modules/DebugModeInspector/DebugModeInspector.VulnerabilityLookup.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false
         },
@@ -1142,7 +1142,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.ErrorSignatureAnalyzer",
             "path": "Modules/DebugModeInspector/DebugModeInspector.ErrorSignatureAnalyzer.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -1156,14 +1156,14 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.FrameworkFingerprinter",
             "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkFingerprinter.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.FrameworkDiagnostics",
             "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkDiagnostics.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         },
@@ -1177,6 +1177,13 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer",
             "path": "Modules/DebugModeInspector/DebugModeInspector.ResponseContentAnalyzer.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Modules_DebugModeInspector_ThinkPHP",
+            "path": "Modules/DebugModeInspector/DebugModeInspector.ThinkPHP.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": false
