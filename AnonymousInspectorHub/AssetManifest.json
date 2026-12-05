@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.23",
+    "Version": "1.1.24",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -309,7 +309,7 @@
         {
             "id": "Modules_DebugModeInspector",
             "path": "Modules/DebugModeInspector.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false
         },
@@ -358,7 +358,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_EvidenceAnalyzer",
             "path": "Modules/DebugModeInspector/DebugModeInspector.EvidenceAnalyzer.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false
         },
@@ -428,7 +428,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector_RequestManager",
             "path": "Modules/DebugModeInspector/DebugModeInspector.RequestManager.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false
         },
