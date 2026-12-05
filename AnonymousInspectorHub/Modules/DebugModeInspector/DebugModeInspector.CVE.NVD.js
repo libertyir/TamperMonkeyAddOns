@@ -19,7 +19,7 @@
 
             const params = new URLSearchParams({
                 keywordSearch: product,
-                resultsPerPage: String(options.limit || 100)
+                resultsPerPage: String(options.resultsPerPage || options.limit || 100)
             });
 
             const url = `${NVD.baseUrl}?${params.toString()}`;
