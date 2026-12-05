@@ -124,6 +124,9 @@
                 registerModuleDescriptor: (id, descriptor) =>
                     moduleManager.registerDescriptor(id, descriptor),
 
+                getAssetText: (moduleId, componentId) =>
+                    moduleManager.getAssetText(moduleId, componentId),
+
                 registerModuleProvider: (id, ProviderClass) =>
                     moduleManager.registerProvider(id, ProviderClass),
 
