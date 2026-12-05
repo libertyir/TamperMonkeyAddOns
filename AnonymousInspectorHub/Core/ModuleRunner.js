@@ -41,17 +41,39 @@
                 );
             }
 
-            const ids = [...new Set(
+            const configuredIds = [...new Set(
                 moduleIds.filter(id => typeof id === "string")
             )];
-
-            // Keep the descriptor set for every later menu refresh, including
-            // refreshes triggered after an individual scanner completes.
-            this.activeDescriptorIds = ids.filter(id => manager.isDescriptor(id));
 
             const disabled = new Set(
                 kernel.kernelConfig.getDisabledModules()
             );
+
+            // Exclude disabled modules before inspecting, loading, restoring,
+            // or resolving any of their Viewer/Provider components.
+            const ids = configuredIds.filter(id => !disabled.has(id));
+
+            this.activeDescriptorIds = [];
+            this.scannerQueue = [];
+            this.nextScannerIndex = 0;
+            this.menuEntries = [];
+
+            // Shell startup must not fetch or execute module source. Module
+            // code is loaded only after an explicit Play action.
+            if (options.loadOnly === true) {
+                kernel.uiManager.refreshMenu();
+                kernel.uiManager.hideProgress();
+                kernel.uiManager.setScanState({ status: "idle" });
+
+                return {
+                    loaded: 0,
+                    failed: 0,
+                    failedLoads: [],
+                    availableModules: [],
+                    scanners: 0,
+                    deferred: ids.length
+                };
+            }
 
             const disabledActiveIds = manager.getActiveIds().filter(
                 id => disabled.has(id)
@@ -92,6 +114,10 @@
             const descriptorIds = new Set(
                 loadedIds.filter(id => manager.isDescriptor(id))
             );
+
+            // Descriptor metadata becomes available only after enabled module
+            // sources are intentionally loaded (Play or explicit execution).
+            this.activeDescriptorIds = [...descriptorIds];
 
             const legacyIds = loadedIds.filter(
                 id => !descriptorIds.has(id)
