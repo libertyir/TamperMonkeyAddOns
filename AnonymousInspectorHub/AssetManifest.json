@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.57",
+    "Version": "1.1.58",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -134,7 +134,7 @@
         {
             "id": "Core_SiteIntelligence_SiteIntelligenceService",
             "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
