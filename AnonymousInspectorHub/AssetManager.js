@@ -232,6 +232,12 @@
             return this.moduleEntryAssetIds.get(String(moduleId || "")) || null;
         }
 
+        getAssetIdsByRole(role) {
+            return [...this.assetDefinitions.values()]
+                .filter(asset => asset.role === role)
+                .map(asset => asset.id);
+        }
+
         getTextById(assetId) {
             const id = String(assetId || "");
             if (!this.initialized || !this.assetDefinitions.has(id)) return null;
