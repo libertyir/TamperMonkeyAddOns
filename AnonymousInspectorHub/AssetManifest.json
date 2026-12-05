@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.17",
+    "Version": "1.1.18",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1108,6 +1108,13 @@
             "id": "Modules_VisualStudioInspector_VisualStudioInspector_Provider",
             "path": "Modules/VisualStudioInspector/VisualStudioInspector_Provider.js",
             "version": "1.0.0",
+            "type": "javascript",
+            "required": false
+        },
+        {
+            "id": "Entry_AnonymousInspectorHubUserScript",
+            "path": "AnonymousInspectorHub.user.js",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false
         }
