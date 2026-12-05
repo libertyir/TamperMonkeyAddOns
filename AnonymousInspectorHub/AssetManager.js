@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.6";
+    const VERSION = "1.0.7";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -29,6 +29,7 @@
             // Runtime content is indexed exclusively by globally unique Asset ID.
             // Physical paths remain private to the manifest/download layer.
             this.assets = new Map();
+            this.assetEncodings = new Map();
             this.assetDefinitions = new Map();
             this.componentAssetIds = new Map();
             this.moduleEntryAssetIds = new Map();
@@ -43,7 +44,7 @@
             };
         }
 
-        request(url, timeout = REQUEST_TIMEOUT, headers = {}) {
+        request(url, timeout = REQUEST_TIMEOUT, headers = {}, responseType = "text") {
             return new Promise((resolve, reject) => {
                 if (!gm.request) {
                     reject(new Error("GM_xmlhttpRequest is unavailable."));
@@ -53,12 +54,12 @@
                 gm.request({
                     method: "GET",
                     url,
-                    responseType: "text",
+                    responseType,
                     timeout,
                     headers,
                     onload: response => {
                         if (response.status >= 200 && response.status < 300) {
-                            resolve(response.responseText);
+                            resolve(responseType === "arraybuffer" ? response.response : response.responseText);
                             return;
                         }
                         reject(new Error("HTTP " + response.status + ": " + url));
@@ -67,6 +68,36 @@
                     ontimeout: () => reject(new Error("Request timed out: " + url))
                 });
             });
+        }
+
+        encodeBinary(buffer) {
+            if (!(buffer instanceof ArrayBuffer)) {
+                throw new Error("Binary asset response is not an ArrayBuffer.");
+            }
+            const bytes = new Uint8Array(buffer);
+            let binary = "";
+            const chunkSize = 0x8000;
+            for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+                binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+            }
+            return btoa(binary);
+        }
+
+        decodeBinary(base64) {
+            const binary = atob(String(base64 || ""));
+            const bytes = new Uint8Array(binary.length);
+            for (let index = 0; index < binary.length; index++) {
+                bytes[index] = binary.charCodeAt(index);
+            }
+            return bytes.buffer;
+        }
+
+        getAssetResponseType(asset) {
+            if (asset.responseType === "arraybuffer" || asset.binary === true) return "arraybuffer";
+            if (["video", "image", "audio", "font", "binary"].includes(String(asset.type || "").toLowerCase())) {
+                return "arraybuffer";
+            }
+            return "text";
         }
 
         async readCache(key) {
@@ -221,6 +252,7 @@
                 id: asset.id,
                 version: asset.version,
                 type: asset.type || null,
+                responseType: this.getAssetResponseType(asset),
                 required: asset.required === true,
                 moduleId: asset.moduleId || null,
                 componentId: asset.componentId || null,
@@ -245,8 +277,25 @@
 
         getTextById(assetId) {
             const id = String(assetId || "");
-            if (!this.initialized || !this.assetDefinitions.has(id)) return null;
+            if (!this.initialized || !this.assetDefinitions.has(id) ||
+                this.assetEncodings.get(id) === "base64") return null;
             return this.assets.has(id) ? this.assets.get(id) : null;
+        }
+
+        getBinaryById(assetId) {
+            const id = String(assetId || "");
+            if (!this.initialized || !this.assetDefinitions.has(id) ||
+                this.assetEncodings.get(id) !== "base64") return null;
+            const encoded = this.assets.get(id);
+            return typeof encoded === "string" ? this.decodeBinary(encoded) : null;
+        }
+
+        getDataById(assetId) {
+            const id = String(assetId || "");
+            if (!this.initialized || !this.assetDefinitions.has(id)) return null;
+            return this.assetEncodings.get(id) === "base64"
+                ? this.getBinaryById(id)
+                : this.getTextById(id);
         }
 
         hasAsset(assetId) {
@@ -264,6 +313,7 @@
                 typeof cached.content === "string"
             ) {
                 this.assets.set(asset.id, cached.content);
+                this.assetEncodings.set(asset.id, cached.encoding === "base64" ? "base64" : "text");
                 this.stats.cacheHits++;
                 return;
             }
@@ -274,7 +324,8 @@
                 (forceLoad ? "&_aih=" + Date.now() : "");
 
             try {
-                const content = await this.request(
+                const responseType = this.getAssetResponseType(asset);
+                const response = await this.request(
                     url,
                     this.manifest.RequestTimeout || REQUEST_TIMEOUT,
                     forceLoad
@@ -283,20 +334,25 @@
                             "Pragma": "no-cache",
                             "Expires": "0"
                         }
-                        : {}
+                        : {},
+                    responseType
                 );
 
-                if (typeof content !== "string") {
-                    throw new Error("Empty asset response.");
-                }
+                const encoding = responseType === "arraybuffer" ? "base64" : "text";
+                const content = responseType === "arraybuffer"
+                    ? this.encodeBinary(response)
+                    : response;
+                if (typeof content !== "string") throw new Error("Empty asset response.");
 
                 this.assets.set(asset.id, content);
+                this.assetEncodings.set(asset.id, encoding);
                 this.stats.downloaded++;
 
                 try {
                     await this.writeCache(cacheKey, {
                         version: asset.version,
                         content,
+                        encoding,
                         savedAt: Date.now()
                     });
                 } catch (cacheError) {
@@ -311,6 +367,7 @@
 
                 if (cached && typeof cached.content === "string") {
                     this.assets.set(asset.id, cached.content);
+                    this.assetEncodings.set(asset.id, cached.encoding === "base64" ? "base64" : "text");
                     console.warn(
                         "[AIH AssetManager] Using previous cached copy:",
                         asset.path,
@@ -449,7 +506,11 @@
                 url.pathname.slice(base.pathname.length)
             );
             const definition = this.manifest?.Assets?.find(item => item.path === path);
-            const content = definition ? this.getTextById(definition.id) : null;
+            const content = definition
+                ? (details.responseType === "arraybuffer"
+                    ? this.getBinaryById(definition.id)
+                    : this.getTextById(definition.id))
+                : null;
 
             const respond = () => {
                 if (typeof details.onload !== "function") return;
@@ -465,10 +526,7 @@
                     return;
                 }
 
-                const isArrayBuffer = details.responseType === "arraybuffer";
-                const response = isArrayBuffer
-                    ? new TextEncoder().encode(content).buffer
-                    : content;
+                const response = content;
 
                 details.onload({
                     status: 200,
