@@ -767,7 +767,7 @@
                         this.detectedPlatforms,
 
                     selectedPlatforms:
-                        selection.platforms,
+                        platformExecutionOrder,
 
                     results: this.results,
 
