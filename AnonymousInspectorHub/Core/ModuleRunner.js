@@ -601,54 +601,6 @@
 
                     const scopes = await manager.getModuleScopes(scannerId, ScannerClass);
 
-                    // TEMPORARY DIAGNOSTIC: keep Git Repository Inspector
-                    // visible even when no successful scanner result exists.
-                    // This isolates menu rendering from scan/result eligibility.
-                    if (component.id === "GitRepositoryInspector_Viewer") {
-                        const scopeInfo = scopes[0] || {
-                            scope: location.origin + "/",
-                            context: {}
-                        };
-                        const cacheKey = scannerId + "::" + scopeInfo.scope;
-                        const freshResult = this.freshScannerResults.get(cacheKey) || null;
-                        const cached = freshResult ? null : await this.getCachedScannerResult(
-                            scannerId,
-                            scopeInfo.scope,
-                            await manager.getEffectiveTTL(scannerId, ScannerClass),
-                            manager,
-                            { allowExpired: true }
-                        );
-                        const context = {
-                            ...scopeInfo.context,
-                            url: location.href,
-                            currentUrl: location.href,
-                            origin: location.origin,
-                            scope: scopeInfo.scope,
-                            directoryUrl: scopeInfo.scope,
-                            result: freshResult || cached?.data || null
-                        };
-                        const metadata = typeof ViewerClass.getMetadata === "function"
-                            ? ViewerClass.getMetadata()
-                            : {
-                                id: component.id,
-                                title: ViewerClass.title || component.id,
-                                description: ViewerClass.description || "",
-                                icon: ViewerClass.icon || null
-                            };
-                        entries.push({
-                            id: component.id,
-                            getMetadata: () => metadata,
-                            open: async () => {
-                                const opened = await this.kernel.viewerHost.open(
-                                    component.id,
-                                    context
-                                );
-                                return opened.instance;
-                            }
-                        });
-                        continue;
-                    }
-
                     const ttl = await manager.getEffectiveTTL(scannerId, ScannerClass);
 
                     for (const scopeInfo of scopes) {
