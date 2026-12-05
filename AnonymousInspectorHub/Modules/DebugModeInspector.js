@@ -1221,7 +1221,7 @@
             routeSection.appendChild(this.createElement("div","aih-report-sub","A responding route is not sufficient to identify a framework. Confirmation requires independent framework-specific evidence."));
             root.appendChild(routeSection);
 
-            const pathItems=unique.filter(item=>item.type==="response-content-path-disclosure"||/path|route|endpoint|stack.trace|source.location/i.test(String(item.type||""))||Array.isArray(item.candidates));
+            const pathItems=unique.filter(item=>!routeSignals.includes(item)&&(item.type==="response-content-path-disclosure"||/path|endpoint|stack.trace|source.location/i.test(String(item.type||""))||Array.isArray(item.candidates)));
             const otherItems=unique.filter(item=>!pathItems.includes(item)&&!routeSignals.includes(item)&&item.type!=="extension-response-behavior"&&!serverItems.includes(item));
             const evidenceSection=this.createElement("section","aih-report-section");
             evidenceSection.appendChild(this.createElement("h4","","🔎 Exposed paths and diagnostic findings"));
@@ -1288,7 +1288,7 @@
             addContext("Response URL",finding.url);
             addContext("Request method",finding.method||(finding.type==="framework-diagnostic-route"?"HEAD":null));
             addContext("Test / probe",finding.probe||(finding.type==="framework-diagnostic-route"?"Conventional route metadata check":null));
-            addContext("HTTP status",finding.httpStatus||finding.value==="HTTP 200"?"HTTP 200":finding.value);
+            addContext("HTTP status",finding.httpStatus?"HTTP "+finding.httpStatus:(finding.type==="framework-diagnostic-route"?finding.value:null));
             addContext("Evidence source",finding.source);
             if(finding.responseHeaders) {
                 const headers=finding.responseHeaders;
