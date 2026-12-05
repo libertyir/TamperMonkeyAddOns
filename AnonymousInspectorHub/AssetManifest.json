@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.37",
+    "Version": "1.1.38",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -120,7 +120,7 @@
         {
             "id": "Core_SiteIntelligence_ResourceScanner",
             "path": "Core/SiteIntelligence/ResourceScanner.js",
-            "version": "1.0.9",
+            "version": "1.0.10",
             "type": "javascript",
             "required": true
         },
@@ -1044,7 +1044,7 @@
         {
             "id": "Settings_AssetVersionsUI",
             "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "type": "javascript",
             "required": false
         },
@@ -1072,7 +1072,7 @@
         {
             "id": "Settings_manifest",
             "path": "Settings/manifest.json",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "json",
             "required": true
         },
@@ -1124,6 +1124,13 @@
             "version": "1.0.0",
             "type": "javascript",
             "required": true
+        },
+        {
+            "id": "Settings_RequestLogsUI",
+            "path": "Settings/RequestLogsUI.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false
         }
     ]
 }
