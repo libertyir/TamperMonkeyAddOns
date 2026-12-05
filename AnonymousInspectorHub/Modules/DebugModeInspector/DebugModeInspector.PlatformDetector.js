@@ -19,6 +19,13 @@
         static signatures = {
 
             DotNet: {
+                headers: [
+                    { name: "x-powered-by", pattern: /asp\.net/i, weight: 0.68 },
+                    { name: "x-aspnet-version", pattern: /.+/i, weight: 0.68 },
+                    { name: "x-aspnetmvc-version", pattern: /.+/i, weight: 0.68 },
+                    { name: "server", pattern: /microsoft-iis|kestrel/i, weight: 0.58 },
+                    { name: "set-cookie", pattern: /(?:^|[,; ])(?:\.aspnet|asp\.net_sessionid)/i, weight: 0.45 }
+                ],
                 patterns: [
                     /ASP\.NET/i,
                     /Microsoft\.AspNetCore/i,
@@ -44,6 +51,10 @@
             },
 
             Laravel: {
+                headers: [
+                    { name: "set-cookie", pattern: /(?:^|[,; ])laravel_session=/i, weight: 0.5 },
+                    { name: "x-powered-by", pattern: /laravel/i, weight: 0.68 }
+                ],
                 patterns: [
                     /Laravel/i,
                     /Illuminate\\[A-Z]/,
@@ -63,6 +74,10 @@
             },
 
             Django: {
+                headers: [
+                    { name: "set-cookie", pattern: /(?:^|[,; ])csrftoken=/i, weight: 0.45 },
+                    { name: "x-powered-by", pattern: /django/i, weight: 0.68 }
+                ],
                 patterns: [
                     /Django Version:/i,
                     /Request Method:/i,
@@ -81,6 +96,10 @@
             },
 
             PHP: {
+                headers: [
+                    { name: "x-powered-by", pattern: /^php(?:\/|$|\s)/i, weight: 0.68 },
+                    { name: "x-php-version", pattern: /.+/i, weight: 0.68 }
+                ],
                 patterns: [
                     /PHP Fatal error:/i,
                     /PHP Parse error:/i,
@@ -100,6 +119,13 @@
             },
 
             WordPress: {
+                headers: [
+                    { name: "x-powered-by", pattern: /wordpress/i, weight: 0.68 },
+                    { name: "x-generator", pattern: /wordpress/i, weight: 0.68 },
+                    { name: "link", pattern: /api\.w\.org/i, weight: 0.68 },
+                    { name: "x-pingback", pattern: /xmlrpc\.php/i, weight: 0.58 },
+                    { name: "set-cookie", pattern: /(?:^|[,; ])(?:wordpress_logged_in_|wp-settings-)/i, weight: 0.55 }
+                ],
                 patterns: [
                     /wp-content/i,
                     /wp-includes/i,
@@ -122,6 +148,10 @@
             },
 
             Flask: {
+                headers: [
+                    { name: "server", pattern: /werkzeug/i, weight: 0.68 },
+                    { name: "x-powered-by", pattern: /flask|werkzeug/i, weight: 0.68 }
+                ],
                 patterns: [
                     /Werkzeug Debugger/i,
                     /This is the Werkzeug interactive debugger/i,
@@ -136,6 +166,11 @@
             },
 
             Node: {
+                headers: [
+                    { name: "x-powered-by", pattern: /express|node\.js/i, weight: 0.68 },
+                    { name: "server", pattern: /node(?:\.js)?|express/i, weight: 0.58 },
+                    { name: "set-cookie", pattern: /(?:^|[,; ])connect\.sid=/i, weight: 0.45 }
+                ],
                 patterns: [
                     /node_modules\//i,
                     /Express/i,
@@ -152,6 +187,11 @@
             },
 
             Java: {
+                headers: [
+                    { name: "x-powered-by", pattern: /servlet|spring/i, weight: 0.68 },
+                    { name: "server", pattern: /tomcat|jetty|undertow/i, weight: 0.58 },
+                    { name: "set-cookie", pattern: /(?:^|[,; ])jsessionid=/i, weight: 0.45 }
+                ],
                 patterns: [
                     /Whitelabel Error Page/i,
                     /org\.springframework\./i,
@@ -172,6 +212,10 @@
             },
 
             Rails: {
+                headers: [
+                    { name: "x-powered-by", pattern: /phusion passenger|rails/i, weight: 0.68 },
+                    { name: "set-cookie", pattern: /(?:^|[,; ])_.*_session=/i, weight: 0.45 }
+                ],
                 patterns: [
                     /ActionController::/i,
                     /ActiveRecord::/i,
@@ -190,6 +234,10 @@
             },
 
             Go: {
+                headers: [
+                    { name: "server", pattern: /^go(?:\s|$)/i, weight: 0.58 },
+                    { name: "x-powered-by", pattern: /golang/i, weight: 0.68 }
+                ],
                 patterns: [
                     /goroutine \d+ \[/i,
                     /panic:/i,
@@ -212,7 +260,8 @@
             pattern: 0.12,
             path: 0.10,
             global: 0.08,
-            generator: 0.25
+            generator: 0.25,
+            header: 0.32
         };
 
         static minimumConfidence = 0.15;
@@ -410,6 +459,26 @@
         }
 
         // ==================================================
+        // RESPONSE HEADER MATCHING
+        // ==================================================
+
+        matchHeaders(headers, signatures) {
+            const matches = [];
+            if (!headers || typeof headers !== "object") return matches;
+            for (const signature of signatures || []) {
+                const value = headers[String(signature.name).toLowerCase()];
+                if (typeof value === "string" && signature.pattern.test(value)) {
+                    matches.push({
+                        type: "header",
+                        weight: signature.weight || PlatformDetector.weights.header,
+                        value: signature.name.toLowerCase() + ": " + value.slice(0, 180)
+                    });
+                }
+            }
+            return matches;
+        }
+
+        // ==================================================
         // CONFIDENCE CALCULATION
         // ==================================================
 
@@ -426,7 +495,7 @@
             const types = new Set();
 
             for (const item of evidence) {
-                score += weights[item.type] || 0;
+                score += Number.isFinite(item.weight) ? item.weight : (weights[item.type] || 0);
                 types.add(item.type);
             }
 
@@ -478,6 +547,10 @@
             context
         ) {
             const evidence = [];
+
+            evidence.push(
+                ...this.matchHeaders(context.headers, signature.headers || [])
+            );
 
             evidence.push(
                 ...this.matchPatterns(
@@ -542,13 +615,26 @@
             const html = this.getPageHTML().slice(0, 1000000);
 
             const generator = this.getGenerator();
-
             const paths = this.getResourceUrls();
+            let headers = {};
+
+            if (context.requestManager && typeof context.requestManager.get === "function") {
+                try {
+                    const response = await context.requestManager.get(
+                        context.origin || location.href,
+                        { cache: false }
+                    );
+                    headers = response?.headers || {};
+                } catch (error) {
+                    console.debug("[DebugModeInspector] Response-header fingerprint unavailable:", error.message);
+                }
+            }
 
             const detectionContext = {
                 text: text + "\n" + html,
                 generator,
-                paths
+                paths,
+                headers
             };
 
             const results = [];
