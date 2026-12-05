@@ -867,6 +867,10 @@
                     return factory.invoke("registerModuleDescriptor", [id, descriptor]);
                 },
 
+                getAssetText(moduleId, componentId) {
+                    return factory.invoke("getAssetText", [moduleId, componentId]);
+                },
+
                 registerProvider(id, ProviderClass) {
                     return factory.invoke("registerModuleProvider", [id, ProviderClass]);
                 },
