@@ -211,6 +211,15 @@
             return instance;
         }
 
+        getAssetText(moduleId, componentId) {
+            if (!this.assetManager) throw new Error("AssetManager is unavailable.");
+            const assetId = this.assetManager.getComponentAssetId(moduleId, componentId);
+            if (!assetId) throw new Error("Unknown component asset: " + moduleId + "::" + componentId);
+            const source = this.assetManager.getTextById(assetId);
+            if (typeof source !== "string") throw new Error("Component asset is not cached: " + assetId);
+            return source;
+        }
+
         async loadDescriptorComponents(id) {
             const descriptor = this.descriptors.get(id);
             if (!descriptor) return;
