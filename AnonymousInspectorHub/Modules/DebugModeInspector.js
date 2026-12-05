@@ -391,8 +391,8 @@
                     DebugModeInspector.maxResponseSize,
 
                 allowedMethods: [
-                    "GET",
-                    ]
+                    "GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"
+                ]
             });
         }
 
