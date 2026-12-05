@@ -67,11 +67,18 @@
                     patterns: [/Apache Server Information|Server Settings|Loaded Modules/is]
                 },
                 {
-                    path: "/actuator/health",
-                    id: "spring-actuator-health",
+                    path: "/actuator/env",
+                    id: "spring-actuator-env",
                     platform: "Spring",
-                    title: "Spring Boot Actuator health endpoint",
-                    patterns: [/\{"status"\s*:\s*"(?:UP|DOWN|OUT_OF_SERVICE|UNKNOWN)"/i]
+                    title: "Spring Boot Actuator environment endpoint",
+                    patterns: [/propertySources|activeProfiles|configurationProperties/is]
+                },
+                {
+                    path: "/actuator/configprops",
+                    id: "spring-actuator-configprops",
+                    platform: "Spring",
+                    title: "Spring Boot Actuator configuration properties",
+                    patterns: [/contexts.*beans|configurationProperties|prefix.*properties/is]
                 },
                 {
                     path: "/__debug__",
