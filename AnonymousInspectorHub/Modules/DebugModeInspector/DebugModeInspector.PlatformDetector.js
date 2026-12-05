@@ -540,9 +540,9 @@
         // ==================================================
 
         async detect(context = {}) {
-            const text = this.getPageText();
+            const text = this.getPageText().slice(0, 500000);
 
-            const html = this.getPageHTML();
+            const html = this.getPageHTML().slice(0, 1000000);
 
             const generator = this.getGenerator();
 
