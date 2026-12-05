@@ -477,6 +477,13 @@
                     );
                 },
 
+                requestRaw(url, options = {}) {
+                    return factory.invoke(
+                        "siteIntelligenceRequestRaw",
+                        [url, options]
+                    );
+                },
+
                 async fetch(url, requestOptions = {}) {
                     const method = String(requestOptions.method || "GET").toUpperCase();
                     if (method !== "GET") {
