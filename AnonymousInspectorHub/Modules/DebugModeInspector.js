@@ -46,7 +46,8 @@
             "Node",
             "Java",
             "Rails",
-            "Go"
+            "Go",
+            "ThinkPHP"
         ];
 
         static sharedDependencies = [
