@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Anonymous Inspector Hub
 // @namespace    https://github.com/libertyir/TamperMonkeyAddOns
-// @version      1.1.6
+// @version      1.1.7
 // @description  Modular exposure inspectors for public web directories
 // @author       libertyir
 // @homepageURL  https://github.com/libertyir/TamperMonkeyAddOns
@@ -45,36 +45,8 @@
         return;
     }
 
-    AnonymousInspector(
-        "DS_StoreModule", 
-        "GitConfigModule",
-        "GitRepositoryInspectorModule",
-        "VisualStudioInspectorModule",
-        "PhpInfoModule",
-        "EnvFileModule",
-        "WebStructureInspectorModule",
-        "ApiAnalyzerModule",
-
-        "DebugModeInspector",
-        "SwaggerUIModule",
-        "OpenAPIModule",
-        "ApiDocsModule",
-        "ApachiServerStatusModule",
-        "DirectoryBrowsingModule",
-        "GraphQLModule",
-
-        "CommonTestFilesModule",
-        "SensitiveDataInspectorModule",
-        "RedocModule",
-        "ScalarModule",
-        "ServerInfoModule",
-        "StatusModule",
-        "MetricsModule",
-        "HealthCheckModule",
-        "AdminPanelModule",
-        "PlainTextViewerModule",
-        "ImageFileViewerModule",
-        "JavaScriptViewerModule"
-    );
-
+    // Diagnostic mode: load the core shell only.
+    // Optional modules remain downloaded/cached by AssetManager and are
+    // loaded by ModuleManager only when explicitly requested.
+    AnonymousInspector();
 })();
