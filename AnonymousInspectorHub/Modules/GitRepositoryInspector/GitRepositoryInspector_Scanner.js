@@ -52,24 +52,54 @@
                 });
         }
 
-        async requestText(url, maxContentSize = 100000) {
+        async requestResult(url, maxContentSize = 100000) {
             if (this.cancelled) throw new Error("Inspection cancelled");
             try {
-                const result = await Framework.SiteIntelligence.scan(url, {
+                return await Framework.SiteIntelligence.scan(url, {
                     source: "GitRepositoryInspector_Scanner",
                     force: true,
                     needContent: true,
                     validateContent: false,
                     maxContentSize
                 });
-                const httpStatus = result?.record?.httpStatus ?? result?.httpStatus ??
-                    (typeof result?.status === "number" ? result.status : null);
-                if (!result || (httpStatus !== null && httpStatus !== 200) ||
-                    !result.contentAvailable || typeof result.content !== "string") return null;
-                return result.content;
             } catch (error) {
                 return null;
             }
+        }
+
+        async requestText(url, maxContentSize = 100000) {
+            const result = await this.requestResult(url, maxContentSize);
+            const httpStatus = result?.record?.httpStatus ?? result?.httpStatus ??
+                (typeof result?.status === "number" ? result.status : null);
+            if (!result || (httpStatus !== null && httpStatus !== 200) ||
+                !result.contentAvailable || typeof result.content !== "string") return null;
+            return result.content;
+        }
+
+        async probeGitDirectory(origin) {
+            const url = new URL("/.git/", origin).href;
+            const result = await this.requestResult(url, 16384);
+            if (!result) return { exists: false, reason: "no-response" };
+            const httpStatus = result?.record?.httpStatus ?? result?.httpStatus ??
+                (typeof result?.status === "number" ? result.status : null);
+            const semanticStatus = result?.record?.semanticStatus ?? result?.semanticStatus;
+            const status = result?.status;
+            if (httpStatus === 404 || semanticStatus === "not-found" || status === "not-found") {
+                return { exists: false, reason: "not-found" };
+            }
+            if (httpStatus === 403 || semanticStatus === "forbidden" ||
+                status === "access-denied" || status === "forbidden") {
+                return { exists: true, restricted: true, url };
+            }
+            if (httpStatus === 200 || status === "accessible" || result?.contentAvailable === true) {
+                const content = typeof result.content === "string" ? result.content : "";
+                if (/\b(?:404|403)\s+(?:not found|forbidden)|page not found|access denied/i.test(content) &&
+                    !/Index of \/\.git|directory listing/i.test(content)) {
+                    return { exists: false, reason: "error-page" };
+                }
+                return { exists: true, restricted: false, url };
+            }
+            return { exists: false, reason: "unconfirmed" };
         }
 
         async fetchMetadata(origin, path) {
@@ -188,42 +218,23 @@
             try { origin = new URL(context.url || context.currentUrl || location.href).origin; }
             catch { return null; }
 
-            // Preflight: do not enumerate .git descendants until valid root metadata is found.
-            const files = [];
-            let totalBytes = 0;
-            const checkedPaths = new Set();
-
-            for (const path of ["HEAD", "config"]) {
-                if (this.cancelled) throw new Error("Git repository inspection was cancelled.");
-                checkedPaths.add(path);
-                const file = await this.fetchMetadata(origin, path);
-                if (!file) continue;
-                const remaining = 131072 - totalBytes;
-                file.content = file.content.slice(0, remaining);
-                totalBytes += file.content.length;
-                files.push(file);
-            }
-
-            const rootMetadataFound = files.some(file =>
-                file.path === "HEAD" || file.path === "config"
-            );
-            if (!rootMetadataFound) {
+            // Probe the .git directory itself before requesting any descendants.
+            const directoryProbe = await this.probeGitDirectory(origin);
+            if (!directoryProbe.exists) {
                 this.available = false;
                 return null;
             }
 
-            const preflightHead = files.find(file => file.path === "HEAD");
-            const preflightHeadInfo = preflightHead ? this.parseHead(preflightHead.content) : null;
+            const files = [];
+            let totalBytes = 0;
             const paths = [
-                "packed-refs",
-                ...(preflightHeadInfo?.symbolic ? [preflightHeadInfo.ref] : []),
+                "HEAD", "config", "packed-refs",
                 "refs/heads/main", "refs/heads/master",
-                "refs/heads/develop", "refs/heads/production", "refs/tags",
-                "description", "info/exclude", "FETCH_HEAD", "objects/info/packs",
-                "logs/HEAD", "logs/refs/heads/main", "logs/refs/heads/master"
-            ].filter((path, index, list) =>
-                !checkedPaths.has(path) && list.indexOf(path) === index
-            );
+                "refs/heads/develop", "refs/heads/production",
+                "description", "info/exclude", "FETCH_HEAD",
+                "objects/info/packs", "logs/HEAD",
+                "logs/refs/heads/main", "logs/refs/heads/master"
+            ];
 
             for (const path of paths) {
                 if (this.cancelled) throw new Error("Git repository inspection was cancelled.");
@@ -234,6 +245,20 @@
                 file.content = file.content.slice(0, remaining);
                 totalBytes += file.content.length;
                 files.push(file);
+            }
+
+            // If HEAD points to a non-standard branch, inspect that exact ref too.
+            const initialHead = files.find(file => file.path === "HEAD");
+            const initialHeadInfo = initialHead ? this.parseHead(initialHead.content) : null;
+            if (initialHeadInfo?.symbolic && !files.some(file => file.path === initialHeadInfo.ref) &&
+                totalBytes < 131072) {
+                const file = await this.fetchMetadata(origin, initialHeadInfo.ref);
+                if (file) {
+                    const remaining = 131072 - totalBytes;
+                    file.content = file.content.slice(0, remaining);
+                    totalBytes += file.content.length;
+                    files.push(file);
+                }
             }
 
             const headFile = files.find(file => file.path === "HEAD");
