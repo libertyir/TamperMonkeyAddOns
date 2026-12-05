@@ -109,7 +109,8 @@
                                 fileSize: this.result.fileSize,
                                 records: this.result.records
                             }
-                        }
+                        },
+                        "DS_StoreModule"
                     );
 
                     crawlerStatus.textContent = result
