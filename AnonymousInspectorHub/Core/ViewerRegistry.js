@@ -44,7 +44,10 @@
             return this.getCandidates().filter(viewer => {
                 const providerId = viewer.ModuleClass.providerId;
                 if (typeof providerId !== "string" || !providerId.trim()) return false;
-                const provider = this.moduleManager.getProvider(providerId);
+                const provider = this.moduleManager.getProvider(
+                    providerId,
+                    this.moduleManager.getComponentOwner(viewer.id)
+                );
                 if (!provider || typeof provider.matchesResource !== "function") return false;
                 try {
                     return provider.matchesResource(resource) === true;
