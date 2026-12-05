@@ -20,18 +20,15 @@
         components: [
             {
                 id: "Redoc_Scanner",
-                type: "module",
-                path: "Redoc/Redoc_Scanner.js"
+                type: "module"
             },
             {
                 id: "Redoc_Viewer",
-                type: "module",
-                path: "Redoc/Redoc_Viewer.js"
+                type: "module"
             },
             {
                 id: "Redoc_Provider",
-                type: "provider",
-                path: "Redoc/Redoc_Provider.js"
+                type: "provider"
             }
         ]
     });
