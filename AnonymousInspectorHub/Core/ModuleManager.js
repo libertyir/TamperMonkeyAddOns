@@ -14,6 +14,7 @@
             this.descriptors = new Map();
             this.componentOwners = new Map();
             this.allowedModuleIds = new Set();
+            this.currentRegistrationOwner = null;
             this.providers = new Map();
             this.providerInstances = new Map();
             this.scannerInstances = new Map();
@@ -43,7 +44,7 @@
         validateId(id) {
             if (
                 typeof id !== "string" ||
-                !/^[a-zA-Z0-9_-]+$/.test(id)
+                !/^[a-zA-Z0-9_-]+(?:::[a-zA-Z0-9_.-]+)?$/.test(id)
             ) {
                 throw new Error("Invalid module ID.");
             }
@@ -68,12 +69,22 @@
         // MODULE REGISTRATION
         // --------------------------------------------------
 
+        getComponentRuntimeId(moduleId, componentId) {
+            return String(moduleId) + "::" + String(componentId);
+        }
+
+        getComponentOwner(runtimeId) {
+            return this.componentOwners.get(String(runtimeId || "")) || null;
+        }
+
         register(id, ModuleClass) {
             this.validateId(id);
             this.validateModuleClass(ModuleClass);
-
-            this.modules.set(id, ModuleClass);
-
+            const ownerId = this.currentRegistrationOwner;
+            const key = ownerId && ownerId !== id
+                ? this.getComponentRuntimeId(ownerId, id)
+                : id;
+            this.modules.set(key, ModuleClass);
             return ModuleClass;
         }
 
@@ -131,18 +142,25 @@
             if (typeof ProviderClass !== "function") {
                 throw new Error("Invalid provider class: " + id);
             }
-            this.providers.set(id, ProviderClass);
-            this.providerInstances.delete(id);
+            const ownerId = this.currentRegistrationOwner;
+            const key = ownerId && ownerId !== id
+                ? this.getComponentRuntimeId(ownerId, id)
+                : id;
+            this.providers.set(key, ProviderClass);
+            this.providerInstances.delete(key);
             return ProviderClass;
         }
 
-        getProvider(id) {
-            const ProviderClass = this.providers.get(id);
+        getProvider(id, ownerModuleId = null) {
+            const key = ownerModuleId
+                ? this.getComponentRuntimeId(ownerModuleId, id)
+                : id;
+            const ProviderClass = this.providers.get(key);
             if (!ProviderClass) return null;
-            if (!this.providerInstances.has(id)) {
-                this.providerInstances.set(id, new ProviderClass());
+            if (!this.providerInstances.has(key)) {
+                this.providerInstances.set(key, new ProviderClass());
             }
-            return this.providerInstances.get(id);
+            return this.providerInstances.get(key);
         }
 
         async initializeFromProvider(id, context = {}) {
@@ -161,7 +179,7 @@
                 return null;
             }
 
-            const provider = this.getProvider(providerId);
+            const provider = this.getProvider(providerId, this.getComponentOwner(id));
 
             if (
                 !provider ||
@@ -235,28 +253,29 @@
             for (const dependency of dependencies) {
                 const ownerId = dependency.moduleId;
                 const componentId = dependency.componentId;
-                if (this.modules.has(componentId) || this.providers.has(componentId)) continue;
+                const dependencyRuntimeId = this.getComponentRuntimeId(ownerId, componentId);
+                if (this.modules.has(dependencyRuntimeId) || this.providers.has(dependencyRuntimeId)) continue;
                 if (!this.allowedModuleIds.has(ownerId)) {
                     throw new Error("Runtime dependency owner is not enabled: " + ownerId);
                 }
                 await this.load(ownerId);
-                if (!this.modules.has(componentId) && !this.providers.has(componentId)) {
-                    throw new Error("Runtime dependency is not registered in memory: " + ownerId + "::" + componentId);
+                if (!this.modules.has(dependencyRuntimeId) && !this.providers.has(dependencyRuntimeId)) {
+                    throw new Error("Runtime dependency is not registered in memory: " + dependencyRuntimeId);
                 }
             }
 
             for (const component of descriptor.components) {
-                if (component.type === "module" && this.modules.has(component.id)) continue;
-                if (component.type === "provider" && this.providers.has(component.id)) continue;
+                if (component.type === "module" && this.modules.has(component.runtimeId)) continue;
+                if (component.type === "provider" && this.providers.has(component.runtimeId)) continue;
                 const assetId = this.assetManager.getComponentAssetId(id, component.id);
                 if (!assetId) throw new Error("Component asset is not declared in AssetManifest: " + id + "::" + component.id);
                 const source = this.assetManager.getTextById(assetId);
                 if (typeof source !== "string" || !source.trim()) throw new Error("Component asset is not cached: " + assetId);
-                this.executeSource(source, "asset://" + assetId);
+                this.executeSource(source, "asset://" + assetId, id);
                 const registered = component.type === "module"
-                    ? this.modules.has(component.id)
-                    : this.providers.has(component.id);
-                if (!registered) throw new Error("Module component did not register: " + component.id);
+                    ? this.modules.has(component.runtimeId)
+                    : this.providers.has(component.runtimeId);
+                if (!registered) throw new Error("Module component did not register: " + component.runtimeId);
             }
         }
 
@@ -267,7 +286,7 @@
             }
             if (context.force !== true) {
                 const provider = this.getProvider(
-                    id.replace(/_Scanner$/, "_Provider")
+                    providerId
                 );
 
                 if (!provider || typeof provider.shouldScan !== "function") {
@@ -565,7 +584,7 @@
                 if (
                     descriptorId === id ||
                     !Array.isArray(descriptor?.components) ||
-                    !descriptor.components.some(component => component.id === id)
+                    !descriptor.components.some(component => component.runtimeId === id)
                 ) {
                     continue;
                 }
@@ -1038,7 +1057,7 @@
         // SOURCE EXECUTION
         // --------------------------------------------------
 
-        executeSource(source, url) {
+        executeSource(source, url, ownerModuleId = null) {
             if (typeof source !== "string") {
                 throw new Error("Invalid module source.");
             }
@@ -1086,14 +1105,20 @@
                 source + "\n//# sourceURL=" + url
             );
 
-            execute(
-                this.Framework,
-                gmGetValue,
-                gmSetValue,
-                gmDeleteValue,
-                gmXmlHttpRequest,
-                gmSetClipboard
-            );
+            const previousOwner = this.currentRegistrationOwner;
+            this.currentRegistrationOwner = ownerModuleId;
+            try {
+                execute(
+                    this.Framework,
+                    gmGetValue,
+                    gmSetValue,
+                    gmDeleteValue,
+                    gmXmlHttpRequest,
+                    gmSetClipboard
+                );
+            } finally {
+                this.currentRegistrationOwner = previousOwner;
+            }
         }
 
         // --------------------------------------------------
@@ -1128,7 +1153,7 @@
             if (!assetId) throw new Error("Module entry is not declared in AssetManifest: " + id);
             const source = this.assetManager.getTextById(assetId);
             if (typeof source !== "string" || !source.trim()) throw new Error("Module entry asset is not cached: " + assetId);
-            this.executeSource(source, "asset://" + assetId);
+            this.executeSource(source, "asset://" + assetId, id);
             if (!this.modules.has(id)) throw new Error("Module did not register: " + id);
             await this.loadDescriptorComponents(id);
             return this.modules.get(id);
