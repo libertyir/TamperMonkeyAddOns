@@ -141,7 +141,7 @@
             for (const accept of ["application/json", "text/plain", "application/xml", "text/html"]) {
                 if (probes >= this.maxProbes) break;
                 await send(currentPage, "accept-" + accept, {
-                    method: "GET", headers: { "Accept": accept }
+                    method: "GET", fresh: true, headers: { "Accept": accept }
                 });
             }
 
