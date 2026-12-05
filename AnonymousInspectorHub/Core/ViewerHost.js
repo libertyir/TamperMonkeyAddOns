@@ -19,7 +19,7 @@
                 const providerId = viewer.ModuleClass.providerId;
                 let result = context.result || null;
                 const provider = typeof providerId === "string" && providerId.trim()
-                    ? this.moduleManager.getProvider(providerId)
+                    ? this.moduleManager.getProvider(providerId, this.moduleManager.getComponentOwner(id))
                     : null;
 
                 if (!result && provider && typeof provider.getResult === "function") {
