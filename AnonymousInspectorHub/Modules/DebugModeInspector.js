@@ -30,7 +30,7 @@
 
         static confidenceThreshold = 0.65;
 
-        static maxRequests = 40;
+        static maxRequests = 60;
 
         static requestTimeout = 7000;
 
