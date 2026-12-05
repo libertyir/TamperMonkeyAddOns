@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.51",
+    "Version": "1.1.52",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -309,7 +309,7 @@
         {
             "id": "Modules_DebugModeInspector",
             "path": "Modules/DebugModeInspector.js",
-            "version": "1.0.13",
+            "version": "1.0.14",
             "type": "javascript",
             "required": false
         },
