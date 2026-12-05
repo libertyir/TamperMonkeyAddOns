@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.55",
+    "Version": "1.1.56",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -8,7 +8,7 @@
         {
             "id": "Entry_AnonymousInspectorHubUserScript",
             "path": "AnonymousInspectorHub.user.js",
-            "version": "1.1.6",
+            "version": "1.1.7",
             "type": "javascript",
             "required": false
         },
