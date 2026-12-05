@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.20",
+    "Version": "1.1.21",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1072,7 +1072,7 @@
         {
             "id": "Modules_GitRepositoryInspector_GitRepositoryInspector_Scanner",
             "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Scanner.js",
-            "version": "1.0.4",
+            "version": "1.0.5",
             "type": "javascript",
             "required": false
         },
