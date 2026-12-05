@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.18",
+    "Version": "1.1.19",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1051,7 +1051,7 @@
         {
             "id": "Settings_AssetVersionsUI",
             "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false
         },
