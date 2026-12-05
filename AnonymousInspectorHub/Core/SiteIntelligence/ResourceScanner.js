@@ -119,6 +119,7 @@
                 force: options.force === true,
                 needContent: options.needContent === true,
                 validateContent: options.validateContent === true,
+                allowErrorContent: options.allowErrorContent === true,
                 ttl,
                 source: options.source || null,
                 expectedFormat: ["ds-store", "git-config"].includes(options.expectedFormat) ? options.expectedFormat : null,
@@ -679,7 +680,7 @@
                 // Only explicit access-denied and missing-resource responses
                 // are terminal at the core layer. All other outcomes continue
                 // to GET so the requesting module can validate the body.
-                if (status === 403 || status === 404) {
+                if ((status === 403 || status === 404) && !options.allowErrorContent) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
@@ -712,7 +713,7 @@
                 // The core only owns transport/access checks for explicit
                 // 403 and 404 responses. Every other HTTP response body is
                 // handed to the requesting module without semantic inspection.
-                if (status === 403 || status === 404) {
+                if ((status === 403 || status === 404) && !options.allowErrorContent) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
@@ -723,6 +724,18 @@
                 const content = bodyRead.content;
                 const contentComplete = !bodyRead.truncated;
                 const headers = response.headers;
+
+                if (status === 403 || status === 404) {
+                    const failure = await this.saveHttpFailure(url, response, options);
+                    return {
+                        ...failure,
+                        content: options.needContent ? content : null,
+                        contentAvailable: Boolean(options.needContent && contentComplete),
+                        contentType: headers["content-type"] || null,
+                        headers,
+                        contentValidated: false
+                    };
+                }
                 // Detect generic custom 403/404 pages even when the server
                 // incorrectly returns HTTP 200. Domain-specific validation
                 // remains the responsibility of the requesting module.
