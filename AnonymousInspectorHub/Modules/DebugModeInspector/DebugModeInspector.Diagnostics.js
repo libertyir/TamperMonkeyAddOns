@@ -132,17 +132,9 @@
             // Mandatory, first probe: a unique nonexistent URL to force an error response.
             await send(randomPath("error"), "mandatory-random-error", { method: "GET" });
 
-            // Method handling on isolated, randomized paths. No application identifiers or data.
+            // Read-only method checks on isolated paths.
             await send(randomPath("head"), "HEAD", { method: "HEAD" });
             await send(origin + "/", "OPTIONS-root", { method: "OPTIONS" });
-            await send(randomPath("post"), "POST-json", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: "{\"__aih_probe__\":true}"
-            });
-            await send(randomPath("put"), "PUT-empty", { method: "PUT" });
-            await send(randomPath("patch"), "PATCH-empty", { method: "PATCH" });
-            await send(randomPath("delete"), "DELETE-empty", { method: "DELETE" });
 
             const pages = await this.collectPages(context, origin);
             const currentPage = pages[0] || context.url || origin + "/";
@@ -153,20 +145,7 @@
                 });
             }
 
-            // Content-Type variations are isolated to fresh random paths and small synthetic bodies.
-            const contentTypes = [
-                ["application/json", "{\"__aih_probe__\":true}"],
-                ["application/x-www-form-urlencoded", "__aih_probe__=true"],
-                ["text/plain", "aih-diagnostic-probe"]
-            ];
-            for (const [contentType, body] of contentTypes) {
-                if (probes >= this.maxProbes) break;
-                await send(randomPath("content"), "content-type-" + contentType, {
-                    method: "POST",
-                    headers: { "Content-Type": contentType, "Accept": "application/json, text/plain, */*" },
-                    body
-                });
-            }
+            // Mutating methods and request bodies are intentionally not probed.
 
             // Type mutations use only parameter names discovered in observed WebStructure URLs.
             const parameters = [];
