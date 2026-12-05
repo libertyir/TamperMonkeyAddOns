@@ -16,6 +16,7 @@
                 /Werkzeug Debugger|Whoops!|Ignition Solutions/i,
                 /System\.Web\.HttpException|ASP\.NET.*Runtime Error/i,
                 /PHP (?:Fatal error|Warning|Parse error):/i,
+                /ThinkPHP.*(?:Exception|Error)|think[\\/]exception[\\/]|vendor[\\/]topthink[\\/]framework/i,
                 /java\.lang\.[A-Za-z]+Exception|org\.springframework\./i,
                 /ActionController::RoutingError|ActionDispatch::RoutingError/i,
                 /panic:|goroutine \d+ \[running\]/i,
