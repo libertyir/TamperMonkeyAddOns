@@ -50,6 +50,9 @@
             this.cache = new Map();
 
             this.history = [];
+            this.contentFindings = [];
+            this.contentAnalyzer = namespace.ResponseContentAnalyzer ? new namespace.ResponseContentAnalyzer() : null;
+            this.contentFindings = [];
 
             this.destroyed = false;
         }
@@ -375,23 +378,30 @@
             });
             const body = typeof response.body === "string" ? response.body : "";
             const status = Number(response.status) || 0;
-            return {
-                url: response.url || url.href,
-                finalUrl: response.finalUrl || response.url || url.href,
-                method, status, httpStatus: status,
-                ok: status >= 200 && status < 300,
-                body, size: this.getResponseSize(body),
-                truncated: response.truncated === true,
-                headers: response.headers || {},
-                contentType: response.headers?.["content-type"] || null,
-                redirected: response.redirected === true,
-                responseType: response.responseType || null,
+            const result = {
+                url: response.url || url.href, finalUrl: response.finalUrl || response.url || url.href,
+                method, status, httpStatus: status, ok: status >= 200 && status < 300,
+                body, size: this.getResponseSize(body), truncated: response.truncated === true,
+                headers: response.headers || {}, contentType: response.headers?.["content-type"] || null,
+                redirected: response.redirected === true, responseType: response.responseType || null,
                 semanticStatus: status >= 200 && status < 300 ? "accessible" :
-                    status === 401 || status === 403 ? "forbidden" :
-                    status === 404 ? "not-found" :
+                    status === 401 || status === 403 ? "forbidden" : status === 404 ? "not-found" :
                     status >= 400 ? "http-error" : "network-error",
                 error: status >= 400 ? "HTTP " + status : null
             };
+            // Analyze every captured 403/404 response body across all modules; never retain bodies.
+            if ((status === 403 || status === 404) && this.contentAnalyzer) {
+                const findings = this.contentAnalyzer.analyze(result, { url: result.url, source: "RequestManager HTTP " + status });
+                for (const finding of findings) {
+                    const duplicate = this.contentFindings.some(item => item.url === finding.url &&
+                        item.httpStatus === finding.httpStatus && item.value === finding.value);
+                    if (!duplicate) {
+                        this.contentFindings.push(finding);
+                        if (this.contentFindings.length > 100) this.contentFindings.shift();
+                    }
+                }
+            }
+            return result;
         }
 
         async performGetRequest(url, timeout, headers, options = {}) {
@@ -554,6 +564,13 @@
         getHistory() {
             return this.history.map(item => ({
                 ...item
+            }));
+        }
+
+        getContentFindings() {
+            return this.contentFindings.map(item => ({
+                ...item,
+                candidates: Array.isArray(item.candidates) ? item.candidates.map(candidate => ({ ...candidate })) : []
             }));
         }
 
