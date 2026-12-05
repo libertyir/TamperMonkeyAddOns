@@ -184,6 +184,10 @@
                     throw new Error("Invalid asset entry in AssetManifest.json.");
                 }
 
+                if (asset.responseType && !["text", "arraybuffer"].includes(asset.responseType)) {
+                    throw new Error("Invalid asset responseType: " + asset.id);
+                }
+
                 if (ids.has(asset.id)) {
                     throw new Error("Duplicate asset ID: " + asset.id);
                 }
