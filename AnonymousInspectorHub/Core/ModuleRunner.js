@@ -46,7 +46,7 @@
             )];
 
             const disabled = new Set(
-                kernel.kernelConfig.getDisabledModules()
+                await kernel.kernelConfig.getDisabledModules()
             );
 
             // Exclude disabled modules before inspecting, loading, restoring,
