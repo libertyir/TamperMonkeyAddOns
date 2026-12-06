@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.85",
+    "Version": "1.1.86",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -1647,7 +1647,7 @@
         {
             "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Provider",
             "path": "Modules/SensitiveDataInspector/SensitiveData_Provider.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "SensitiveDataInspectorModule",
