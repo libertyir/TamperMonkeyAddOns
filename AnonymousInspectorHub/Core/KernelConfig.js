@@ -196,8 +196,47 @@
                     );
                 }
 
-                if (!enabled && this.kernel.moduleManager) {
-                    await this.kernel.moduleManager.destroy(id);
+                if (!enabled) {
+                    const kernel = this.kernel;
+                    const manager = kernel.moduleManager;
+                    const allowed = (kernel.allowedModuleIds || [])
+                        .filter(moduleId => moduleId !== id);
+
+                    kernel.allowedModuleIds = allowed;
+                    manager?.setAllowedModuleIds?.(allowed);
+
+                    const runner = kernel.moduleRunner;
+                    if (runner) {
+                        runner.scannerQueue = (runner.scannerQueue || []).filter(item => {
+                            const owner = manager?.getComponentOwner?.(item.id) ||
+                                String(item.id).split("::", 1)[0];
+                            return owner !== id;
+                        });
+
+                        runner.menuEntries = (runner.menuEntries || []).filter(entry =>
+                            entry.id !== id && !String(entry.id).startsWith(id + "::")
+                        );
+                    }
+
+                    if (manager) {
+                        const scannerIds = [...manager.scannerInstances.keys()]
+                            .filter(scannerId => {
+                                const owner = manager.getComponentOwner?.(scannerId) ||
+                                    String(scannerId).split("::", 1)[0];
+                                return owner === id;
+                            });
+
+                        for (const scannerId of scannerIds) {
+                            await manager.stopScanner(scannerId);
+                        }
+
+                        await manager.destroy(id);
+                    }
+
+                    if (runner) {
+                        await runner.refreshMenuEntries(allowed);
+                    }
+                    kernel.uiManager?.refreshMenu?.();
                 }
 
                 return enabled;
