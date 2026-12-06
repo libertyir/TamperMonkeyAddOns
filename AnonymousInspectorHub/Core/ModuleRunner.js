@@ -112,16 +112,17 @@
                 }
             }
 
-            const descriptorIds = new Set(
-                loadedIds.filter(id => manager.isDescriptor(id))
+            const descriptorIds = loadedIds.filter(
+                id => manager.isDescriptor(id)
             );
+            const descriptorIdSet = new Set(descriptorIds);
 
             // Descriptor metadata becomes available only after enabled module
             // sources are intentionally loaded (Play or explicit execution).
             this.activeDescriptorIds = [...descriptorIds];
 
             const legacyIds = loadedIds.filter(
-                id => !descriptorIds.has(id)
+                id => !descriptorIdSet.has(id)
             );
 
             const alwaysInitializeIds = legacyIds.filter(id =>
