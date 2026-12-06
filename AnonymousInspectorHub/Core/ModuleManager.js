@@ -242,8 +242,18 @@
             if (!this.allowedModuleIds.has(moduleId)) {
                 throw new Error("Asset owner module is not enabled: " + moduleId);
             }
-            const assetId = this.assetManager.getComponentAssetId(moduleId, componentId);
-            if (!assetId) throw new Error("Unknown component asset: " + moduleId + "::" + componentId);
+
+            // Callers may provide a source filename for convenience, but the
+            // manifest identity is always the extensionless component ID.
+            const normalizedComponentId = String(componentId || "").trim().replace(/\.js$/i, "");
+            if (!normalizedComponentId) {
+                throw new Error("Component ID is required for module asset lookup: " + moduleId);
+            }
+
+            const assetId = this.assetManager.getComponentAssetId(moduleId, normalizedComponentId);
+            if (!assetId) {
+                throw new Error("Unknown component asset: " + moduleId + "::" + normalizedComponentId);
+            }
             const source = this.assetManager.getTextById(assetId);
             if (typeof source !== "string") throw new Error("Component asset is not cached: " + assetId);
             return source;
