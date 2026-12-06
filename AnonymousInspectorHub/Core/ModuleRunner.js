@@ -657,25 +657,25 @@
                             }
                         );
 
-                        if (
-                            !cached ||
-                            cached.unavailable === true ||
-                            !cached.data ||
-                            typeof cached.data !== "object" ||
-                            cached.data.available === false ||
-                            !this.isCachedResultValid(
+                        // A Viewer is a module UI entry, not a reward for
+                        // having a successful scan cache. Keep it discoverable
+                        // before the first scan and when the previous scan failed.
+                        const usableResult =
+                            cached &&
+                            cached.unavailable !== true &&
+                            cached.data &&
+                            typeof cached.data === "object" &&
+                            cached.data.available !== false &&
+                            this.isCachedResultValid(
                                 cached,
                                 scannerId,
                                 scopeInfo.scope,
                                 ttl,
                                 manager,
-                                {
-                                    // Menu visibility is based on whether a
-                                    // successful result exists, not its rescan TTL.
-                                    allowExpired: true
-                                }
+                                { allowExpired: true }
                             )
-                        ) continue;
+                                ? cached.data
+                                : null;
 
                         const context = {
                             ...scopeInfo.context,
@@ -684,7 +684,7 @@
                             origin: location.origin,
                             scope: scopeInfo.scope,
                             directoryUrl: scopeInfo.scope,
-                            result: cached.data
+                            result: usableResult
                         };
 
                         const metadata = typeof ViewerClass.getMetadata === "function"
