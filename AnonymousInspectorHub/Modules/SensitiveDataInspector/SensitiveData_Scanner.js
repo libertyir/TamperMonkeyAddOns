@@ -1,4 +1,4 @@
-(function(Framework){"use strict";const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.instances=ns.instances||new Map();class SensitiveData_Scanner extends Framework.BaseModule{static id="SensitiveData_Scanner";static title="Sensitive Data Scanner";static autoInitialize=true;static scanPolicy={scope:"origin-root",defaultTTL:"always"};onNavigation=()=>this.scheduleScan();        constructor() {
+(function(Framework){"use strict";const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.instances=ns.instances||new Map();class SensitiveData_Scanner extends Framework.BaseModule{static id="SensitiveData_Scanner";static title="Sensitive Data Scanner";static autoInitialize=true;static scanPolicy={scope:"origin-root",defaultTTL:"always"};render(){return null;}onNavigation=()=>this.scheduleScan();        constructor() {
             super();
             this.findingsByPage = new Map();
             this.observer = null;
