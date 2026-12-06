@@ -7,6 +7,7 @@
                 throw new Error("KernelConfig requires a kernel instance.");
             }
             this.kernel = kernel;
+            this.moduleSettingsQueue = Promise.resolve();
         }
 
         normalizeConfig(config = {}) {
@@ -89,8 +90,8 @@
             return this.getConfig();
         }
 
-        getDisabledModules() {
-            const saved = this.kernel.GM.getValue(
+        async getDisabledModules() {
+            const saved = await this.kernel.GM.getValue(
                 this.kernel.modulesConfigKey,
                 []
             );
@@ -104,8 +105,8 @@
             ))];
         }
 
-        getConfiguredModules() {
-            const disabled = new Set(this.getDisabledModules());
+        async getConfiguredModules() {
+            const disabled = new Set(await this.getDisabledModules());
 
             return this.kernel.configuredModuleIds.map(id => ({
                 id,
@@ -122,18 +123,28 @@
                 throw new Error("Module enabled state must be a boolean.");
             }
 
-            const disabled = this.getDisabledModules();
-            const updated = enabled
-                ? disabled.filter(moduleId => moduleId !== id)
-                : [...new Set([...disabled, id])];
+            // Serialize updates so rapid toggles cannot overwrite one another
+            // with a stale snapshot of the disabled-module list.
+            const operation = this.moduleSettingsQueue.then(async () => {
+                const disabled = await this.getDisabledModules();
+                const updated = enabled
+                    ? disabled.filter(moduleId => moduleId !== id)
+                    : [...new Set([...disabled, id])];
 
-            this.kernel.GM.setValue(this.kernel.modulesConfigKey, updated);
+                await this.kernel.GM.setValue(
+                    this.kernel.modulesConfigKey,
+                    updated
+                );
 
-            if (!enabled && this.kernel.moduleManager) {
-                await this.kernel.moduleManager.destroy(id);
-            }
+                if (!enabled && this.kernel.moduleManager) {
+                    await this.kernel.moduleManager.destroy(id);
+                }
 
-            return enabled;
+                return enabled;
+            });
+
+            this.moduleSettingsQueue = operation.catch(() => undefined);
+            return operation;
         }
     }
 
