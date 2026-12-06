@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.72",
+    "Version": "1.1.73",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -154,7 +154,7 @@
         {
             "id": "Core_UIManager",
             "path": "Core/UIManager.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
