@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.82",
+    "Version": "1.1.83",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -1230,7 +1230,7 @@
         {
             "id": "Modules_SensitiveDataInspectorModule",
             "path": "Modules/SensitiveDataInspectorModule.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "moduleId": "SensitiveDataInspectorModule",
@@ -1622,6 +1622,36 @@
             "required": false,
             "moduleId": "ApiAnalyzerModule",
             "componentId": "APIAnalyzer_Provider",
+            "role": "component"
+        },
+        {
+            "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Scanner",
+            "path": "Modules/SensitiveDataInspector/SensitiveData_Scanner.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false,
+            "moduleId": "SensitiveDataInspectorModule",
+            "componentId": "SensitiveData_Scanner",
+            "role": "component"
+        },
+        {
+            "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Viewer",
+            "path": "Modules/SensitiveDataInspector/SensitiveData_Viewer.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false,
+            "moduleId": "SensitiveDataInspectorModule",
+            "componentId": "SensitiveData_Viewer",
+            "role": "component"
+        },
+        {
+            "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Provider",
+            "path": "Modules/SensitiveDataInspector/SensitiveData_Provider.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false,
+            "moduleId": "SensitiveDataInspectorModule",
+            "componentId": "SensitiveData_Provider",
             "role": "component"
         }
     ]
