@@ -5,7 +5,7 @@
         root.AnonymousInspectorAPIAnalyzer || {};
 
     class NetworkMonitor extends Framework.BaseModule {
-        static id = "APIAnalyzer.NetworkMonitor";
+        static id = "APIAnalyzer_NetworkMonitor";
 
         constructor(Framework, onRecord) {
             super();
