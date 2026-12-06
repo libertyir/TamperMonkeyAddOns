@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.9";
+    const VERSION = "1.0.10";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -281,22 +281,10 @@
         }
 
         getAssetIdsByRole(role) {
+            // Preserve the exact order defined by AssetManifest.json.
             return [...this.assetDefinitions.values()]
-                .map((asset, index) => ({ asset, index }))
-                .filter(entry => entry.asset.role === role)
-                .sort((left, right) => {
-                    const leftOrder = left.asset.menuOrder;
-                    const rightOrder = right.asset.menuOrder;
-
-                    if (leftOrder === undefined && rightOrder === undefined) {
-                        return left.index - right.index;
-                    }
-                    if (leftOrder === undefined) return 1;
-                    if (rightOrder === undefined) return -1;
-
-                    return leftOrder - rightOrder || left.index - right.index;
-                })
-                .map(entry => entry.asset.id);
+                .filter(asset => asset.role === role)
+                .map(asset => asset.id);
         }
 
         getTextById(assetId) {

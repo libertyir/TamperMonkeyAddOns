@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.89",
+    "Version": "1.1.90",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -1512,40 +1512,12 @@
             "role": "component"
         },
         {
-            "id": "Settings_AssetVersionsUI",
-            "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.6",
-            "type": "javascript",
-            "required": false,
-            "role": "settings",
-            "menuOrder": 90
-        },
-        {
-            "id": "Settings_CloudStorageUI",
-            "path": "Settings/CloudStorageUI.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false,
-            "role": "settings",
-            "menuOrder": 50
-        },
-        {
-            "id": "Settings_DataManagerUI",
-            "path": "Settings/DataManagerUI.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false,
-            "role": "settings",
-            "menuOrder": 70
-        },
-        {
             "id": "Settings_GeneralUI",
             "path": "Settings/GeneralUI.js",
             "version": "1.0.3",
             "type": "javascript",
             "required": false,
-            "role": "settings",
-            "menuOrder": 10
+            "role": "settings"
         },
         {
             "id": "Settings_ModulesUI",
@@ -1553,17 +1525,7 @@
             "version": "1.0.3",
             "type": "javascript",
             "required": false,
-            "role": "settings",
-            "menuOrder": 20
-        },
-        {
-            "id": "Settings_RequestLogsUI",
-            "path": "Settings/RequestLogsUI.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false,
-            "role": "settings",
-            "menuOrder": 80
+            "role": "settings"
         },
         {
             "id": "Settings_SitesUI",
@@ -1571,17 +1533,7 @@
             "version": "1.0.0",
             "type": "javascript",
             "required": false,
-            "role": "settings",
-            "menuOrder": 30
-        },
-        {
-            "id": "Settings_StorageUI",
-            "path": "Settings/StorageUI.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false,
-            "role": "settings",
-            "menuOrder": 60
+            "role": "settings"
         },
         {
             "id": "Settings_WebStructureInspectorUI",
@@ -1589,8 +1541,47 @@
             "version": "1.0.2",
             "type": "javascript",
             "required": false,
-            "role": "settings",
-            "menuOrder": 40
+            "role": "settings"
+        },
+        {
+            "id": "Settings_CloudStorageUI",
+            "path": "Settings/CloudStorageUI.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
+            "id": "Settings_StorageUI",
+            "path": "Settings/StorageUI.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
+            "id": "Settings_DataManagerUI",
+            "path": "Settings/DataManagerUI.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
+            "id": "Settings_RequestLogsUI",
+            "path": "Settings/RequestLogsUI.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
+            "id": "Settings_AssetVersionsUI",
+            "path": "Settings/AssetVersionsUI.js",
+            "version": "1.0.6",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
         },
         {
             "id": "Storage_GMStorageAdapter",
