@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.79",
+    "Version": "1.1.80",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -1121,8 +1121,8 @@
         },
         {
             "id": "Modules_PlainTextViewerModule_FileViewerHash",
-            "path": "Modules/FileViewerHash.js",
-            "version": "1.0.0",
+            "path": "Modules/Helpers/FileViewerHash.js",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "PlainTextViewerModule",

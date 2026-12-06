@@ -313,7 +313,7 @@ This needs real browser verification. If unrelated viewers still appear, inspect
 The user explicitly requested two new modules, added to the repository and registered in AnonymousInspectorHub.user.js. No dedicated Scanner is required for either module; they open/read the selected resource through the existing binary request bridge.
 
 Files added:
-- Modules/FileViewerHash.js — shared file reading and MD5/SHA-256 helper.
+- Modules/Helpers/FileViewerHash.js — shared file reading and MD5/SHA-256 helper.
 - Modules/PlainTextViewerModule.js
 - Modules/PlainTextViewer/PlainTextViewer.js
 - Modules/PlainTextViewer/PlainTextViewer_Provider.js
@@ -567,7 +567,7 @@ Verified from current source:
 
 ### Viewer modules
 - PlainTextViewer and ImageFileViewer are present and registered in the userscript.
-- Shared helper: `Modules/FileViewerHash.js`.
+- Shared helper: `Modules/Helpers/FileViewerHash.js`.
 - PlainTextViewer files: `Modules/PlainTextViewerModule.js`, `Modules/PlainTextViewer/PlainTextViewer.js`, `Modules/PlainTextViewer/PlainTextViewer_Provider.js`.
 - ImageFileViewer files: `Modules/ImageFileViewerModule.js`, `Modules/ImageFileViewer/ImageFileViewer.js`, `Modules/ImageFileViewer/ImageFileViewer_Provider.js`.
 - Plain Text Viewer supports common text/source formats and displays MD5/SHA-256; preview limit recorded as 2 MiB.
