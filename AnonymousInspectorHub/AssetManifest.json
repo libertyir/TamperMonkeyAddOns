@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.71",
+    "Version": "1.1.72",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -70,7 +70,7 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.13",
+            "version": "1.0.14",
             "type": "javascript",
             "required": true
         },
