@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.86",
+    "Version": "1.1.87",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -269,20 +269,20 @@
         {
             "id": "Modules_ApiAnalyzerModule",
             "path": "Modules/ApiAnalyzerModule.js",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiAnalyzerModule",
             "role": "entry"
         },
         {
-            "id": "Modules_ApiAnalyzerModule_APIAnalyzer.NetworkMonitor",
+            "id": "Modules_ApiAnalyzerModule_APIAnalyzer_NetworkMonitor",
             "path": "Modules/APIAnalyzer/APIAnalyzer.NetworkMonitor.js",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiAnalyzerModule",
-            "componentId": "APIAnalyzer.NetworkMonitor",
+            "componentId": "APIAnalyzer_NetworkMonitor",
             "role": "component"
         },
         {
