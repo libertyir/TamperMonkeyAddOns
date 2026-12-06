@@ -787,7 +787,10 @@
                     if (component.type !== "module") continue;
 
                     const ModuleClass = manager.get(component.runtimeId);
-                    if (ModuleClass?.autoInitialize !== true) continue;
+                    if (
+                        ModuleClass?.autoInitialize !== true ||
+                        ModuleClass?.showInMenu === false
+                    ) continue;
 
                     const metadata = typeof ModuleClass.getMetadata === "function"
                         ? ModuleClass.getMetadata()
