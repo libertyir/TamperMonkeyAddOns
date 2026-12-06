@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.90",
+    "Version": "1.1.91",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -435,7 +435,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.ErrorSignatureAnalyzer",
             "path": "Modules/DebugModeInspector/DebugModeInspector.ErrorSignatureAnalyzer.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DebugModeInspector",
@@ -495,7 +495,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.FrameworkFingerprinter",
             "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkFingerprinter.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DebugModeInspector",
@@ -555,7 +555,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.PlatformDetector",
             "path": "Modules/DebugModeInspector/DebugModeInspector.PlatformDetector.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DebugModeInspector",

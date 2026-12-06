@@ -254,6 +254,22 @@
                 globals: []
             },
 
+            Nginx: {
+                headers: [
+                    { name: "server", pattern: /(?:^|\s)(?:nginx(?:\/[\d.]+)?|openresty(?:\/[\d.]+)?)(?:\s|$)/i, weight: 0.82 },
+                    { name: "via", pattern: /nginx/i, weight: 0.52 }
+                ],
+                patterns: [
+                    /Welcome to nginx!/i,
+                    /<center>\s*nginx(?:\/[\d.]+)?\s*<\/center>/i,
+                    /<center>\s*openresty(?:\/[\d.]+)?\s*<\/center>/i,
+                    /nginx(?:\/[\d.]+)?\s+(?:is\s+)?(?:not found|bad gateway|gateway time-?out|forbidden)/i
+                ],
+                paths: [],
+                globals: [],
+                minimumConfidence: 0.10
+            },
+
             Go: {
                 headers: [
                     { name: "server", pattern: /^go(?:\s|$)/i, weight: 0.58 },
@@ -607,10 +623,11 @@
             const confidence =
                 this.calculateConfidence(evidence);
 
-            if (
-                confidence <
-                PlatformDetector.minimumConfidence
-            ) {
+            const minimumConfidence = Number.isFinite(signature.minimumConfidence)
+                ? signature.minimumConfidence
+                : PlatformDetector.minimumConfidence;
+
+            if (confidence < minimumConfidence) {
                 return null;
             }
 

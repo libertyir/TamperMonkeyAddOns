@@ -9,7 +9,8 @@
             const html = document.documentElement?.outerHTML?.slice(0, 250000) || "";
             const text = document.body?.innerText?.slice(0, 100000) || "";
             const generator = document.querySelector('meta[name="generator" i]')?.getAttribute("content") || "";
-            const sample = html + "\n" + text + "\n" + generator;
+            const evidenceText = detected.flatMap(item => (item.evidence || []).map(evidence => evidence.value || "")).join("\n");
+            const sample = html + "\n" + text + "\n" + generator + "\n" + evidenceText;
             const definitions = [
                 { id: "ThinkPHP", version: /ThinkPHP(?:\s+(?:Framework\s*)?)?\s*[vV]?\s*(\d+(?:\.\d+){1,2})/i, marker: /think[\\/]exception[\\/]|vendor[\\/]topthink[\\/]framework|thinkphp[\\/]library[\\/]think|ThinkPHP/i },
                 { id: "Laravel", version: /Laravel Framework\s+v?([\d.]+)/i, marker: /Illuminate\\|Laravel Framework/i },
@@ -21,7 +22,8 @@
                 { id: "Flask", version: null, marker: /Werkzeug|Flask/i },
                 { id: "Node", version: null, marker: /Express|X-Powered-By:\s*Express/i },
                 { id: "Java", version: null, marker: /Spring Framework|Apache Tomcat/i },
-                { id: "Go", version: null, marker: /Go-http-server|net\/http/i }
+                { id: "Go", version: null, marker: /Go-http-server|net\/http/i },
+                { id: "Nginx", version: /(?:nginx|openresty)\/([\d.]+)/i, marker: /Welcome to nginx!|<center>\s*(?:nginx|openresty)(?:\/[\d.]+)?\s*<\/center>|(?:nginx|openresty)(?:\/[\d.]+)?\s+(?:400|401|403|404|405|408|413|414|416|429|500|501|502|503|504|Bad Gateway|Gateway Time-?out)/i }
             ];
 
             const findings = [];
@@ -41,7 +43,21 @@
                     source: detectedItem ? "PlatformDetector + passive page evidence" : "Passive page evidence"
                 });
 
-                if (versionMatch) {
+                if (definition.id === "Nginx" && detectedItem) {
+                    findings.push({
+                        id: "server-software-nginx",
+                        platform: "Nginx",
+                        type: "server-software-fingerprint",
+                        classification: "exposed",
+                        confidence,
+                        severity: "info",
+                        title: "Nginx server / reverse-proxy fingerprint",
+                        description: "Nginx-compatible response headers or a characteristic default error page were detected. This identifies the responding web-server layer, not necessarily the application origin.",
+                        value: versionMatch ? versionMatch[0] : "nginx (version not disclosed)",
+                        source: "Passive response-header and error-page fingerprint",
+                        url: location.href
+                    });
+                } else if (versionMatch) {
                     findings.push({
                         id: "framework-version-" + definition.id.toLowerCase(),
                         platform: definition.id,
