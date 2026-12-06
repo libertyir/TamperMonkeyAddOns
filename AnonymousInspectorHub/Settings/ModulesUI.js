@@ -286,7 +286,9 @@ class ModulesUI extends Framework.BaseSettings {
                             renderModules();
 
                             showStatus(
-                                "Module configuration saved. Changes apply after page reload.",
+                                newState
+                                    ? "Module enabled. It will be loaded after page reload."
+                                    : "Module disabled immediately.",
                                 true
                             );
                         } catch (error) {
