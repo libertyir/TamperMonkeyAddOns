@@ -282,13 +282,16 @@ class ModulesUI extends Framework.BaseSettings {
                                 newState
                             );
 
-                            module.enabled = newState;
+                            // Read the persisted state back from the same
+                            // source used by startup instead of relying on a
+                            // local optimistic toggle.
+                            await this.loadModules();
                             renderModules();
 
                             showStatus(
                                 newState
-                                    ? "Module enabled. It will be loaded after page reload."
-                                    : "Module disabled immediately.",
+                                    ? "Module enabled. It will be loaded on the next Play action."
+                                    : "Module disabled. Its active components have been stopped.",
                                 true
                             );
                         } catch (error) {

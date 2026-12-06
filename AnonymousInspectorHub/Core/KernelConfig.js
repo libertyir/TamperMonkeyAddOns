@@ -196,16 +196,37 @@
                     );
                 }
 
+                const kernel = this.kernel;
+                const manager = kernel.moduleManager;
+                const runner = kernel.moduleRunner;
+
+                // Finish any in-flight module startup before changing the
+                // runtime allow-list or destroying module-owned instances.
+                if (kernel.modulesStartPromise) {
+                    await kernel.modulesStartPromise.catch(() => undefined);
+                }
+
+                const disabledSet = new Set(updated);
+                const enabledIds = kernel.configuredModuleIds.filter(
+                    moduleId => !disabledSet.has(moduleId)
+                );
+
+                // Re-evaluate the site's policy from the complete configured
+                // list. Filtering the already-filtered allow-list would make
+                // a disabled module impossible to re-enable in this session.
+                const allowed = kernel.siteManager?.getAllowedModules
+                    ? kernel.siteManager.getAllowedModules(
+                        enabledIds,
+                        window.location.hostname
+                    )
+                    : (kernel.allowedModuleIds || []).filter(
+                        moduleId => enabledIds.includes(moduleId)
+                    );
+
+                kernel.allowedModuleIds = [...allowed];
+                manager?.setAllowedModuleIds?.(allowed);
+
                 if (!enabled) {
-                    const kernel = this.kernel;
-                    const manager = kernel.moduleManager;
-                    const allowed = (kernel.allowedModuleIds || [])
-                        .filter(moduleId => moduleId !== id);
-
-                    kernel.allowedModuleIds = allowed;
-                    manager?.setAllowedModuleIds?.(allowed);
-
-                    const runner = kernel.moduleRunner;
                     if (runner) {
                         runner.scannerQueue = (runner.scannerQueue || []).filter(item => {
                             const owner = manager?.getComponentOwner?.(item.id) ||
@@ -216,6 +237,10 @@
                         runner.menuEntries = (runner.menuEntries || []).filter(entry =>
                             entry.id !== id && !String(entry.id).startsWith(id + "::")
                         );
+
+                        runner.activeDescriptorIds = (
+                            runner.activeDescriptorIds || []
+                        ).filter(moduleId => moduleId !== id);
                     }
 
                     if (manager) {
@@ -232,12 +257,21 @@
 
                         await manager.destroy(id);
                     }
-
-                    if (runner) {
-                        await runner.refreshMenuEntries(allowed);
-                    }
-                    kernel.uiManager?.refreshMenu?.();
                 }
+
+                // Both directions invalidate the current module-run snapshot.
+                // Enabling only grants permission; actual loading/execution
+                // remains deferred until the next explicit Play action.
+                kernel.modulesStarted = false;
+                kernel.moduleRunResult = null;
+
+                if (runner) {
+                    await runner.refreshMenuEntries(allowed);
+                }
+
+                // Refresh the visible menu immediately for both Enable and
+                // Disable; do not rely on a later menu open/close cycle.
+                kernel.uiManager?.refreshMenu?.();
 
                 return enabled;
             });
