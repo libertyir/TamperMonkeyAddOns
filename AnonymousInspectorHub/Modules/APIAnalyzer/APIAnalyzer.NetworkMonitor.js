@@ -1,10 +1,12 @@
-(function (root) {
+(function (root, Framework) {
     "use strict";
 
     const ns = root.AnonymousInspectorAPIAnalyzer =
         root.AnonymousInspectorAPIAnalyzer || {};
 
     class NetworkMonitor {
+        static id = "APIAnalyzer.NetworkMonitor";
+
         constructor(Framework, onRecord) {
             this.Framework = Framework;
             this.page = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
@@ -747,4 +749,5 @@
     }
 
     ns.NetworkMonitor = NetworkMonitor;
-})(globalThis);
+    Framework.register(NetworkMonitor.id, NetworkMonitor);
+})(globalThis, Framework);
