@@ -4,10 +4,11 @@
     const ns = root.AnonymousInspectorAPIAnalyzer =
         root.AnonymousInspectorAPIAnalyzer || {};
 
-    class NetworkMonitor {
+    class NetworkMonitor extends Framework.BaseModule {
         static id = "APIAnalyzer.NetworkMonitor";
 
         constructor(Framework, onRecord) {
+            super();
             this.Framework = Framework;
             this.page = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
             this.pageTarget = this.page?.wrappedJSObject || this.page;
