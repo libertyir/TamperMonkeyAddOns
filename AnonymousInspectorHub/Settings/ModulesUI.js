@@ -25,12 +25,12 @@ class ModulesUI extends Framework.BaseSettings {
     }
 
     async init() {
-        this.loadModules();
+        await this.loadModules();
         this.available = true;
     }
 
-    loadModules() {
-        this.modules = Framework.getConfiguredModules();
+    async loadModules() {
+        this.modules = await Framework.getConfiguredModules();
         return this.modules;
     }
 
@@ -273,24 +273,22 @@ class ModulesUI extends Framework.BaseSettings {
 
                 const toggleButton = this.createButton(
                     module.enabled ? "Disable" : "Enable",
-                    () => {
+                    async () => {
                         const newState = !module.enabled;
 
                         try {
-                            Framework.setModuleEnabled(
+                            await Framework.setModuleEnabled(
                                 module.id,
                                 newState
                             );
 
                             module.enabled = newState;
-
                             renderModules();
 
                             showStatus(
                                 "Module configuration saved. Changes apply after page reload.",
                                 true
                             );
-
                         } catch (error) {
                             showStatus(error.message);
                         }
