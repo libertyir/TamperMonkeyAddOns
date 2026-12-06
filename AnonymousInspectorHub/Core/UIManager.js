@@ -581,7 +581,7 @@
             }
         }
 
-        refreshMenu() {
+        refreshMenu(options = {}) {
             if (!this.menu) return;
 
             this.menu.replaceChildren();
@@ -737,8 +737,12 @@
 
             this.menu.appendChild(scanControls);
 
-            // Refresh an open Settings panel after settings loading changes.
+            // Rebuilding the settings panel replaces its DOM and invalidates
+            // in-flight handlers inside the active settings instance.
+            // Callers that only change module state can preserve the live panel;
+            // the settings instance then updates its own view after persistence.
             if (
+                options.refreshSettingsPanel !== false &&
                 this.panelMode === "settings" &&
                 this.panel &&
                 this.panel.style.display === "block"

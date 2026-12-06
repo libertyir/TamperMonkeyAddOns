@@ -271,7 +271,7 @@
 
                 // Refresh the visible menu immediately for both Enable and
                 // Disable; do not rely on a later menu open/close cycle.
-                kernel.uiManager?.refreshMenu?.();
+                kernel.uiManager?.refreshMenu?.({ refreshSettingsPanel: false });
 
                 return enabled;
             });

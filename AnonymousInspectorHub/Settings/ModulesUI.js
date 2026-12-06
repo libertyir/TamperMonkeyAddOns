@@ -323,7 +323,7 @@ class ModulesUI extends Framework.BaseSettings {
             }),
 
             this.createElement("div", {
-                textContent: "Modules registered during initial startup. Changes apply after page reload.",
+                textContent: "Modules registered during initialization. Changes are saved immediately; enabling takes effect on the next Play action.",
                 style: "font-size:12px;color:#aaa;margin-bottom:12px;"
             }),
 

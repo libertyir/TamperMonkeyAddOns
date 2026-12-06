@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.74",
+    "Version": "1.1.75",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -49,7 +49,7 @@
         {
             "id": "Core_KernelConfig",
             "path": "Core/KernelConfig.js",
-            "version": "1.0.4",
+            "version": "1.0.5",
             "type": "javascript",
             "required": true
         },
@@ -154,7 +154,7 @@
         {
             "id": "Core_UIManager",
             "path": "Core/UIManager.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
@@ -1546,7 +1546,7 @@
         {
             "id": "Settings_ModulesUI",
             "path": "Settings/ModulesUI.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false,
             "role": "settings"
