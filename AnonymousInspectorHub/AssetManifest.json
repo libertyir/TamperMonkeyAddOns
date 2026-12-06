@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.90",
+    "Version": "1.1.89",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -70,7 +70,7 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.19",
+            "version": "1.0.20",
             "type": "javascript",
             "required": true
         },
@@ -91,7 +91,7 @@
         {
             "id": "Core_SettingsManager",
             "path": "Core/SettingsManager.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
@@ -1512,6 +1512,37 @@
             "role": "component"
         },
         {
+            "id": "Settings_Manifest",
+            "path": "Settings/manifest.json",
+            "version": "1.0.0",
+            "type": "json",
+            "required": true
+        },
+        {
+            "id": "Settings_AssetVersionsUI",
+            "path": "Settings/AssetVersionsUI.js",
+            "version": "1.0.6",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
+            "id": "Settings_CloudStorageUI",
+            "path": "Settings/CloudStorageUI.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
+            "id": "Settings_DataManagerUI",
+            "path": "Settings/DataManagerUI.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
             "id": "Settings_GeneralUI",
             "path": "Settings/GeneralUI.js",
             "version": "1.0.3",
@@ -1528,25 +1559,17 @@
             "role": "settings"
         },
         {
+            "id": "Settings_RequestLogsUI",
+            "path": "Settings/RequestLogsUI.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false,
+            "role": "settings"
+        },
+        {
             "id": "Settings_SitesUI",
             "path": "Settings/SitesUI.js",
             "version": "1.0.0",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_WebStructureInspectorUI",
-            "path": "Settings/WebStructureInspectorUI.js",
-            "version": "1.0.2",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_CloudStorageUI",
-            "path": "Settings/CloudStorageUI.js",
-            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "role": "settings"
@@ -1560,25 +1583,9 @@
             "role": "settings"
         },
         {
-            "id": "Settings_DataManagerUI",
-            "path": "Settings/DataManagerUI.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_RequestLogsUI",
-            "path": "Settings/RequestLogsUI.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_AssetVersionsUI",
-            "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.6",
+            "id": "Settings_WebStructureInspectorUI",
+            "path": "Settings/WebStructureInspectorUI.js",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "role": "settings"

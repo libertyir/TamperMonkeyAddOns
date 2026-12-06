@@ -740,10 +740,15 @@
                             usableResult = cached.data;
                         }
 
+
+                        const alwaysVisibleViewer =
+                            descriptorId === "SensitiveDataInspectorModule" &&
+                            component.id === "SensitiveData_Viewer";
+
                         if (
                             !usableResult ||
                             usableResult.available === false ||
-                            !this.hasMeaningfulViewerData(usableResult)
+                            (!this.hasMeaningfulViewerData(usableResult) && !alwaysVisibleViewer)
                         ) {
                             continue;
                         }
@@ -789,7 +794,7 @@
                     const ModuleClass = manager.get(component.runtimeId);
                     if (
                         ModuleClass?.autoInitialize !== true ||
-                        ModuleClass?.showInMenu === false
+                        component.id.endsWith("_Scanner")
                     ) continue;
 
                     const metadata = typeof ModuleClass.getMetadata === "function"

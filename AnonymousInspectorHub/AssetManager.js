@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.10";
+    const VERSION = "1.0.8";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -184,13 +184,6 @@
                     throw new Error("Invalid asset entry in AssetManifest.json.");
                 }
 
-                if (
-                    asset.menuOrder !== undefined &&
-                    (!Number.isInteger(asset.menuOrder) || asset.menuOrder < 0)
-                ) {
-                    throw new Error("Invalid menuOrder for asset: " + asset.id);
-                }
-
                 if (asset.responseType && !["text", "arraybuffer"].includes(asset.responseType)) {
                     throw new Error("Invalid asset responseType: " + asset.id);
                 }
@@ -281,7 +274,6 @@
         }
 
         getAssetIdsByRole(role) {
-            // Preserve the exact order defined by AssetManifest.json.
             return [...this.assetDefinitions.values()]
                 .filter(asset => asset.role === role)
                 .map(asset => asset.id);

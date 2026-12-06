@@ -242,11 +242,41 @@
         // --------------------------------------------------
 
         async readManifest() {
-            if (!this.assetManager || typeof this.assetManager.getAssetIdsByRole !== "function") {
+            if (!this.assetManager || typeof this.assetManager.getTextById !== "function") {
                 throw new Error("SettingsManager requires AssetManager.");
             }
-            return this.assetManager.getAssetIdsByRole("settings")
-                .map(assetId => assetId.replace(/^Settings_/, ""));
+
+            const source = this.assetManager.getTextById("Settings_Manifest");
+            if (typeof source !== "string" || !source.trim()) {
+                throw new Error("Settings/manifest.json is unavailable.");
+            }
+
+            let manifest;
+            try {
+                manifest = JSON.parse(source);
+            } catch (error) {
+                throw new Error("Settings/manifest.json is invalid: " + error.message);
+            }
+
+            if (!manifest || !Array.isArray(manifest.modules)) {
+                throw new Error("Settings/manifest.json must define a modules array.");
+            }
+
+            const seen = new Set();
+            return manifest.modules.map(id => {
+                this.validateId(id);
+                if (seen.has(id)) {
+                    throw new Error("Duplicate settings module in manifest: " + id);
+                }
+                seen.add(id);
+
+                const assetId = "Settings_" + id;
+                if (typeof this.assetManager.hasAsset === "function" &&
+                    !this.assetManager.hasAsset(assetId)) {
+                    throw new Error("Settings asset is not declared in AssetManifest.json: " + assetId);
+                }
+                return id;
+            });
         }
 
         // --------------------------------------------------
