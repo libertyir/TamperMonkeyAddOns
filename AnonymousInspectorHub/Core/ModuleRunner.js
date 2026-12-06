@@ -774,6 +774,80 @@
                 }
             }
 
+            // Keep persistent tools discoverable before Play without
+            // initializing them. Their initialization is deferred until the
+            // user explicitly opens the menu item.
+            const activeIds = new Set(manager.getActiveIds());
+
+            for (const descriptorId of descriptorIds) {
+                const descriptor = manager.getDescriptor(descriptorId);
+                if (!descriptor) continue;
+
+                for (const component of descriptor.components) {
+                    if (component.type !== "module") continue;
+
+                    const ModuleClass = manager.get(component.runtimeId);
+                    if (ModuleClass?.autoInitialize !== true) continue;
+
+                    const metadata = typeof ModuleClass.getMetadata === "function"
+                        ? ModuleClass.getMetadata()
+                        : {
+                            id: component.runtimeId,
+                            title: ModuleClass.title || component.id,
+                            description: ModuleClass.description || "",
+                            icon: ModuleClass.icon || null
+                        };
+
+                    entries.push({
+                        id: component.runtimeId,
+                        getMetadata: () => metadata,
+                        open: async () => manager.initialize(component.runtimeId, {
+                            url: location.href,
+                            currentUrl: location.href,
+                            origin: location.origin
+                        })
+                    });
+                }
+            }
+
+            for (const moduleId of this.kernel.allowedModuleIds || []) {
+                if (manager.isDescriptor(moduleId) || activeIds.has(moduleId)) continue;
+
+                const ModuleClass = manager.get(moduleId);
+                if (ModuleClass?.alwaysInitialize !== true) continue;
+
+                if (ModuleClass.menuVisibility === "dynamic") {
+                    if (typeof ModuleClass.hasCachedMenuData !== "function") continue;
+                    try {
+                        if (!await ModuleClass.hasCachedMenuData()) continue;
+                    } catch (error) {
+                        console.warn(
+                            "[Anonymous Inspector] Cached menu availability check failed:",
+                            moduleId,
+                            error
+                        );
+                        continue;
+                    }
+                }
+
+                const metadata = {
+                    id: moduleId,
+                    title: ModuleClass.title || moduleId,
+                    description: ModuleClass.description || "",
+                    icon: ModuleClass.icon || null
+                };
+
+                entries.push({
+                    id: moduleId,
+                    getMetadata: () => metadata,
+                    open: async () => manager.initialize(moduleId, {
+                        url: location.href,
+                        currentUrl: location.href,
+                        origin: location.origin
+                    })
+                });
+            }
+
             // Persistent modules may expose a conditional menu entry without
             // participating in the scanner/viewer descriptor workflow.
             for (const instance of manager.getActiveInstances()) {

@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.78",
+    "Version": "1.1.79",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -70,7 +70,7 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.17",
+            "version": "1.0.18",
             "type": "javascript",
             "required": true
         },
@@ -269,7 +269,7 @@
         {
             "id": "Modules_ApiAnalyzerModule",
             "path": "Modules/ApiAnalyzerModule.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiAnalyzerModule",

@@ -9,6 +9,17 @@
         static alwaysInitialize = true;
         static menuVisibility = "dynamic";
 
+        static async hasCachedMenuData() {
+            try {
+                const saved = await Framework.Storage.getMetadata(
+                    "api-analyzer-network:" + location.origin
+                );
+                return Array.isArray(saved?.endpoints) && saved.endpoints.length > 0;
+            } catch {
+                return false;
+            }
+        }
+
         constructor() {
             super();
             this.available = false;
