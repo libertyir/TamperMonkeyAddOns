@@ -91,18 +91,48 @@
         }
 
         async getDisabledModules() {
-            const saved = await this.kernel.GM.getValue(
-                this.kernel.modulesConfigKey,
-                []
+            const key = this.kernel.modulesConfigKey;
+            const saved = await this.kernel.GM.getValue(key, []);
+
+            if (saved === null || saved === undefined) {
+                return [];
+            }
+
+            let values = saved;
+
+            // Support older installations that stored the JSON representation.
+            if (typeof values === "string") {
+                try {
+                    values = JSON.parse(values);
+                } catch {
+                    throw new Error(
+                        "Invalid disabled-module storage at '" + key +
+                        "': expected an array, received an unreadable string."
+                    );
+                }
+            }
+
+            if (!Array.isArray(values)) {
+                throw new Error(
+                    "Invalid disabled-module storage at '" + key +
+                    "': expected an array, received " +
+                    (values === null ? "null" : typeof values) + "."
+                );
+            }
+
+            const invalidIds = values.filter(id =>
+                typeof id !== "string" ||
+                !/^[a-zA-Z0-9_-]+$/.test(id)
             );
 
-            if (!Array.isArray(saved)) return [];
+            if (invalidIds.length) {
+                throw new Error(
+                    "Invalid module ID(s) in '" + key + "': " +
+                    invalidIds.map(id => String(id)).join(", ")
+                );
+            }
 
-            return [...new Set(saved.filter(
-                id =>
-                    typeof id === "string" &&
-                    /^[a-zA-Z0-9_-]+$/.test(id)
-            ))];
+            return [...new Set(values)];
         }
 
         async getConfiguredModules() {
@@ -131,10 +161,40 @@
                     ? disabled.filter(moduleId => moduleId !== id)
                     : [...new Set([...disabled, id])];
 
-                await this.kernel.GM.setValue(
-                    this.kernel.modulesConfigKey,
-                    updated
-                );
+                const key = this.kernel.modulesConfigKey;
+
+                await this.kernel.GM.setValue(key, updated);
+
+                // Do not report success until the value is confirmed through
+                // the same GM storage API used by startup.
+                const persisted = await this.kernel.GM.getValue(key, null);
+
+                if (
+                    !Array.isArray(persisted) ||
+                    persisted.length !== updated.length ||
+                    updated.some(id => !persisted.includes(id))
+                ) {
+                    throw new Error(
+                        "Module setting was not persisted. " +
+                        "Expected disabled modules: " +
+                        JSON.stringify(updated) +
+                        "; storage returned: " +
+                        JSON.stringify(persisted)
+                    );
+                }
+
+                const verified = await this.getDisabledModules();
+
+                if (
+                    verified.length !== updated.length ||
+                    updated.some(id => !verified.includes(id))
+                ) {
+                    throw new Error(
+                        "Module setting verification failed. " +
+                        "Expected: " + JSON.stringify(updated) +
+                        "; read back: " + JSON.stringify(verified)
+                    );
+                }
 
                 if (!enabled && this.kernel.moduleManager) {
                     await this.kernel.moduleManager.destroy(id);
