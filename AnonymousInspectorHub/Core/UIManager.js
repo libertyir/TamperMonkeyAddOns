@@ -43,6 +43,7 @@
             this.mainButton = null;
 
             this.panelMode = null;
+            this.activeSettingsId = null;
 
             this.initialized = false;
             this.destroyed = false;
@@ -796,6 +797,7 @@
             }
 
             this.panelMode = null;
+            this.activeSettingsId = null;
         }
 
         // --------------------------------------------------
@@ -871,6 +873,9 @@
             layout.append(nav, view);
             this.panelContent.appendChild(layout);
 
+            let selectedButton = null;
+            let firstButton = null;
+
             settings.forEach((instance, index) => {
                 const metadata = instance.getMetadata();
 
@@ -893,17 +898,34 @@
                 nav.appendChild(button);
 
                 if (index === 0) {
-                    this.showSettingsInstance(
-                        instance,
-                        button,
-                        nav,
-                        view
-                    );
+                    firstButton = button;
+                }
+
+                if (metadata.id === this.activeSettingsId) {
+                    selectedButton = button;
                 }
             });
+
+            // Preserve the selected settings tab when the menu or module
+            // configuration refreshes. Do not jump back to the first tab.
+            const targetButton = selectedButton || firstButton;
+            if (targetButton) {
+                const targetInstance = settings.find(instance =>
+                    instance.getMetadata().id === this.activeSettingsId
+                ) || settings[0];
+
+                this.showSettingsInstance(
+                    targetInstance,
+                    targetButton,
+                    nav,
+                    view
+                );
+            }
         }
 
         showSettingsInstance(instance, button, nav, view) {
+            this.activeSettingsId = instance?.getMetadata?.().id || null;
+
             nav.querySelectorAll("button").forEach(item => {
                 item.classList.remove("active");
             });
