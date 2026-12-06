@@ -59,23 +59,9 @@
             this.nextScannerIndex = 0;
             this.menuEntries = [];
 
-            // Shell startup must not fetch or execute module source. Module
-            // code is loaded only after an explicit Play action.
-            if (options.loadOnly === true) {
-                kernel.uiManager.refreshMenu();
-                kernel.uiManager.hideProgress();
-                kernel.uiManager.setScanState({ status: "idle" });
-
-                return {
-                    loaded: 0,
-                    failed: 0,
-                    failedLoads: [],
-                    availableModules: [],
-                    scanners: 0,
-                    deferred: ids.length
-                };
-            }
-
+            // Enabled modules are loaded in both startup and Play flows so their
+            // descriptors/providers can restore prior results. loadOnly never
+            // initializes scanners or starts a new scan.
             const disabledActiveIds = manager.getActiveIds().filter(
                 id => disabled.has(id)
             );
@@ -129,7 +115,7 @@
                 manager.get(id)?.alwaysInitialize === true
             );
 
-            if (alwaysInitializeIds.length) {
+            if (!options.loadOnly && alwaysInitializeIds.length) {
                 await manager.initializeMany(
                     alwaysInitializeIds,
                     {
@@ -204,6 +190,7 @@
                 (this.kernel.allowedModuleIds || []).includes(id)
             );
 
+            if (!options.loadOnly) {
             for (const descriptorId of enabledDescriptorIds) {
                 const descriptor = manager.getDescriptor(descriptorId);
                 if (!descriptor) continue;
@@ -236,8 +223,11 @@
                     }
                 }
             }
+            }
 
-            await this.buildScannerQueue([...descriptorIds]);
+            if (!options.loadOnly) {
+                await this.buildScannerQueue([...descriptorIds]);
+            }
             await this.refreshMenuEntries([...descriptorIds]);
 
             kernel.uiManager.refreshMenu();
@@ -611,6 +601,39 @@
             return this.menuEntries || [];
         }
 
+        hasMeaningfulViewerData(value, key = "") {
+            const ignoredKeys = new Set([
+                "available", "success", "status", "httpstatus", "statuscode",
+                "url", "uri", "path", "origin", "scope", "directoryurl",
+                "scannedat", "capturedat", "createdat", "updatedat",
+                "timestamp", "message", "error", "description"
+            ]);
+            const normalizedKey = String(key).toLowerCase();
+
+            if (ignoredKeys.has(normalizedKey)) return false;
+
+            if (Array.isArray(value)) {
+                return value.length > 0;
+            }
+
+            if (typeof value === "string") {
+                return value.trim().length > 0;
+            }
+
+            if (typeof value === "number") {
+                return value > 0 &&
+                    /(?:count|total|found|length|size|records|files|resources|findings|entries)$/i.test(key);
+            }
+
+            if (!value || typeof value !== "object") {
+                return false;
+            }
+
+            return Object.entries(value).some(([childKey, childValue]) =>
+                this.hasMeaningfulViewerData(childValue, childKey)
+            );
+        }
+
         async refreshMenuEntries(descriptorIds = this.activeDescriptorIds.length
             ? this.activeDescriptorIds
             : (this.kernel.allowedModuleIds || [])) {
@@ -658,15 +681,42 @@
                             }
                         );
 
-                        // A Viewer is a module UI entry, not a reward for
-                        // having a successful scan cache. Keep it discoverable
-                        // before the first scan and when the previous scan failed.
-                        const usableResult =
+                        const context = {
+                            ...scopeInfo.context,
+                            url: location.href,
+                            currentUrl: location.href,
+                            origin: location.origin,
+                            scope: scopeInfo.scope,
+                            directoryUrl: scopeInfo.scope,
+                            result: null
+                        };
+
+                        const provider = manager.getProvider(
+                            ViewerClass.providerId,
+                            descriptorId
+                        );
+                        let usableResult = null;
+
+                        if (provider && typeof provider.getResult === "function") {
+                            try {
+                                usableResult = await provider.getResult({
+                                    ...context,
+                                    // Some providers resolve their storage key from url.
+                                    // Use the scanner scope rather than the current page URL.
+                                    url: scopeInfo.scope
+                                });
+                            } catch (error) {
+                                console.warn(
+                                    "[Anonymous Inspector] Viewer result lookup failed:",
+                                    component.runtimeId,
+                                    error
+                                );
+                            }
+                        } else if (
                             cached &&
                             cached.unavailable !== true &&
                             cached.data &&
                             typeof cached.data === "object" &&
-                            cached.data.available !== false &&
                             this.isCachedResultValid(
                                 cached,
                                 scannerId,
@@ -675,18 +725,19 @@
                                 manager,
                                 { allowExpired: true }
                             )
-                                ? cached.data
-                                : null;
+                        ) {
+                            usableResult = cached.data;
+                        }
 
-                        const context = {
-                            ...scopeInfo.context,
-                            url: location.href,
-                            currentUrl: location.href,
-                            origin: location.origin,
-                            scope: scopeInfo.scope,
-                            directoryUrl: scopeInfo.scope,
-                            result: usableResult
-                        };
+                        if (
+                            !usableResult ||
+                            usableResult.available === false ||
+                            !this.hasMeaningfulViewerData(usableResult)
+                        ) {
+                            continue;
+                        }
+
+                        context.result = usableResult;
 
                         const metadata = typeof ViewerClass.getMetadata === "function"
                             ? ViewerClass.getMetadata()
