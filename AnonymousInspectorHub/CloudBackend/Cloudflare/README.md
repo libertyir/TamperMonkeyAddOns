@@ -169,7 +169,7 @@ export default {
 
     const url = new URL(request.url);
     if (env.AIH_BEARER_TOKEN) {
-      const supplied = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+      const supplied = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       if (supplied !== env.AIH_BEARER_TOKEN) {
         return json({ success: false, message: "Unauthorized" }, 401);
       }
