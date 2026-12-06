@@ -24,6 +24,7 @@ Authentication is optional and user-owned. If enabled, AIH sends an optional Bea
 ## Examples
 
 - `Cloudflare/worker.js` + `Cloudflare/schema.sql`: Cloudflare Worker with D1.
+- `Cloudflare/README.md`: step-by-step Cloudflare setup for both D1 and MongoDB Atlas, including Worker deployment and AIH connection.
 - `PHP/index.php`: PHP 8+ with PDO; adapt the insert statement to your database's SQL dialect.
 - `ASP.NET/Program.cs`: minimal API skeleton; connect its repository TODO to SQL Server, MySQL, PostgreSQL, MongoDB, or another database.
 
