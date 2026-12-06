@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.70",
+    "Version": "1.1.71",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -49,7 +49,7 @@
         {
             "id": "Core_KernelConfig",
             "path": "Core/KernelConfig.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": true
         },
@@ -70,7 +70,7 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.12",
+            "version": "1.0.13",
             "type": "javascript",
             "required": true
         },
