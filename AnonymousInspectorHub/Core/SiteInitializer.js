@@ -35,7 +35,7 @@
             }
 
             const disabled = new Set(
-                kernel.kernelConfig.getDisabledModules()
+                await kernel.kernelConfig.getDisabledModules()
             );
             const enabledIds = kernel.configuredModuleIds.filter(
                 id => !disabled.has(id)
