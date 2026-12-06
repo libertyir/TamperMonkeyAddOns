@@ -712,7 +712,18 @@
                                     error
                                 );
                             }
-                        } else if (
+                        }
+
+                        // A provider may expose results only after its Scanner has
+                        // run in this session. On startup, use the persisted Scanner
+                        // record when the provider has no usable in-memory result.
+                        // An explicit unavailable result must not be overridden.
+                        if (
+                            (!usableResult ||
+                                (
+                                    usableResult.available !== false &&
+                                    !this.hasMeaningfulViewerData(usableResult)
+                                )) &&
                             cached &&
                             cached.unavailable !== true &&
                             cached.data &&
