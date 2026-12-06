@@ -199,7 +199,11 @@
             // Initialize only explicitly persistent modules. Scanner and
             // Viewer classes have already been loaded with their descriptor;
             // their execution is deliberately deferred.
-            for (const descriptorId of descriptorIds) {
+            const enabledDescriptorIds = descriptorIds.filter(id =>
+                (this.kernel.allowedModuleIds || []).includes(id)
+            );
+
+            for (const descriptorId of enabledDescriptorIds) {
                 const descriptor = manager.getDescriptor(descriptorId);
                 if (!descriptor) continue;
 
@@ -417,7 +421,11 @@
             const manager = this.kernel.moduleManager;
             const queue = [];
 
-            for (const descriptorId of descriptorIds) {
+            const enabledDescriptorIds = descriptorIds.filter(id =>
+                (this.kernel.allowedModuleIds || []).includes(id)
+            );
+
+            for (const descriptorId of enabledDescriptorIds) {
                 const descriptor = manager.getDescriptor(descriptorId);
 
                 if (!descriptor) {
@@ -745,6 +753,14 @@
                 this.nextScannerIndex < total
             ) {
                 const item = this.scannerQueue[this.nextScannerIndex];
+                const ownerId = manager.getComponentOwner?.(item.id) ||
+                    String(item.id).split("::", 1)[0];
+
+                if (!(this.kernel.allowedModuleIds || []).includes(ownerId)) {
+                    this.nextScannerIndex++;
+                    continue;
+                }
+
                 this.activeScannerId = item.id;
 
                 ui.setProgress({
@@ -773,7 +789,10 @@
                         }
                     }
 
-                    if (!this.scanPaused) {
+                    if (
+                        !this.scanPaused &&
+                        (this.kernel.allowedModuleIds || []).includes(ownerId)
+                    ) {
                         await this.initializeViewerForScanner(item);
                     }
                 } catch (error) {
