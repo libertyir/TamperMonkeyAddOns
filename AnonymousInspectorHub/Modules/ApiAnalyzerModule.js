@@ -99,7 +99,7 @@
     Framework.register(ApiAnalyzerModule.id, ApiAnalyzerModule);
     Framework.registerDescriptor(ApiAnalyzerModule.id, {
         components: [
-            { id: "APIAnalyzer.NetworkMonitor", type: "module" },
+            { id: "APIAnalyzer_NetworkMonitor", type: "module" },
             { id: "APIAnalyzer_Viewer", type: "module" },
             { id: "APIAnalyzer_Provider", type: "provider" }
         ]
