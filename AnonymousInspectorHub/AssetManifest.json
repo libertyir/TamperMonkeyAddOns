@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.68",
+    "Version": "1.1.69",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -49,7 +49,7 @@
         {
             "id": "Core_KernelConfig",
             "path": "Core/KernelConfig.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -70,7 +70,7 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.11",
+            "version": "1.0.12",
             "type": "javascript",
             "required": true
         },
@@ -98,7 +98,7 @@
         {
             "id": "Core_SiteInitializer",
             "path": "Core/SiteInitializer.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -1546,7 +1546,7 @@
         {
             "id": "Settings_ModulesUI",
             "path": "Settings/ModulesUI.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "role": "settings"
