@@ -281,6 +281,10 @@
                     );
                 },
 
+                onChange(callback) {
+                    return factory.invoke("storageOnChange", [callback]);
+                },
+
                 // Website operations
 
                 getWebsite(guid) {
@@ -1024,6 +1028,14 @@
 
                 // Storage services
                 Storage: factory.createStorageAPI(),
+
+                // One-way client-to-server backup
+                CloudSync: Object.freeze({
+                    getStatus() { return factory.invoke("cloudSyncGetStatus", []); },
+                    configure(config) { return factory.invoke("cloudSyncConfigure", [config]); },
+                    testConnection() { return factory.invoke("cloudSyncTestConnection", []); },
+                    syncNow() { return factory.invoke("cloudSyncRun", []); }
+                }),
 
                 // Site Intelligence service
                 SiteIntelligence:

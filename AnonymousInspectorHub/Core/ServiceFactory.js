@@ -250,6 +250,9 @@
                 storageClear: store =>
                     kernel.storageManager.clear(store),
 
+                storageOnChange: callback =>
+                    kernel.storageManager.onChange(callback),
+
                 // WEBSITE STORAGE
 
                 storageGetWebsite: guid =>
@@ -327,6 +330,23 @@
 
                 storageGetStatus: () =>
                     kernel.storageManager.getStatus(),
+
+                cloudSyncGetStatus: async () => {
+                    await kernel.syncManagerReady;
+                    return kernel.syncManager.getStatus();
+                },
+                cloudSyncConfigure: async config => {
+                    await kernel.syncManagerReady;
+                    return kernel.syncManager.configure(config);
+                },
+                cloudSyncTestConnection: async () => {
+                    await kernel.syncManagerReady;
+                    return kernel.syncManager.testConnection();
+                },
+                cloudSyncRun: async () => {
+                    await kernel.syncManagerReady;
+                    return kernel.syncManager.flush();
+                },
 
                 // CONFIGURATION
 
@@ -492,6 +512,19 @@
 
             kernel.Framework =
                 kernel.frameworkFactory.create();
+
+            // --------------------------------------------------
+            // LOCAL-FIRST CLOUD SYNC
+            // --------------------------------------------------
+
+            kernel.syncManager = new root.AnonymousInspectorSyncManager({
+                storage: kernel.Framework.Storage,
+                gm: GM.api
+            });
+            kernel.syncManagerReady = kernel.syncManager.initialize().catch(error => {
+                console.error("[Anonymous Inspector] Sync initialization failed; local storage remains available:", error);
+                return null;
+            });
 
             // --------------------------------------------------
             // MODULE MANAGER

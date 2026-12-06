@@ -12,6 +12,8 @@
             this.initialized = false;
             this.initializePromise = null;
 
+            this.changeListeners = new Set();
+
             this.stores = Object.freeze({
                 websites: "websites",
                 results: "results",
@@ -179,6 +181,23 @@
             return key;
         }
 
+        onChange(callback) {
+            if (typeof callback !== "function") throw new Error("Storage change listener must be a function.");
+            this.changeListeners.add(callback);
+            return () => this.changeListeners.delete(callback);
+        }
+
+        async notifyChange(change) {
+            const pending = [];
+            for (const callback of this.changeListeners) {
+                try { pending.push(Promise.resolve(callback(change))); }
+                catch (error) { console.warn("[AIH Storage] Change listener failed:", error); }
+            }
+            await Promise.all(pending.map(task => task.catch(error =>
+                console.warn("[AIH Storage] Change listener failed:", error)
+            )));
+        }
+
         // --------------------------------------------------
         // GENERIC STORAGE OPERATIONS
         // --------------------------------------------------
@@ -204,11 +223,9 @@
                 );
             }
 
-            return this.activeAdapter.put(
-                store,
-                key,
-                value
-            );
+            const result = await this.activeAdapter.put(store, key, value);
+            await this.notifyChange({ operation: "upsert", store, key, value });
+            return result;
         }
 
         async delete(store, key) {
@@ -217,10 +234,10 @@
             this.validateStore(store);
             this.validateKey(key);
 
-            return this.activeAdapter.delete(
-                store,
-                key
-            );
+            const previous = await this.activeAdapter.get(store, key);
+            const result = await this.activeAdapter.delete(store, key);
+            await this.notifyChange({ operation: "delete", store, key, previous });
+            return result;
         }
 
         async getAll(store) {
@@ -236,7 +253,14 @@
 
             this.validateStore(store);
 
-            return this.activeAdapter.clear(store);
+            const records = await this.activeAdapter.getAll(store);
+            const result = await this.activeAdapter.clear(store);
+            const keyFields = { websites: "guid", results: "resultGuid", executions: "guid" };
+            const keyField = keyFields[store];
+            if (keyField) for (const record of records) {
+                if (record && record[keyField] !== undefined) await this.notifyChange({ operation: "delete", store, key: record[keyField], previous: record });
+            }
+            return result;
         }
 
         // --------------------------------------------------

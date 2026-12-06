@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.91",
+    "Version": "1.1.94",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -14,14 +14,14 @@
         {
             "id": "Core_ApplicationStartup",
             "path": "Core/ApplicationStartup.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_CoreLoader",
             "path": "Core/CoreLoader.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
@@ -35,7 +35,7 @@
         {
             "id": "Core_Framework",
             "path": "Core/Framework.js",
-            "version": "1.0.6",
+            "version": "1.0.8",
             "type": "javascript",
             "required": true
         },
@@ -77,7 +77,7 @@
         {
             "id": "Core_ServiceFactory",
             "path": "Core/ServiceFactory.js",
-            "version": "1.0.6",
+            "version": "1.0.8",
             "type": "javascript",
             "required": true
         },
@@ -147,7 +147,7 @@
         {
             "id": "Core_StorageManager",
             "path": "Core/StorageManager.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -1529,7 +1529,7 @@
         {
             "id": "Settings_CloudStorageUI",
             "path": "Settings/CloudStorageUI.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "role": "settings"
@@ -1660,6 +1660,20 @@
             "moduleId": "SensitiveDataInspectorModule",
             "componentId": "SensitiveData_Provider",
             "role": "component"
+        },
+        {
+            "id": "Core_RestSyncAdapter",
+            "path": "Core/RestSyncAdapter.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": true
+        },
+        {
+            "id": "Core_SyncManager",
+            "path": "Core/SyncManager.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": true
         }
     ]
 }
