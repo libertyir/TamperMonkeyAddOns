@@ -2,6 +2,11 @@
     "use strict";
 
     const STORAGE_ADAPTER_REGISTRY = Object.freeze({
+        volatile: {
+            assetId: "Storage_VolatileStorageAdapter",
+            className: "AnonymousInspectorVolatileStorageAdapter",
+            create: AdapterClass => new AdapterClass()
+        },
         gm: {
             assetId: "Storage_GMStorageAdapter",
             className: "AnonymousInspectorGMStorageAdapter",

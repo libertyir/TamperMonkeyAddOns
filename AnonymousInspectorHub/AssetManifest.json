@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.124",
+    "Version": "1.1.125",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -65,7 +65,7 @@
                 {
                     "id": "Core_Kernel",
                     "path": "Core/Kernel.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": true
                 },
@@ -79,7 +79,7 @@
                 {
                     "id": "Core_KernelEnvironment",
                     "path": "Core/KernelEnvironment.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": true
                 },
@@ -201,6 +201,13 @@
                 {
                     "id": "Storage_StorageAdapter",
                     "path": "Storage/StorageAdapter.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": true
+                },
+                {
+                    "id": "Storage_VolatileStorageAdapter",
+                    "path": "Storage/VolatileStorageAdapter.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": true
