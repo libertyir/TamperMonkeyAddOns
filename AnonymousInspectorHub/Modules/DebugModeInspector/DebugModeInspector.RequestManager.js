@@ -419,14 +419,14 @@
 
         async performGetRequest(url, timeout, headers, options = {}) {
             if (!this.Framework?.SiteIntelligence ||
-                typeof this.Framework.SiteIntelligence.scan !== "function") {
+                typeof this.Framework.ResourceScanner.scan !== "function") {
                 throw new Error("Core SiteIntelligence scanner is unavailable.");
             }
 
             let timer;
             let scanResult;
             try {
-                const scanPromise = this.Framework.SiteIntelligence.scan(url.href, {
+                const scanPromise = this.Framework.ResourceScanner.scan(url.href, {
                     source: "DebugModeInspector",
                     force: true,
                     needContent: true,

@@ -445,296 +445,87 @@
 
         createSiteIntelligenceAPI() {
             const factory = this;
-
             return Object.freeze({
-
-                // Resource discovery
-
-                discover(url, options = {}) {
-                    return factory.invoke(
-                        "siteIntelligenceDiscover",
-                        [url, options]
-                    );
+                register(url, options = {}) {
+                    return factory.invoke("siteIntelligenceRegisterResource", [url, options]);
                 },
-
-                discoverMany(urls, options = {}) {
-                    return factory.invoke(
-                        "siteIntelligenceDiscoverMany",
-                        [urls, options]
-                    );
+                registerMany(resources, options = {}) {
+                    return factory.invoke("siteIntelligenceRegisterResources", [resources, options]);
                 },
-
-                // Resource content observation
-                publishContent(url, content, metadata = {}) {
-                    return factory.invoke(
-                        "siteIntelligencePublishContent",
-                        [url, content, metadata]
-                    );
-                },
-
-                // Resource scanning
-
-                scan(url, options = {}) {
-                    return factory.invoke(
-                        "siteIntelligenceScan",
-                        [url, options]
-                    );
-                },
-
-                requestRaw(url, options = {}) {
-                    return factory.invoke(
-                        "siteIntelligenceRequestRaw",
-                        [url, options]
-                    );
-                },
-
-                async fetch(url, requestOptions = {}) {
-                    const method = String(requestOptions.method || "GET").toUpperCase();
-                    if (method !== "GET") {
-                        throw new Error("Site Intelligence module requests must use GET.");
-                    }
-                    const scanOptions = {
-                        needContent: true,
-                        validateContent: true,
-                        source: "Module",
-                        force: true
-                    };
-                    if (Number.isFinite(requestOptions.maxContentSize)) {
-                        scanOptions.maxContentSize = Math.min(
-                            2 * 1024 * 1024,
-                            Math.max(1024, Math.floor(requestOptions.maxContentSize))
-                        );
-                    }
-
-                    const result = await factory.invoke(
-                        "siteIntelligenceScan",
-                        [url, scanOptions]
-                    );
-
-                    const semanticStatus =
-                        result.semanticStatus ||
-                        result.record?.semanticStatus ||
-                        "unknown";
-
-                    let moduleValidationFailed = false;
-                    if (
-                        semanticStatus === "normal" &&
-                        typeof requestOptions.moduleValidator === "function"
-                    ) {
-                        try {
-                            moduleValidationFailed =
-                                await requestOptions.moduleValidator({
-                                    url: result.url || String(url),
-                                    finalUrl: result.responseClassification?.finalUrl || result.url || String(url),
-                                    status: result.status,
-                                    contentType: result.contentType || result.record?.contentType || "",
-                                    content: result.content || ""
-                                }) === false;
-                        } catch {
-                            moduleValidationFailed = true;
-                        }
-                    }
-
-                    let responseStatus = result.status || 0;
-                    if (["not-found", "soft-404"].includes(semanticStatus)) {
-                        responseStatus = 404;
-                    } else if ([
-                        "forbidden",
-                        "soft-403",
-                        "authentication-required"
-                    ].includes(semanticStatus)) {
-                        responseStatus = 403;
-                    } else if (semanticStatus === "soft-redirect" || semanticStatus === "redirect") {
-                        responseStatus = 302;
-                    } else if (semanticStatus === "invalid-content" || moduleValidationFailed) {
-                        responseStatus = 422;
-                    }
-
-                    const headers = { ...(result.record?.headers || {}) };
-                    if (result.record?.contentType && !headers["content-type"]) {
-                        headers["content-type"] = result.record.contentType;
-                    }
-                    if (result.record?.contentLength !== null &&
-                        result.record?.contentLength !== undefined &&
-                        !headers["content-length"]) {
-                        headers["content-length"] = String(result.record.contentLength);
-                    }
-
-                    const body = result.content || "";
-                    const headerBag = {
-                        get(name) { return headers[String(name).toLowerCase()] ?? null; },
-                        entries() { return Object.entries(headers)[Symbol.iterator](); },
-                        forEach(callback) {
-                            Object.entries(headers).forEach(([key, value]) => callback(value, key));
-                        }
-                    };
-                    const ok = responseStatus >= 200 && responseStatus < 300;
-                    return {
-                        ok,
-                        status: responseStatus,
-                        statusText: ({
-                            403: "Forbidden",
-                            404: "Not Found",
-                            302: "Found",
-                            422: "Unprocessable Content"
-                        })[responseStatus] || "",
-                        url: result.responseClassification?.finalUrl || result.url || String(url),
-                        redirected: Boolean(result.responseClassification?.redirected),
-                        type: "basic",
-                        headers: headerBag,
-                        async text() { return body; },
-                        async json() { return JSON.parse(body); },
-                        async arrayBuffer() { return new TextEncoder().encode(body).buffer; },
-                        async blob() { return new Blob([body], { type: headers["content-type"] || "" }); },
-                        clone() { return this; }
-                    };
-                },
-
-                scanMany(urls, options = {}) {
-                    return factory.invoke(
-                        "siteIntelligenceScanMany",
-                        [urls, options]
-                    );
-                },
-
-                scanForModule(moduleId, ModuleClass, url, options = {}) {
-                    return factory.invoke(
-                        "siteIntelligenceScanForModule",
-                        [moduleId, ModuleClass, url, options]
-                    );
-                },
-
-                // Direct Core resource repository access (single source of truth).
-
-                getResourceReference(url) {
-                    return factory.invoke("siteIntelligenceGetResourceReference", [url]);
-                },
-
-                getAllResourceReferences() {
-                    return factory.invoke("siteIntelligenceGetAllResourceReferences", []);
-                },
-
+                // Compatibility names describe registration only; they never fetch or scan.
+                discover(url, options = {}) { return this.register(url, options); },
+                discoverMany(resources, options = {}) { return this.registerMany(resources, options); },
                 upsertResource(url, updates = {}) {
                     return factory.invoke("siteIntelligenceUpsertResource", [url, updates]);
                 },
-
                 removeResource(url) {
                     return factory.invoke("siteIntelligenceRemoveResource", [url]);
                 },
-
-                // Resource access
-
                 getResource(url) {
-                    return factory.invoke(
-                        "siteIntelligenceGetResource",
-                        [url]
-                    );
+                    return factory.invoke("siteIntelligenceGetResource", [url]);
                 },
-
                 getAllResources() {
-                    return factory.invoke(
-                        "siteIntelligenceGetAllResources",
-                        []
-                    );
+                    return factory.invoke("siteIntelligenceGetAllResources", []);
                 },
-
                 hasResource(url) {
-                    return factory.invoke(
-                        "siteIntelligenceHasResource",
-                        [url]
-                    );
+                    return factory.invoke("siteIntelligenceHasResource", [url]);
                 },
-
                 isResourceFresh(url, ttl) {
-                    return factory.invoke(
-                        "siteIntelligenceIsResourceFresh",
-                        [url, ttl]
-                    );
+                    return factory.invoke("siteIntelligenceIsResourceFresh", [url, ttl]);
                 },
-
-                // Site structure
-
-                getStructure(options = {}) {
-                    return factory.invoke(
-                        "siteIntelligenceGetStructure",
-                        [options]
-                    );
+                getResourceReference(url) {
+                    return factory.invoke("siteIntelligenceGetResourceReference", [url]);
                 },
-
-                getNode(path) {
-                    return factory.invoke(
-                        "siteIntelligenceGetNode",
-                        [path]
-                    );
+                getAllResourceReferences() {
+                    return factory.invoke("siteIntelligenceGetAllResourceReferences", []);
                 },
-
-                getChildren(path) {
-                    return factory.invoke(
-                        "siteIntelligenceGetChildren",
-                        [path]
-                    );
-                },
-
-                getParent(path) {
-                    return factory.invoke(
-                        "siteIntelligenceGetParent",
-                        [path]
-                    );
-                },
-
-                getAncestors(path) {
-                    return factory.invoke(
-                        "siteIntelligenceGetAncestors",
-                        [path]
-                    );
-                },
-
-                // Resource filtering
-
                 getResourcesByStatus(status) {
-                    return factory.invoke(
-                        "siteIntelligenceGetResourcesByStatus",
-                        [status]
-                    );
+                    return factory.invoke("siteIntelligenceGetResourcesByStatus", [status]);
                 },
-
                 getResourcesBySource(source) {
-                    return factory.invoke(
-                        "siteIntelligenceGetResourcesBySource",
-                        [source]
-                    );
+                    return factory.invoke("siteIntelligenceGetResourcesBySource", [source]);
                 },
-
-                // Statistics and status
-
                 getStatistics() {
-                    return factory.invoke(
-                        "siteIntelligenceGetStatistics",
-                        []
-                    );
+                    return factory.invoke("siteIntelligenceGetStatistics", []);
                 },
-
                 getStatus() {
-                    return factory.invoke(
-                        "siteIntelligenceGetStatus",
-                        []
-                    );
+                    return factory.invoke("siteIntelligenceGetStatus", []);
                 },
-
-                // Events
-
                 on(event, callback) {
-                    return factory.invoke(
-                        "siteIntelligenceOn",
-                        [event, callback]
-                    );
+                    return factory.invoke("siteIntelligenceOn", [event, callback]);
                 },
-
                 off(event, callback) {
-                    return factory.invoke(
-                        "siteIntelligenceOff",
-                        [event, callback]
-                    );
+                    return factory.invoke("siteIntelligenceOff", [event, callback]);
+                }
+            });
+        }
+
+        createResourceScannerAPI() {
+            const factory = this;
+            return Object.freeze({
+                scan(url, options = {}) {
+                    return factory.invoke("resourceScannerScan", [url, options]);
+                },
+                scanMany(urls, options = {}) {
+                    return factory.invoke("resourceScannerScanMany", [urls, options]);
+                },
+                fetch(url, options = {}) {
+                    return factory.invoke("resourceScannerFetch", [url, options]);
+                },
+                requestRaw(url, options = {}) {
+                    return factory.invoke("resourceScannerRequestRaw", [url, options]);
+                },
+                publishContent(url, content, metadata = {}) {
+                    return factory.invoke("resourceScannerPublishContent", [url, content, metadata]);
+                },
+                pause() { return factory.invoke("resourceScannerPause", []); },
+                resume() { return factory.invoke("resourceScannerResume", []); },
+                getStatus() { return factory.invoke("resourceScannerGetStatus", []); },
+                on(event, callback) {
+                    return factory.invoke("resourceScannerOn", [event, callback]);
+                },
+                off(event, callback) {
+                    return factory.invoke("resourceScannerOff", [event, callback]);
                 }
             });
         }
@@ -1062,9 +853,10 @@
                     syncNow() { return factory.invoke("cloudSyncRun", []); }
                 }),
 
-                // Site Intelligence service
-                SiteIntelligence:
-                    factory.createSiteIntelligenceAPI(),
+                // Site Intelligence owns only the central resource repository.
+                SiteIntelligence: factory.createSiteIntelligenceAPI(),
+                // Request execution and response analysis belong to module services.
+                ResourceScanner: factory.createResourceScannerAPI(),
 
                 // Viewer and module component infrastructure
                 Viewers: factory.createViewerAPI(),

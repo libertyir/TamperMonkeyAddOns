@@ -1,636 +1,154 @@
-
 (function (root) {
     "use strict";
 
+    // SiteIntelligence is deliberately a repository facade. It never
+    // performs requests, scans, content analysis, or builds presentation trees.
     class SiteIntelligenceService {
         constructor(options = {}) {
             if (!options.storage) {
-                throw new Error(
-                    "SiteIntelligenceService requires StorageManager."
-                );
+                throw new Error("SiteIntelligenceService requires StorageManager.");
             }
-
             this.storage = options.storage;
-            this.gm = options.gm || {};
-
-            this.origin =
-                options.origin ||
-                (
-                    typeof location !== "undefined"
-                        ? location.origin
-                        : null
-                );
-
-            this.scannerOptions =
-                options.scannerOptions || {};
-
-            this.getModuleScanPolicy =
-                typeof options.getModuleScanPolicy === "function"
-                    ? options.getModuleScanPolicy
-                    : null;
-
+            this.origin = options.origin || (
+                typeof location !== "undefined" ? location.origin : null
+            );
             this.repository = null;
-            this.scanner = null;
-            this.structure = null;
-            this.dialog = null;
-
-            this.listeners = new Map();
-
             this.initialized = false;
             this.destroyed = false;
             this.initializePromise = null;
-            this.destroyPromise = null;
+            this.listeners = new Map();
         }
-
-        // --------------------------------------------------
-        // INITIALIZATION
-        // --------------------------------------------------
 
         async initialize(options = {}) {
-            if (this.initialized) {
-                return this;
-            }
-
-            if (this.destroyed) {
-                throw new Error(
-                    "SiteIntelligenceService has been destroyed."
-                );
-            }
-
-            if (this.initializePromise) {
-                return this.initializePromise;
-            }
-
-            this.initializePromise =
-                this.initializeService(options);
-
-            try {
-                return await this.initializePromise;
-            } finally {
-                this.initializePromise = null;
-            }
+            if (this.initialized) return this;
+            if (this.destroyed) throw new Error("SiteIntelligenceService has been destroyed.");
+            if (this.initializePromise) return this.initializePromise;
+            this.initializePromise = this.initializeRepository(options);
+            try { return await this.initializePromise; }
+            finally { this.initializePromise = null; }
         }
 
-        async initializeService(options) {
-            try {
-                const origin =
-                    options.origin ||
-                    this.origin;
-
-                if (!origin) {
-                    throw new Error(
-                        "SiteIntelligenceService requires a valid origin."
-                    );
-                }
-
-                this.origin = new URL(origin).origin;
-
-                const RepositoryClass =
-                    root.AnonymousInspectorResourceRepository;
-
-                const ScannerClass =
-                    root.AnonymousInspectorResourceScanner;
-
-                const StructureClass =
-                    root.AnonymousInspectorSiteStructureManager;
-
-                if (typeof RepositoryClass !== "function") {
-                    throw new Error(
-                        "ResourceRepository is not loaded."
-                    );
-                }
-
-                if (typeof ScannerClass !== "function") {
-                    throw new Error(
-                        "ResourceScanner is not loaded."
-                    );
-                }
-
-                if (typeof StructureClass !== "function") {
-                    throw new Error(
-                        "SiteStructureManager is not loaded."
-                    );
-                }
-
-                this.repository = new RepositoryClass({
-                    storage: this.storage
-                });
-
-                await this.repository.initialize({
-                    origin: this.origin
-                });
-
-                this.ensureNotDestroyed();
-
-                this.scanner = new ScannerClass({
-                    repository: this.repository,
-                    gm: this.gm,
-                    ...this.scannerOptions,
-
-                    onStateChange: event => {
-                        this.emit("scanner:updated", event);
-                    }
-                });
-
-                this.scanner.initialize();
-
-                this.structure = new StructureClass({
-                    repository: this.repository
-                });
-
-                await this.structure.initialize({
-                    origin: this.origin
-                });
-
-                this.ensureNotDestroyed();
-
-                const DialogClass =
-                    root.AnonymousInspectorSiteIntelligenceDialog;
-
-                if (typeof DialogClass !== "function") {
-                    throw new Error("SiteIntelligenceDialog is not loaded.");
-                }
-
-                this.dialog = new DialogClass();
-                this.dialog.initialize(this);
-
-                this.initialized = true;
-
-                this.emit("service:initialized", {
-                    origin: this.origin
-                });
-
-                return this;
-
-            } catch (error) {
-                await this.cleanupComponents();
-
-                this.initialized = false;
-
-                throw error;
+        async initializeRepository(options) {
+            const origin = options.origin || this.origin;
+            if (!origin) throw new Error("SiteIntelligenceService requires a valid origin.");
+            this.origin = new URL(origin).origin;
+            const RepositoryClass = root.AnonymousInspectorResourceRepository;
+            if (typeof RepositoryClass !== "function") {
+                throw new Error("ResourceRepository is not loaded.");
             }
-        }
-
-        ensureNotDestroyed() {
+            const repository = new RepositoryClass({ storage: this.storage });
+            await repository.initialize({ origin: this.origin });
             if (this.destroyed) {
-                throw new Error(
-                    "SiteIntelligenceService has been destroyed."
-                );
+                repository.destroy?.();
+                throw new Error("SiteIntelligenceService has been destroyed.");
             }
+            this.repository = repository;
+            this.initialized = true;
+            this.emit("repository:initialized", { origin: this.origin });
+            return this;
         }
 
         ensureInitialized() {
-            if (!this.initialized || this.destroyed) {
-                throw new Error(
-                    "SiteIntelligenceService is not initialized."
-                );
+            if (!this.initialized || this.destroyed || !this.repository) {
+                throw new Error("SiteIntelligence repository is not initialized.");
             }
         }
 
-        // --------------------------------------------------
-        // EVENT MANAGEMENT
-        // --------------------------------------------------
-
         on(eventName, callback) {
-            if (
-                typeof eventName !== "string" ||
-                !eventName.trim()
-            ) {
+            if (typeof eventName !== "string" || !eventName.trim()) {
                 throw new Error("Invalid event name.");
             }
-
             if (typeof callback !== "function") {
-                throw new Error(
-                    "Event callback must be a function."
-                );
+                throw new Error("Event callback must be a function.");
             }
-
-            if (!this.listeners.has(eventName)) {
-                this.listeners.set(eventName, new Set());
-            }
-
-            const callbacks =
-                this.listeners.get(eventName);
-
-            callbacks.add(callback);
-
-            return () => {
-                callbacks.delete(callback);
-
-                if (callbacks.size === 0) {
-                    this.listeners.delete(eventName);
-                }
-            };
+            if (!this.listeners.has(eventName)) this.listeners.set(eventName, new Set());
+            this.listeners.get(eventName).add(callback);
+            return () => this.off(eventName, callback);
         }
 
         off(eventName, callback) {
-            const callbacks =
-                this.listeners.get(eventName);
-
-            if (!callbacks) {
-                return false;
-            }
-
+            const callbacks = this.listeners.get(eventName);
+            if (!callbacks) return false;
             const removed = callbacks.delete(callback);
-
-            if (callbacks.size === 0) {
-                this.listeners.delete(eventName);
-            }
-
+            if (!callbacks.size) this.listeners.delete(eventName);
             return removed;
         }
 
         emit(eventName, data = {}) {
-            const callbacks = [
-                ...(this.listeners.get(eventName) || [])
-            ];
-
-            const wildcardCallbacks = [
-                ...(this.listeners.get("*") || [])
-            ];
-
             const event = {
                 type: eventName,
                 origin: this.origin,
                 timestamp: new Date().toISOString(),
                 data
             };
-
             for (const callback of [
-                ...callbacks,
-                ...wildcardCallbacks
+                ...(this.listeners.get(eventName) || []),
+                ...(this.listeners.get("*") || [])
             ]) {
-                try {
-                    callback(event);
-                } catch (error) {
-                    console.error(
-                        "[Site Intelligence] Event listener failed:",
-                        eventName,
-                        error
-                    );
+                try { callback(event); }
+                catch (error) {
+                    console.error("[SiteIntelligence] Repository listener failed:", eventName, error);
                 }
             }
         }
 
-        // --------------------------------------------------
-        // RESOURCE DISCOVERY
-        // --------------------------------------------------
-
-        async discover(url, options = {}) {
+        async registerResource(url, options = {}) {
             this.ensureInitialized();
-
-            try {
-                const record =
-                    await this.structure.registerResource(
-                        url,
-                        options
-                    );
-
-                this.emit("resource:discovered", {
-                    url: record.url,
-                    record
-                });
-
-                this.emit("structure:updated", {
-                    action: "resource-discovered",
-                    url: record.url
-                });
-
-                return record;
-
-            } catch (error) {
-                this.emit("error", {
-                    operation: "discover",
-                    url,
-                    error
-                });
-
-                throw error;
-            }
-        }
-
-        async discoverMany(resources, options = {}) {
-            this.ensureInitialized();
-
-            if (!Array.isArray(resources)) {
-                throw new Error(
-                    "Resources must be an array."
-                );
-            }
-
-            try {
-                const records =
-                    await this.structure.registerResources(
-                        resources,
-                        options
-                    );
-
-                for (const record of records) {
-                    this.emit("resource:discovered", {
-                        url: record.url,
-                        record
-                    });
-                }
-
-                if (records.length) {
-                    this.emit("structure:updated", {
-                        action: "resources-discovered",
-                        count: records.length
-                    });
-                }
-
-                return records;
-
-            } catch (error) {
-                this.emit("error", {
-                    operation: "discoverMany",
-                    error
-                });
-
-                throw error;
-            }
-        }
-
-        publishContent(url, content, metadata = {}) {
-            this.ensureInitialized();
-
-            if (typeof url !== "string" || typeof content !== "string") {
-                return false;
-            }
-
-            let normalizedUrl;
-            try {
-                normalizedUrl = new URL(url).href;
-            } catch {
-                return false;
-            }
-
-            this.emit("resource:content", {
-                url: normalizedUrl,
-                content,
-                contentType: metadata.contentType || null,
-                source: metadata.source || "ExternalResourceManager"
+            const record = await this.repository.registerDiscovery(url, {
+                source: options.source || null,
+                tags: options.tags || [],
+                metadata: options.metadata || {}
             });
-
-            return true;
+            this.emit("resource:registered", { url: record.url, record });
+            return record;
         }
 
-        // --------------------------------------------------
-        // RESOURCE SCANNING
-        // --------------------------------------------------
-
-        pauseScanning() {
-            if (!this.scanner) {
-                return false;
-            }
-
-            return this.scanner.pause();
-        }
-
-        resumeScanning() {
-            if (!this.scanner) {
-                return false;
-            }
-
-            return this.scanner.resume();
-        }
-
-        async requestRaw(url, options = {}) {
+        async registerResources(resources, options = {}) {
             this.ensureInitialized();
-            try {
-                const result = await this.scanner.requestRaw(url, options);
-                this.emit("resource:raw-request", {
-                    url: result.url, method: result.method, status: result.status,
-                    headers: result.headers, size: result.size,
-                    truncated: result.truncated, source: options.source || "SiteIntelligence"
+            if (!Array.isArray(resources)) throw new Error("Resources must be an array.");
+            const unique = new Map();
+            for (const item of resources) {
+                const url = typeof item === "string" ? item : item?.url;
+                if (typeof url !== "string") continue;
+                const normalized = this.repository.normalizeUrl(url);
+                this.repository.validateOrigin(normalized);
+                const previous = unique.get(normalized) || {};
+                unique.set(normalized, {
+                    ...previous,
+                    ...(item && typeof item === "object" ? item : {}),
+                    url: normalized
                 });
-                return result;
-            } catch (error) {
-                this.emit("error", {
-                    operation: "raw-request", url,
-                    method: options.method || "GET", error
-                });
-                throw error;
             }
-        }
-
-        async scan(url, options = {}) {
-            this.ensureInitialized();
-
-            try {
-                const result =
-                    await this.scanner.scan(url, options);
-
-                await this.structure.refresh();
-
-                this.emit("resource:scanned", {
-                    url: result.url,
-                    result,
-                    record: result.record
-                });
-
-                if (result.contentAvailable && typeof result.content === "string") {
-                    this.emit("resource:content", {
-                        url: result.url,
-                        content: result.content,
-                        contentType: result.contentType || result.record?.contentType || null,
-                        source: options.source || "SiteIntelligence"
-                    });
-                }
-
-                this.emit("structure:updated", {
-                    action: "resource-scanned",
-                    url: result.url
-                });
-
-                return result;
-
-            } catch (error) {
-                this.emit("error", {
-                    operation: "scan",
-                    url,
-                    error
-                });
-
-                throw error;
-            }
-        }
-
-        async scanMany(urls, options = {}) {
-            this.ensureInitialized();
-
-            if (!Array.isArray(urls)) {
-                throw new Error(
-                    "URLs must be an array."
-                );
-            }
-
-            const uniqueItems = new Map();
-
-            for (const item of urls) {
-                const url =
-                    typeof item === "string"
-                        ? item
-                        : item?.url;
-
-                if (typeof url !== "string") {
-                    continue;
-                }
-
-                const itemOptions =
-                    typeof item === "object" && item !== null
-                        ? item
-                        : {};
-
-                uniqueItems.set(url, {
-                    ...itemOptions,
+            const records = [];
+            for (const item of unique.values()) {
+                records.push(await this.registerResource(item.url, {
                     ...options,
-                    url
-                });
+                    ...item,
+                    source: item.source || options.source,
+                    tags: item.tags || options.tags,
+                    metadata: item.metadata || options.metadata
+                }));
             }
-
-            const items = [...uniqueItems.values()];
-
-            if (!items.length) {
-                return [];
-            }
-
-            try {
-                const settledResults = await Promise.allSettled(
-                    items.map(item =>
-                        this.scanner.scan(
-                            item.url,
-                            item
-                        )
-                    )
-                );
-
-                const results = [];
-                const errors = [];
-
-                for (let i = 0; i < settledResults.length; i++) {
-                    const settled = settledResults[i];
-
-                    if (settled.status === "fulfilled") {
-                        const result = settled.value;
-
-                        results.push(result);
-
-                        this.emit("resource:scanned", {
-                            url: result.url,
-                            result,
-                            record: result.record
-                        });
-
-                        if (result.contentAvailable && typeof result.content === "string") {
-                            this.emit("resource:content", {
-                                url: result.url,
-                                content: result.content,
-                                contentType: result.contentType || result.record?.contentType || null,
-                                source: items[i].source || options.source || "SiteIntelligence"
-                            });
-                        }
-                    } else {
-                        errors.push(settled.reason);
-                    }
-                }
-
-                let refreshError = null;
-
-                try {
-                    await this.structure.refresh();
-
-                    this.emit("structure:updated", {
-                        action: "resources-scanned",
-                        count: items.length
-                    });
-                } catch (error) {
-                    refreshError = error;
-                }
-
-                if (errors.length > 0) {
-                    if (refreshError) {
-                        errors[0].refreshError = refreshError;
-                    }
-
-                    throw errors[0];
-                }
-
-                if (refreshError) {
-                    throw refreshError;
-                }
-
-                return results;
-
-            } catch (error) {
-                this.emit("error", {
-                    operation: "scanMany",
-                    error
-                });
-
-                throw error;
-            }
+            return records;
         }
 
-        // --------------------------------------------------
-        // MODULE SCAN POLICY
-        // --------------------------------------------------
+        discover(url, options = {}) { return this.registerResource(url, options); }
+        discoverMany(resources, options = {}) { return this.registerResources(resources, options); }
 
-        async scanForModule(
-            moduleId,
-            ModuleClass,
-            url,
-            options = {}
-        ) {
+        async upsertResource(url, updates = {}) {
             this.ensureInitialized();
-
-            if (
-                typeof moduleId !== "string" ||
-                !moduleId.trim()
-            ) {
-                throw new Error("Invalid module ID.");
-            }
-
-            let policy = null;
-
-            if (this.getModuleScanPolicy) {
-                policy = await this.getModuleScanPolicy(
-                    moduleId,
-                    ModuleClass
-                );
-            }
-
-            if (!policy) {
-                const declared =
-                    ModuleClass &&
-                    ModuleClass.scanPolicy
-                        ? ModuleClass.scanPolicy
-                        : {};
-
-                policy = {
-                    scope: declared.scope || "origin-root",
-                    ttl: declared.defaultTTL || "7d"
-                };
-            }
-
-            const ttl =
-                options.ttl ||
-                policy.ttl ||
-                policy.defaultTTL ||
-                "7d";
-
-            return this.scan(url, {
-                ...options,
-                ttl,
-                source: moduleId
-            });
+            const record = await this.repository.upsert(url, updates);
+            this.emit("resource:updated", { url: record.url, record });
+            return record;
         }
 
-        // --------------------------------------------------
-        // RESOURCE ACCESS
-        // --------------------------------------------------
+        async removeResource(url) {
+            this.ensureInitialized();
+            const removed = await this.repository.remove(url);
+            if (removed) this.emit("resource:removed", { url });
+            return removed;
+        }
 
-        // Narrow synchronous read facade for consumers that need lightweight projections.
         getResourceReference(url) {
             this.ensureInitialized();
             return this.repository.getReference(url);
@@ -641,215 +159,50 @@
             return this.repository.getAllReferences();
         }
 
-        async upsertResource(url, updates = {}) {
+        getResource(url) { this.ensureInitialized(); return this.repository.get(url); }
+        getAllResources() { this.ensureInitialized(); return this.repository.getAll(); }
+        hasResource(url) { this.ensureInitialized(); return this.repository.has(url); }
+        isResourceFresh(url, ttl = "7d") {
             this.ensureInitialized();
-            return this.repository.upsert(url, updates);
-        }
-
-        async removeResource(url) {
-            this.ensureInitialized();
-            return this.repository.remove(url);
-        }
-
-        async getResource(url) {
-            this.ensureInitialized();
-
-            return this.repository.get(url);
-        }
-
-        async getAllResources() {
-            this.ensureInitialized();
-
-            return this.repository.getAll();
-        }
-
-        async hasResource(url) {
-            this.ensureInitialized();
-
-            return this.repository.has(url);
-        }
-
-        async isResourceFresh(url, ttl = "7d") {
-            this.ensureInitialized();
-
-            return this.repository.isResourceFresh(
-                url,
-                "validation",
-                ttl
-            );
-        }
-
-        // --------------------------------------------------
-        // STRUCTURE ACCESS
-        // --------------------------------------------------
-
-        async getStructure(options = {}) {
-            this.ensureInitialized();
-
-            if (options.refresh === true) {
-                await this.structure.refresh();
-            }
-
-            return this.structure.getStructure();
-        }
-
-        async getNode(url) {
-            this.ensureInitialized();
-
-            return this.structure.getNode(url);
-        }
-
-        async getChildren(url = "/") {
-            this.ensureInitialized();
-
-            return this.structure.getChildren(url);
-        }
-
-        async getParent(url) {
-            this.ensureInitialized();
-
-            return this.structure.getParent(url);
-        }
-
-        async getAncestors(url) {
-            this.ensureInitialized();
-
-            return this.structure.getAncestors(url);
+            return this.repository.isResourceFresh(url, "validation", ttl);
         }
 
         async getResourcesByStatus(status) {
             this.ensureInitialized();
-
-            return this.structure.getResourcesByStatus(
-                status
-            );
+            return (await this.repository.getAll()).filter(record => record.status === status);
         }
 
         async getResourcesBySource(source) {
             this.ensureInitialized();
-
-            return this.structure.getResourcesBySource(
-                source
+            return (await this.repository.getAll()).filter(record =>
+                Array.isArray(record.sources) && record.sources.includes(source)
             );
         }
 
-        async getStatistics() {
+        getStatistics() {
             this.ensureInitialized();
-
-            return this.structure.getStatistics();
+            return this.repository.getStatus();
         }
-
-        // --------------------------------------------------
-        // REFRESH
-        // --------------------------------------------------
-
-        async refresh() {
-            this.ensureInitialized();
-
-            const structure =
-                await this.structure.refresh();
-
-            this.emit("structure:updated", {
-                action: "refresh"
-            });
-
-            return structure;
-        }
-
-        // --------------------------------------------------
-        // STATUS
-        // --------------------------------------------------
 
         getStatus() {
-            if (!this.initialized) {
-                return {
-                    initialized: false,
-                    destroyed: this.destroyed,
-                    origin: this.origin
-                };
-            }
-
             return {
-                initialized: true,
-                destroyed: false,
+                initialized: this.initialized,
+                destroyed: this.destroyed,
                 origin: this.origin,
-                repository: this.repository.getStatus(),
-                scanner: this.scanner.getStatus(),
-                structure: this.structure.getStatus(),
-                listeners: this.listeners.size
+                resources: this.repository?.getStatus?.().totalResources || 0
             };
         }
 
-        // --------------------------------------------------
-        // COMPONENT CLEANUP
-        // --------------------------------------------------
-
-        async cleanupComponents() {
-            if (this.dialog) {
-                this.dialog.destroy();
-                this.dialog = null;
-            }
-
-            if (this.scanner) {
-                this.scanner.destroy();
-                this.scanner = null;
-            }
-
-            if (this.structure) {
-                this.structure.destroy();
-                this.structure = null;
-            }
-
-            if (this.repository) {
-                try {
-                    await this.repository.destroy();
-                } finally {
-                    this.repository = null;
-                }
-            }
-        }
-
-        // --------------------------------------------------
-        // SHUTDOWN
-        // --------------------------------------------------
-
-        async destroy() {
-            if (this.destroyPromise) {
-                return this.destroyPromise;
-            }
-
-            if (this.destroyed) {
-                return;
-            }
-
+        destroy() {
+            if (this.destroyed) return;
             this.destroyed = true;
-
-            this.destroyPromise = this.destroyService();
-
-            return this.destroyPromise;
-        }
-
-        async destroyService() {
-            this.emit("service:destroying");
-
-            if (this.initializePromise) {
-                try {
-                    await this.initializePromise;
-                } catch {
-                    // Initialization failure already performs cleanup.
-                }
-            }
-
-            await this.cleanupComponents();
-
-            this.listeners.clear();
-
             this.initialized = false;
+            this.repository?.destroy?.();
+            this.repository = null;
+            this.listeners.clear();
             this.origin = null;
         }
     }
 
-    root.AnonymousInspectorSiteIntelligenceService =
-        SiteIntelligenceService;
-
+    root.AnonymousInspectorSiteIntelligenceService = SiteIntelligenceService;
 })(globalThis);

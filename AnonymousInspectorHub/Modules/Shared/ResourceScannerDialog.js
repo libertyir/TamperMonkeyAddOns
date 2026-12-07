@@ -2,7 +2,7 @@
 (function (root) {
     "use strict";
 
-    class SiteIntelligenceDialog {
+    class ResourceScannerDialog {
 
         constructor() {
             this.service = null;
@@ -31,7 +31,7 @@
                 typeof siteIntelligenceAPI.on !== "function"
             ) {
                 throw new Error(
-                    "SiteIntelligenceDialog requires the SiteIntelligence API."
+                    "ResourceScannerDialog requires the module ResourceScanner API."
                 );
             }
 
@@ -59,7 +59,7 @@
 
             const status = this.service.getStatus();
 
-            this.update(status?.scanner || null);
+            this.update(status || null);
 
             return this;
         }
@@ -282,7 +282,7 @@
             this.dialog.innerHTML = `
                 <div class="aih-header">
                     <div class="aih-title">
-                        Site Intelligence - Processing Queue
+                        Resource Scanner - Processing Queue
                     </div>
 
                     <div class="aih-header-actions">
@@ -313,7 +313,7 @@
             this.minimizedButton.type = "button";
             this.minimizedButton.className = "aih-minimized";
             this.minimizedButton.title =
-                "Show Site Intelligence processing";
+                "Show resource scanning progress";
 
             this.minimizedButton.innerHTML = `
                 <span class="aih-spinner"></span>
@@ -635,7 +635,7 @@
         }
     }
 
-    root.AnonymousInspectorSiteIntelligenceDialog =
-        SiteIntelligenceDialog;
+    root.AnonymousInspectorResourceScannerDialog =
+        ResourceScannerDialog;
 
 })(globalThis);

@@ -15,7 +15,7 @@
             this.available = true;
             await this.restoreFindings();
 
-            this.unsubscribeContent = Framework.SiteIntelligence?.on?.(
+            this.unsubscribeContent = await Framework.ResourceScanner?.on?.(
                 "resource:content",
                 event => {
                     if (!this.running) return;

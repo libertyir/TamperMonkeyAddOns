@@ -96,40 +96,37 @@
                 });
 
             // --------------------------------------------------
-            // LAZY CORE SERVICES
+            // --------------------------------------------------
+            // LAZY DATA REPOSITORY AND MODULE REQUEST ENGINE
             // --------------------------------------------------
 
-            const loadCoreComponent = (assetId, globalName) => {
+            const loadAssetComponent = (assetId, globalName) => {
                 if (typeof root[globalName] === "function") return root[globalName];
                 const source = kernel.assetManager.getTextById(assetId);
                 if (typeof source !== "string" || !source.trim()) {
-                    throw new Error("Core asset is not cached: " + assetId);
+                    throw new Error("Asset is not cached: " + assetId);
                 }
                 new Function(source + "\n//# sourceURL=asset://" + assetId)();
                 if (typeof root[globalName] !== "function") {
-                    throw new Error("Core component was not registered: " + globalName);
+                    throw new Error("Asset did not register component: " + globalName);
                 }
                 return root[globalName];
             };
+            const loadCoreComponent = loadAssetComponent;
 
             kernel.siteIntelligenceServiceInstance = null;
             kernel.ensureSiteIntelligenceService = () => {
                 if (kernel.siteIntelligenceServiceInstance) return kernel.siteIntelligenceServiceInstance;
-
-                loadCoreComponent("Core_SiteIntelligence_ResourceRepository", "AnonymousInspectorResourceRepository");
-                loadCoreComponent("Core_SiteIntelligence_ResourceScanner", "AnonymousInspectorResourceScanner");
-                loadCoreComponent("Core_SiteIntelligence_SiteStructureManager", "AnonymousInspectorSiteStructureManager");
-                loadCoreComponent("Core_SiteIntelligence_SiteIntelligenceDialog", "AnonymousInspectorSiteIntelligenceDialog");
-                const ServiceClass = loadCoreComponent(
+                loadAssetComponent(
+                    "Core_SiteIntelligence_ResourceRepository",
+                    "AnonymousInspectorResourceRepository"
+                );
+                const ServiceClass = loadAssetComponent(
                     "Core_SiteIntelligence_SiteIntelligenceService",
                     "AnonymousInspectorSiteIntelligenceService"
                 );
-
                 kernel.siteIntelligenceServiceInstance = new ServiceClass({
-                    storage: kernel.storageManager,
-                    gm: GM.api,
-                    getModuleScanPolicy: (id, ModuleClass) =>
-                        kernel.frameworkFactory.getModuleScanPolicy(id, ModuleClass)
+                    storage: kernel.storageManager
                 });
                 return kernel.siteIntelligenceServiceInstance;
             };
@@ -145,7 +142,7 @@
                     if (property === "getStatus") {
                         return () => kernel.siteIntelligenceServiceInstance
                             ? kernel.siteIntelligenceServiceInstance.getStatus()
-                            : { initialized: false, destroyed: false, active: false };
+                            : { initialized: false, destroyed: false, resources: 0 };
                     }
                     if (property === "getResourceReference") {
                         return url => {
@@ -166,12 +163,46 @@
                         kernel.initializeSiteIntelligenceService().then(service => {
                             const method = service[property];
                             if (typeof method !== "function") {
-                                throw new Error("Unknown SiteIntelligence method: " + String(property));
+                                throw new Error("Unknown SiteIntelligence repository method: " + String(property));
                             }
                             return method.apply(service, args);
                         });
                 }
             });
+
+            // The request engine belongs to the module layer. It is loaded
+            // only when a running module explicitly performs a request.
+            kernel.resourceScannerInstance = null;
+            kernel.resourceScannerReady = null;
+            kernel.ensureResourceScanner = async () => {
+                if (kernel.resourceScannerInstance) return kernel.resourceScannerInstance;
+                if (kernel.resourceScannerReady) return kernel.resourceScannerReady;
+                kernel.resourceScannerReady = (async () => {
+                    const service = await kernel.initializeSiteIntelligenceService();
+                    const ScannerClass = loadAssetComponent(
+                        "Modules_Shared_ResourceScanner",
+                        "AnonymousInspectorModuleResourceScanner"
+                    );
+                    const scanner = new ScannerClass({
+                        repository: service.repository,
+                        gm: GM.api
+                    });
+                    scanner.initialize();
+                    const DialogClass = loadAssetComponent(
+                        "Modules_Shared_ResourceScannerDialog",
+                        "AnonymousInspectorResourceScannerDialog"
+                    );
+                    kernel.resourceScannerDialog = new DialogClass();
+                    kernel.resourceScannerDialog.initialize(scanner);
+                    kernel.resourceScannerInstance = scanner;
+                    return scanner;
+                })();
+                try {
+                    return await kernel.resourceScannerReady;
+                } finally {
+                    kernel.resourceScannerReady = null;
+                }
+            };
 
             kernel.syncManager = null;
             kernel.syncManagerReady = null;
@@ -189,7 +220,6 @@
                 return kernel.syncManager;
             };
 
-            // --------------------------------------------------
             // FRAMEWORK
             // --------------------------------------------------
 
@@ -456,129 +486,66 @@
                 setModuleTTL: (id, ttl) =>
                     moduleManager.setModuleTTL(id, ttl),
 
-                // SITE INTELLIGENCE API
+                // SITE INTELLIGENCE: RESOURCE REPOSITORY ONLY
 
-                siteIntelligenceDiscover: (url, options) =>
-                    kernel.siteIntelligenceService.discover(
-                        url,
-                        options
-                    ),
-
-                siteIntelligenceDiscoverMany: (urls, options) =>
-                    kernel.siteIntelligenceService.discoverMany(
-                        urls,
-                        options
-                    ),
-
-                siteIntelligenceScan: (url, options) =>
-                    kernel.siteIntelligenceService.scan(
-                        url,
-                        options
-                    ),
-
-                siteIntelligenceRequestRaw: (url, options) =>
-                    kernel.siteIntelligenceService.requestRaw(
-                        url,
-                        options
-                    ),
-
-                siteIntelligencePublishContent: (url, content, metadata) =>
-                    kernel.siteIntelligenceService.publishContent(
-                        url,
-                        content,
-                        metadata
-                    ),
-
-                siteIntelligenceScanMany: (urls, options) =>
-                    kernel.siteIntelligenceService.scanMany(
-                        urls,
-                        options
-                    ),
-
-                siteIntelligenceScanForModule: (
-                    moduleId,
-                    ModuleClass,
-                    url,
-                    options
-                ) =>
-                    kernel.siteIntelligenceService.scanForModule(
-                        moduleId,
-                        ModuleClass,
-                        url,
-                        options
-                    ),
-
-                siteIntelligenceGetResourceReference: url =>
-                    kernel.siteIntelligenceService.getResourceReference(url),
-
-                siteIntelligenceGetAllResourceReferences: () =>
-                    kernel.siteIntelligenceService.getAllResourceReferences(),
-
+                siteIntelligenceRegisterResource: (url, options) =>
+                    kernel.siteIntelligenceService.registerResource(url, options),
+                siteIntelligenceRegisterResources: (resources, options) =>
+                    kernel.siteIntelligenceService.registerResources(resources, options),
                 siteIntelligenceUpsertResource: (url, updates) =>
                     kernel.siteIntelligenceService.upsertResource(url, updates),
-
                 siteIntelligenceRemoveResource: url =>
                     kernel.siteIntelligenceService.removeResource(url),
-
                 siteIntelligenceGetResource: url =>
                     kernel.siteIntelligenceService.getResource(url),
-
                 siteIntelligenceGetAllResources: () =>
                     kernel.siteIntelligenceService.getAllResources(),
-
                 siteIntelligenceHasResource: url =>
                     kernel.siteIntelligenceService.hasResource(url),
-
                 siteIntelligenceIsResourceFresh: (url, ttl) =>
-                    kernel.siteIntelligenceService.isResourceFresh(
-                        url,
-                        ttl
-                    ),
-
-                siteIntelligenceGetStructure: options =>
-                    kernel.siteIntelligenceService.getStructure(
-                        options
-                    ),
-
-                siteIntelligenceGetNode: path =>
-                    kernel.siteIntelligenceService.getNode(path),
-
-                siteIntelligenceGetChildren: path =>
-                    kernel.siteIntelligenceService.getChildren(path),
-
-                siteIntelligenceGetParent: path =>
-                    kernel.siteIntelligenceService.getParent(path),
-
-                siteIntelligenceGetAncestors: path =>
-                    kernel.siteIntelligenceService.getAncestors(path),
-
+                    kernel.siteIntelligenceService.isResourceFresh(url, ttl),
+                siteIntelligenceGetResourceReference: url =>
+                    kernel.siteIntelligenceService.getResourceReference(url),
+                siteIntelligenceGetAllResourceReferences: () =>
+                    kernel.siteIntelligenceService.getAllResourceReferences(),
                 siteIntelligenceGetResourcesByStatus: status =>
-                    kernel.siteIntelligenceService.getResourcesByStatus(
-                        status
-                    ),
-
+                    kernel.siteIntelligenceService.getResourcesByStatus(status),
                 siteIntelligenceGetResourcesBySource: source =>
-                    kernel.siteIntelligenceService.getResourcesBySource(
-                        source
-                    ),
-
+                    kernel.siteIntelligenceService.getResourcesBySource(source),
                 siteIntelligenceGetStatistics: () =>
                     kernel.siteIntelligenceService.getStatistics(),
-
                 siteIntelligenceGetStatus: () =>
                     kernel.siteIntelligenceService.getStatus(),
-
                 siteIntelligenceOn: (event, callback) =>
-                    kernel.siteIntelligenceService.on(
-                        event,
-                        callback
-                    ),
-
+                    kernel.siteIntelligenceService.on(event, callback),
                 siteIntelligenceOff: (event, callback) =>
-                    kernel.siteIntelligenceService.off(
-                        event,
-                        callback
-                    ),
+                    kernel.siteIntelligenceService.off(event, callback),
+
+                // MODULE-LAYER RESOURCE REQUEST ENGINE
+
+                resourceScannerScan: (url, options) =>
+                    kernel.ensureResourceScanner().then(scanner => scanner.scan(url, options)),
+                resourceScannerScanMany: (urls, options) =>
+                    kernel.ensureResourceScanner().then(scanner => scanner.scanMany(urls, options)),
+                resourceScannerFetch: (url, options) =>
+                    kernel.ensureResourceScanner().then(scanner => scanner.fetch(url, options)),
+                resourceScannerRequestRaw: (url, options) =>
+                    kernel.ensureResourceScanner().then(scanner => scanner.requestRaw(url, options)),
+                resourceScannerPublishContent: (url, content, metadata) =>
+                    kernel.ensureResourceScanner().then(scanner => scanner.publishContent(url, content, metadata)),
+                resourceScannerPause: () =>
+                    kernel.resourceScannerInstance?.pause() || false,
+                resourceScannerResume: () =>
+                    kernel.resourceScannerInstance?.resume() || false,
+                resourceScannerGetStatus: () =>
+                    kernel.resourceScannerInstance?.getStatus() || {
+                        initialized: false, paused: false, processing: false,
+                        activeTasks: [], queuedTasks: [], recentTasks: []
+                    },
+                resourceScannerOn: (event, callback) =>
+                    kernel.ensureResourceScanner().then(scanner => scanner.on(event, callback)),
+                resourceScannerOff: (event, callback) =>
+                    kernel.resourceScannerInstance?.off(event, callback) || false,
 
                 // UI
 

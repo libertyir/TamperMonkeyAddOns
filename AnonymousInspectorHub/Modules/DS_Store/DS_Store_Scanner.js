@@ -40,7 +40,7 @@
                 // .DS_Store is the one binary format this module is meant to
                 // parse. Validate it centrally first so 403/404/redirect and
                 // soft-error pages never reach the binary parser.
-                validation = await Framework.SiteIntelligence.scan(
+                validation = await Framework.ResourceScanner.scan(
                     fileUrl,
                     {
                         source: "DS_Store_Scanner",

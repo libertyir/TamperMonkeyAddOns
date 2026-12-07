@@ -78,7 +78,7 @@
             );
 
             try {
-                const response = await Framework.SiteIntelligence.fetch(url, {
+                const response = await Framework.ResourceScanner.fetch(url, {
                     method,
                     credentials: "same-origin",
                     cache: "no-store",

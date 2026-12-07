@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.106",
+    "Version": "1.1.107",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -35,7 +35,7 @@
         {
             "id": "Core_Framework",
             "path": "Core/Framework.js",
-            "version": "1.0.2",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -70,14 +70,14 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.22",
+            "version": "1.0.23",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ServiceFactory",
             "path": "Core/ServiceFactory.js",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "type": "javascript",
             "required": true
         },
@@ -107,35 +107,14 @@
             "path": "Core/SiteIntelligence/ResourceRepository.js",
             "version": "1.0.2",
             "type": "javascript",
-            "required": true
-        },
-        {
-            "id": "Core_SiteIntelligence_ResourceScanner",
-            "path": "Core/SiteIntelligence/ResourceScanner.js",
-            "version": "1.0.11",
-            "type": "javascript",
-            "required": true
-        },
-        {
-            "id": "Core_SiteIntelligence_SiteIntelligenceDialog",
-            "path": "Core/SiteIntelligence/SiteIntelligenceDialog.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": true
+            "required": false
         },
         {
             "id": "Core_SiteIntelligence_SiteIntelligenceService",
             "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "type": "javascript",
-            "required": true
-        },
-        {
-            "id": "Core_SiteIntelligence_SiteStructureManager",
-            "path": "Core/SiteIntelligence/SiteStructureManager.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": true
+            "required": false
         },
         {
             "id": "Core_SiteManager",
@@ -210,7 +189,7 @@
         {
             "id": "Modules_AdminPanelModule_AdminPanel_Scanner",
             "path": "Modules/AdminPanel/AdminPanel_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "AdminPanelModule",
@@ -249,7 +228,7 @@
         {
             "id": "Modules_ApachiServerStatusModule_ApachiServerStatus_Scanner",
             "path": "Modules/ApachiServerStatus/ApachiServerStatus_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ApachiServerStatusModule",
@@ -307,7 +286,7 @@
         {
             "id": "Modules_ApiDocsModule_ApiDocs_Scanner",
             "path": "Modules/ApiDocs/ApiDocs_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiDocsModule",
@@ -346,7 +325,7 @@
         {
             "id": "Modules_CommonTestFilesModule_CommonTestFiles_Scanner",
             "path": "Modules/CommonTestFiles/CommonTestFiles_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "CommonTestFilesModule",
@@ -585,7 +564,7 @@
         {
             "id": "Modules_DebugModeInspector_DebugModeInspector.RequestManager",
             "path": "Modules/DebugModeInspector/DebugModeInspector.RequestManager.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DebugModeInspector",
@@ -664,7 +643,7 @@
         {
             "id": "Modules_DirectoryBrowsingModule_DirectoryBrowsing_Scanner",
             "path": "Modules/DirectoryBrowsing/DirectoryBrowsing_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "DirectoryBrowsingModule",
@@ -713,7 +692,7 @@
         {
             "id": "Modules_DS_StoreModule_DS_Store_Scanner",
             "path": "Modules/DS_Store/DS_Store_Scanner.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false,
             "moduleId": "DS_StoreModule",
@@ -752,7 +731,7 @@
         {
             "id": "Modules_EnvFileModule_EnvFile_Scanner",
             "path": "Modules/EnvFile/EnvFile_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "EnvFileModule",
@@ -791,7 +770,7 @@
         {
             "id": "Modules_GitConfigModule_GitConfig_Scanner",
             "path": "Modules/GitConfig/GitConfig_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "GitConfigModule",
@@ -830,7 +809,7 @@
         {
             "id": "Modules_GitRepositoryInspectorModule_GitRepositoryInspector_Scanner",
             "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "GitRepositoryInspectorModule",
@@ -869,7 +848,7 @@
         {
             "id": "Modules_GraphQLModule_GraphQL_Scanner",
             "path": "Modules/GraphQL/GraphQL_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "GraphQLModule",
@@ -908,7 +887,7 @@
         {
             "id": "Modules_HealthCheckModule_HealthCheck_Scanner",
             "path": "Modules/HealthCheck/HealthCheck_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "HealthCheckModule",
@@ -1015,7 +994,7 @@
         {
             "id": "Modules_MetricsModule_Metrics_Scanner",
             "path": "Modules/Metrics/Metrics_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "MetricsModule",
@@ -1054,7 +1033,7 @@
         {
             "id": "Modules_OpenAPIModule_OpenAPI_Scanner",
             "path": "Modules/OpenAPI/OpenAPI_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "OpenAPIModule",
@@ -1093,7 +1072,7 @@
         {
             "id": "Modules_PhpInfoModule_PhpInfo_Scanner",
             "path": "Modules/PhpInfo/PhpInfo_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "PhpInfoModule",
@@ -1171,7 +1150,7 @@
         {
             "id": "Modules_RedocModule_Redoc_Scanner",
             "path": "Modules/Redoc/Redoc_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "RedocModule",
@@ -1210,7 +1189,7 @@
         {
             "id": "Modules_ScalarModule_Scalar_Scanner",
             "path": "Modules/Scalar/Scalar_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ScalarModule",
@@ -1258,7 +1237,7 @@
         {
             "id": "Modules_ServerInfoModule_ServerInfo_Scanner",
             "path": "Modules/ServerInfo/ServerInfo_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "ServerInfoModule",
@@ -1297,7 +1276,7 @@
         {
             "id": "Modules_StatusModule_Status_Scanner",
             "path": "Modules/Status/Status_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "StatusModule",
@@ -1336,7 +1315,7 @@
         {
             "id": "Modules_SwaggerUIModule_SwaggerUI_Scanner",
             "path": "Modules/SwaggerUI/SwaggerUI_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "SwaggerUIModule",
@@ -1375,7 +1354,7 @@
         {
             "id": "Modules_VisualStudioInspectorModule_VisualStudioInspector_Scanner",
             "path": "Modules/VisualStudioInspector/VisualStudioInspector_Scanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "VisualStudioInspectorModule",
@@ -1444,7 +1423,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_WebStructureInspector.DirectoryScanner",
             "path": "Modules/WebStructureInspector/WebStructureInspector.DirectoryScanner.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",
@@ -1454,7 +1433,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_WebStructureInspector.Grabber",
             "path": "Modules/WebStructureInspector/WebStructureInspector.Grabber.js",
-            "version": "1.0.0",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",
@@ -1634,7 +1613,7 @@
         {
             "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Scanner",
             "path": "Modules/SensitiveDataInspector/SensitiveData_Scanner.js",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "type": "javascript",
             "required": false,
             "moduleId": "SensitiveDataInspectorModule",
@@ -1674,6 +1653,22 @@
             "version": "1.0.0",
             "type": "javascript",
             "required": true
+        },
+        {
+            "id": "Modules_Shared_ResourceScanner",
+            "path": "Modules/Shared/ResourceScanner.js",
+            "version": "1.0.2",
+            "type": "javascript",
+            "required": false,
+            "role": "external"
+        },
+        {
+            "id": "Modules_Shared_ResourceScannerDialog",
+            "path": "Modules/Shared/ResourceScannerDialog.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": false,
+            "role": "external"
         }
     ]
 }

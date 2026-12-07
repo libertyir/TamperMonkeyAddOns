@@ -133,7 +133,7 @@
             try {
                 const startedAt = performance.now();
 
-                const response = await Framework.SiteIntelligence.fetch(candidate.url, {
+                const response = await Framework.ResourceScanner.fetch(candidate.url, {
                     method: "GET",
                     credentials:
                         new URL(candidate.url).origin === location.origin

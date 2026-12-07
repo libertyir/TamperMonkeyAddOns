@@ -2,7 +2,7 @@
 (function (root) {
     "use strict";
 
-    class ResourceScanner {
+    class ModuleResourceScanner {
         constructor(options = {}) {
             if (!options.repository) {
                 throw new Error(
@@ -49,6 +49,8 @@
             this.requestLogTimer = null;
             this.requestLogSequence = 0;
 
+            this.listeners = new Map();
+
             this.onStateChange =
                 typeof options.onStateChange === "function"
                     ? options.onStateChange
@@ -56,6 +58,61 @@
 
             this.initialized = false;
             this.destroyed = false;
+        }
+
+        on(eventName, callback) {
+            if (typeof eventName !== "string" || !eventName.trim() || typeof callback !== "function") {
+                throw new Error("Invalid resource scanner event subscription.");
+            }
+            if (!this.listeners.has(eventName)) this.listeners.set(eventName, new Set());
+            this.listeners.get(eventName).add(callback);
+            return () => this.off(eventName, callback);
+        }
+
+        off(eventName, callback) {
+            const callbacks = this.listeners.get(eventName);
+            if (!callbacks) return false;
+            const removed = callbacks.delete(callback);
+            if (!callbacks.size) this.listeners.delete(eventName);
+            return removed;
+        }
+
+        emit(eventName, data = {}) {
+            const event = { type: eventName, timestamp: new Date().toISOString(), data };
+            for (const callback of [
+                ...(this.listeners.get(eventName) || []),
+                ...(this.listeners.get("*") || [])
+            ]) {
+                try { callback(event); }
+                catch (error) { console.error("[ResourceScanner] Listener failed:", eventName, error); }
+            }
+        }
+
+        publishContent(url, content, metadata = {}) {
+            if (typeof url !== "string" || typeof content !== "string") return false;
+            let normalizedUrl;
+            try {
+                const parsed = new URL(url);
+                if (!["http:", "https:"].includes(parsed.protocol)) return false;
+                parsed.hash = "";
+                normalizedUrl = parsed.href;
+            } catch { return false; }
+            this.emit("resource:content", {
+                url: normalizedUrl,
+                content,
+                contentType: metadata.contentType || null,
+                source: metadata.source || "ModuleResourceManager"
+            });
+            return true;
+        }
+
+        publishScanResult(result, source) {
+            if (result?.contentAvailable && typeof result.content === "string") {
+                this.publishContent(result.url, result.content, {
+                    contentType: result.contentType || result.record?.contentType || null,
+                    source: source || "ResourceScanner"
+                });
+            }
         }
 
         // --------------------------------------------------
@@ -188,23 +245,16 @@
         }
 
         notifyStateChange(reason, task = null) {
-            if (typeof this.onStateChange !== "function") {
-                return;
-            }
-
-            try {
-                this.onStateChange({
-                    reason,
-                    task: task
-                        ? this.getTaskSnapshot(task)
-                        : null,
-                    snapshot: this.getStatus()
-                });
-            } catch (error) {
-                console.error(
-                    "[ResourceScanner] State listener failed:",
-                    error
-                );
+            const event = {
+                reason,
+                task: task ? this.getTaskSnapshot(task) : null,
+                snapshot: this.getStatus()
+            };
+            this.emit("scanner:updated", event);
+            if (typeof this.onStateChange !== "function") return;
+            try { this.onStateChange(event); }
+            catch (error) {
+                console.error("[ResourceScanner] State listener failed:", error);
             }
         }
 
@@ -365,7 +415,9 @@
             });
 
             try {
-                return await promise;
+                const result = await promise;
+                this.publishScanResult(result, options.source);
+                return result;
             } finally {
                 const current = this.inFlight.get(normalizedUrl);
 
@@ -373,6 +425,64 @@
                     this.inFlight.delete(normalizedUrl);
                 }
             }
+        }
+
+        async fetch(url, requestOptions = {}) {
+            const method = String(requestOptions.method || "GET").toUpperCase();
+            if (method !== "GET") throw new Error("Module resource requests must use GET.");
+            const scanOptions = {
+                needContent: true,
+                validateContent: true,
+                source: requestOptions.source || "Module",
+                force: requestOptions.force !== false
+            };
+            if (Number.isFinite(requestOptions.maxContentSize)) {
+                scanOptions.maxContentSize = Math.min(2 * 1024 * 1024, Math.max(1024, Math.floor(requestOptions.maxContentSize)));
+            }
+            const result = await this.scan(url, scanOptions);
+            const semanticStatus = result.semanticStatus || result.record?.semanticStatus || "unknown";
+            let moduleValidationFailed = false;
+            if (semanticStatus === "normal" && typeof requestOptions.moduleValidator === "function") {
+                try {
+                    moduleValidationFailed = await requestOptions.moduleValidator({
+                        url: result.url || String(url),
+                        finalUrl: result.responseClassification?.finalUrl || result.url || String(url),
+                        status: result.status,
+                        contentType: result.contentType || result.record?.contentType || "",
+                        content: result.content || ""
+                    }) === false;
+                } catch {
+                    moduleValidationFailed = true;
+                }
+            }
+            let responseStatus = result.status || 0;
+            if (["not-found", "soft-404"].includes(semanticStatus)) responseStatus = 404;
+            else if (["forbidden", "soft-403", "authentication-required"].includes(semanticStatus)) responseStatus = 403;
+            else if (semanticStatus === "soft-redirect" || semanticStatus === "redirect") responseStatus = 302;
+            else if (semanticStatus === "invalid-content" || moduleValidationFailed) responseStatus = 422;
+            const headers = { ...(result.record?.headers || {}) };
+            if (result.contentType && !headers["content-type"]) headers["content-type"] = result.contentType;
+            if (result.record?.contentLength != null && !headers["content-length"]) headers["content-length"] = String(result.record.contentLength);
+            const body = result.content || "";
+            const headerBag = {
+                get(name) { return headers[String(name).toLowerCase()] ?? null; },
+                entries() { return Object.entries(headers)[Symbol.iterator](); },
+                forEach(callback) { Object.entries(headers).forEach(([key, value]) => callback(value, key)); }
+            };
+            return {
+                ok: responseStatus >= 200 && responseStatus < 300,
+                status: responseStatus,
+                statusText: ({403:"Forbidden",404:"Not Found",302:"Found",422:"Unprocessable Content"})[responseStatus] || "",
+                url: result.responseClassification?.finalUrl || result.url || String(url),
+                redirected: Boolean(result.responseClassification?.redirected),
+                type: "basic",
+                headers: headerBag,
+                async text() { return body; },
+                async json() { return JSON.parse(body); },
+                async arrayBuffer() { return new TextEncoder().encode(body).buffer; },
+                async blob() { return new Blob([body], { type: headers["content-type"] || "" }); },
+                clone() { return this; }
+            };
         }
 
         // --------------------------------------------------
@@ -512,6 +622,10 @@
             }
 
             this.paused = true;
+            if (this.temporaryCleanupTimer) {
+                clearInterval(this.temporaryCleanupTimer);
+                this.temporaryCleanupTimer = null;
+            }
 
             for (const controller of this.requestControllers) {
                 controller.abort();
@@ -537,6 +651,11 @@
             }
 
             this.paused = false;
+            if (!this.temporaryCleanupTimer) {
+                this.temporaryCleanupTimer = setInterval(() => {
+                    this.cleanupExpiredTemporaryEntries().catch(() => {});
+                }, 60 * 1000);
+            }
             this.processQueue();
             this.notifyStateChange("resumed");
 
@@ -1698,7 +1817,7 @@
         }
     }
 
-    root.AnonymousInspectorResourceScanner =
-        ResourceScanner;
+    root.AnonymousInspectorModuleResourceScanner =
+        ModuleResourceScanner;
 
 })(globalThis);

@@ -68,7 +68,7 @@
                 checked.add(url.href);
 
                 try {
-                    const response = await Framework.SiteIntelligence.fetch(url.href, {
+                    const response = await Framework.ResourceScanner.fetch(url.href, {
                         method: "GET",
                         credentials: "same-origin",
                         cache: "no-store",

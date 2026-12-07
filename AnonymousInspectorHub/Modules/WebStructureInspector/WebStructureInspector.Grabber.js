@@ -100,7 +100,7 @@
                 return { record };
             }
 
-            const service = Framework.SiteIntelligence;
+            const service = Framework.ResourceScanner;
             if (!service || typeof service.scan !== "function") {
                 throw new Error("Central Site Intelligence service is unavailable.");
             }
@@ -142,14 +142,6 @@
             const sensitive = content
                 ? this.analyzeSensitive(record, content, contentType) : null;
 
-            // Central scan emits resource:content; this fallback supports
-            // scanner responses that provide content without publishing it.
-            if (content && typeof service.publishContent === "function") {
-                service.publishContent(url.href, content, {
-                    source: "WebStructureInspector.Grabber",
-                    contentType
-                });
-            }
             return { record, discovered, sensitive };
         }
 

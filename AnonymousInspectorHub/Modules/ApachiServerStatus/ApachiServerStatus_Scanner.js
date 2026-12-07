@@ -44,7 +44,7 @@
             ).href;
 
             try {
-                const response = await Framework.SiteIntelligence.fetch(this.statusUrl, {
+                const response = await Framework.ResourceScanner.fetch(this.statusUrl, {
                     method: "GET",
                     credentials: "same-origin",
                     redirect: "follow",

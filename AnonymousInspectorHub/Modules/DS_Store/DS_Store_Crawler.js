@@ -133,7 +133,7 @@
         }
 
         async discoverPath(url, type, tags = [], source = "ds-store-crawler") {
-            const service = Framework.SiteIntelligence;
+            const service = Framework.ResourceScanner;
             const rawUrl = url.href || String(url);
             const metadata = {
                 resourceType: type,
@@ -196,7 +196,7 @@
         }
 
         async scanTextFile(url) {
-            const result = await Framework.SiteIntelligence.scan(url.href, {
+            const result = await Framework.ResourceScanner.scan(url.href, {
                 source: "DS_Store_Crawler",
                 force: true,
                 needContent: true,

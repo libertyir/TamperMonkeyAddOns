@@ -195,7 +195,7 @@
             );
 
             try {
-                const response = await Framework.SiteIntelligence.fetch(directoryUrl.href, {
+                const response = await Framework.ResourceScanner.fetch(directoryUrl.href, {
                     method: "GET",
                     credentials: "same-origin",
                     cache: "no-store",
@@ -289,7 +289,7 @@
                 directoryRecord.directoryListing = true;
                 directoryRecord.tags.push("directory-listing");
 
-                const service = Framework.SiteIntelligence;
+                const service = Framework.ResourceScanner;
 
                 if (!service || typeof service.discoverMany !== "function") {
                     throw new Error("Central Site Intelligence service is unavailable.");

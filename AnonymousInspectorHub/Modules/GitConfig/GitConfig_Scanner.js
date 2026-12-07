@@ -13,7 +13,7 @@
             const directoryUrl = origin + "/";
             const fileUrl = new URL("/.git/config", origin).href;
 
-            const validation = await Framework.SiteIntelligence.scan(fileUrl, {
+            const validation = await Framework.ResourceScanner.scan(fileUrl, {
                 source: "GitConfig_Scanner",
                 force: true,
                 needContent: true,

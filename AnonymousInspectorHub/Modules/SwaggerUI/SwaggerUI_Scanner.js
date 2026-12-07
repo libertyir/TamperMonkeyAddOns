@@ -69,7 +69,7 @@
             );
 
             try {
-                const response = await Framework.SiteIntelligence.fetch(url, {
+                const response = await Framework.ResourceScanner.fetch(url, {
                     method: "GET",
                     credentials: "same-origin",
                     redirect: "follow",

@@ -581,7 +581,7 @@
                     }
 
                     this.scanStatus = "running";
-                    this.kernel.siteIntelligenceService?.resumeScanning?.();
+                    this.kernel.resourceScannerInstance?.resume?.();
 
                     this.kernel.uiManager.setScanState({
                         status: "running"
@@ -991,6 +991,7 @@
             });
 
             ui.hideProgress();
+            this.kernel.resourceScannerInstance?.pause?.();
 
             return {
                 status: "completed",
@@ -1014,7 +1015,7 @@
             this.scanPaused = true;
             this.scanStatus = "paused";
 
-            this.kernel.siteIntelligenceService?.pauseScanning?.();
+            this.kernel.resourceScannerInstance?.pause?.();
 
             if (this.activeScannerId) {
                 await this.kernel.moduleManager.stopScanner(
@@ -1065,7 +1066,7 @@
 
             this.scanPaused = false;
             this.scanStatus = "idle";
-            this.kernel.siteIntelligenceService?.resumeScanning?.();
+            this.kernel.resourceScannerInstance?.resume?.();
 
             return this.playScan();
         }
@@ -1073,7 +1074,7 @@
         async clearWebsiteCache() {
             const kernel = this.kernel;
             const manager = kernel.moduleManager;
-            const service = kernel.siteIntelligenceService;
+            const service = kernel.siteIntelligenceServiceInstance;
             const storage = kernel.Framework.Storage;
             const origin = location.origin;
             const cleared = new Set();
@@ -1107,14 +1108,11 @@
             };
 
             // Remove temporary response bodies and the central resource index.
-            if (service?.scanner) {
-                await service.scanner.clearTemporaryCache(origin);
+            if (kernel.resourceScannerInstance) {
+                await kernel.resourceScannerInstance.clearTemporaryCache(origin);
             }
             if (service?.repository) {
                 await service.repository.clear();
-            }
-            if (service?.structure) {
-                await service.structure.refresh();
             }
 
             // Clear every scanner scope declared by the loaded descriptors,

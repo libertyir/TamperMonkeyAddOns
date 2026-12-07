@@ -64,7 +64,7 @@
             const startedAt = performance.now();
 
             try {
-                const response = await Framework.SiteIntelligence.fetch(url.href, {
+                const response = await Framework.ResourceScanner.fetch(url.href, {
                     method: "GET",
                     credentials: "same-origin",
                     redirect: "follow",

@@ -64,7 +64,7 @@
                     // to reject HTTP/soft errors and embedded redirects first.
                     url.searchParams.set("query", this.getIntrospectionQuery());
 
-                    const response = await Framework.SiteIntelligence.fetch(url.href, {
+                    const response = await Framework.ResourceScanner.fetch(url.href, {
                         method: "GET",
                         credentials: "same-origin",
                         cache: "no-store"

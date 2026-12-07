@@ -44,7 +44,7 @@
             }, 8000);
 
             try {
-                const response = await Framework.SiteIntelligence.fetch(
+                const response = await Framework.ResourceScanner.fetch(
                     new URL("/", location.origin).href,
                     {
                         method: "GET",

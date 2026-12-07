@@ -15,7 +15,7 @@
         async requestText(url, maxContentSize = 100000) {
             if (this.cancelled) throw new Error("Inspection cancelled");
             try {
-                const result = await Framework.SiteIntelligence.scan(url, {
+                const result = await Framework.ResourceScanner.scan(url, {
                     source: "VisualStudioInspector_Scanner",
                     force: true,
                     needContent: true,

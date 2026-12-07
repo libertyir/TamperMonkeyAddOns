@@ -55,7 +55,7 @@
         async requestResult(url, maxContentSize = 100000) {
             if (this.cancelled) throw new Error("Inspection cancelled");
             try {
-                return await Framework.SiteIntelligence.scan(url, {
+                return await Framework.ResourceScanner.scan(url, {
                     source: "GitRepositoryInspector_Scanner",
                     force: true,
                     needContent: true,

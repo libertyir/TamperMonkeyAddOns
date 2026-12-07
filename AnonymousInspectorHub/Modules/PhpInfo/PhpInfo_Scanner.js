@@ -48,7 +48,7 @@
                 window.location.origin
             ).href;
 
-            const response = await Framework.SiteIntelligence.fetch(this.fileUrl, {
+            const response = await Framework.ResourceScanner.fetch(this.fileUrl, {
                 method: "GET",
                 credentials: "same-origin",
                 redirect: "follow",
