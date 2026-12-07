@@ -2,11 +2,6 @@
     "use strict";
 
     let button = null;
-    let initializePromise = null;
-
-    // --------------------------------------------------
-    // MINIMAL MENU BUTTON
-    // --------------------------------------------------
 
     function createMenuButton() {
         if (button || !document.body) return;
@@ -52,38 +47,13 @@
         document.body.appendChild(button);
     }
 
-    if (document.body) {
-        createMenuButton();
-    } else {
-        document.addEventListener("DOMContentLoaded", createMenuButton, { once: true });
-    }
-
-    // --------------------------------------------------
-    // ASSET MANAGER ONLY
-    // --------------------------------------------------
-
-    function initializeAssetManager() {
-        if (initializePromise) return initializePromise;
-
-        const manager = root.AnonymousInspectorAssetManager;
-        if (!manager || typeof manager.initialize !== "function") {
-            return Promise.reject(new Error("AssetManager is unavailable."));
+    function AnonymousInspector() {
+        if (document.body) {
+            createMenuButton();
+        } else {
+            document.addEventListener("DOMContentLoaded", createMenuButton, { once: true });
         }
-
-        initializePromise = manager.initialize().catch(error => {
-            initializePromise = null;
-            throw error;
-        });
-
-        return initializePromise;
-    }
-
-    // Existing UserScript entry point. No Kernel or application runtime starts.
-    async function AnonymousInspector() {
-        createMenuButton();
-        return initializeAssetManager();
     }
 
     root.AnonymousInspector = AnonymousInspector;
-
 })(globalThis);
