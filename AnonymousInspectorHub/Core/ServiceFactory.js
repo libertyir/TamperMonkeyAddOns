@@ -367,6 +367,9 @@
                 setModuleEnabled: (id, enabled) =>
                     kernel.setModuleEnabled(id, enabled),
 
+                setAllModulesEnabled: enabled =>
+                    kernel.setAllModulesEnabled(enabled),
+
                 getModuleTTL: async id => {
                     const ModuleClass = moduleManager.get(id);
 

@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.103",
+    "Version": "1.1.104",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -35,21 +35,21 @@
         {
             "id": "Core_Framework",
             "path": "Core/Framework.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_Kernel",
             "path": "Core/Kernel.js",
-            "version": "1.0.2",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_KernelConfig",
             "path": "Core/KernelConfig.js",
-            "version": "1.0.5",
+            "version": "1.0.6",
             "type": "javascript",
             "required": true
         },
@@ -77,7 +77,7 @@
         {
             "id": "Core_ServiceFactory",
             "path": "Core/ServiceFactory.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
@@ -1553,7 +1553,7 @@
         {
             "id": "Settings_ModulesUI",
             "path": "Settings/ModulesUI.js",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "type": "javascript",
             "required": false,
             "role": "settings"

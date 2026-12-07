@@ -123,12 +123,50 @@ class ModulesUI extends Framework.BaseSettings {
             style: "margin-top:15px;"
         });
 
+        const bulkControls = this.createElement("div", {
+            style: "display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;"
+        });
+
+        const bulkButtons = [
+            this.createButton("Disable All", () => applyBulkState(false), "#542929"),
+            this.createButton("Enable All", () => applyBulkState(true), "#285238"),
+            this.createButton("Toggle All", () => {
+                const allEnabled = this.modules.length > 0 &&
+                    this.modules.every(module => module.enabled);
+                return applyBulkState(!allEnabled);
+            }, "#34465f")
+        ];
+
+        bulkControls.append(...bulkButtons);
+
+
         const showStatus = (message, success = false) => {
             status.style.color = success
                 ? "#8bcf91"
                 : "#ff7777";
 
             status.textContent = message;
+        };
+
+        const applyBulkState = async enabled => {
+            if (!this.modules.length) return;
+
+            bulkButtons.forEach(button => { button.disabled = true; });
+            try {
+                await Framework.setAllModulesEnabled(enabled);
+                await this.loadModules();
+                renderModules();
+                showStatus(
+                    enabled
+                        ? "All configured modules enabled. They will load on the next Play action."
+                        : "All configured modules disabled. Their active components have been stopped.",
+                    true
+                );
+            } catch (error) {
+                showStatus(error.message);
+            } finally {
+                bulkButtons.forEach(button => { button.disabled = false; });
+            }
         };
 
         const renderModules = () => {
@@ -328,6 +366,7 @@ class ModulesUI extends Framework.BaseSettings {
             }),
 
             searchInput,
+            bulkControls,
             moduleList,
             status
         );

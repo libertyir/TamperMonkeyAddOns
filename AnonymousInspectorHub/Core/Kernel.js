@@ -215,6 +215,10 @@
             return this.kernelConfig.setModuleEnabled(id, enabled);
         }
 
+        setAllModulesEnabled(enabled) {
+            return this.kernelConfig.setAllModulesEnabled(enabled);
+        }
+
         async loadBootstrap() {
             if (this.bootstrapPromise) {
                 return this.bootstrapPromise;

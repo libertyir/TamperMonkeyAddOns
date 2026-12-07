@@ -145,53 +145,65 @@
         }
 
         async setModuleEnabled(id, enabled) {
-            if (!this.kernel.configuredModuleIds.includes(id)) {
-                throw new Error("Module is not configured: " + id);
-            }
+            return this.setModulesEnabled([id], enabled);
+        }
 
+        async setAllModulesEnabled(enabled) {
             if (typeof enabled !== "boolean") {
                 throw new Error("Module enabled state must be a boolean.");
             }
 
-            // Serialize updates so rapid toggles cannot overwrite one another
-            // with a stale snapshot of the disabled-module list.
+            return this.setModulesEnabled(
+                this.kernel.configuredModuleIds,
+                enabled
+            );
+        }
+
+        async setModulesEnabled(moduleIds, enabled) {
+            if (!Array.isArray(moduleIds) || typeof enabled !== "boolean") {
+                throw new Error("Invalid bulk module update.");
+            }
+
+            const targets = [...new Set(moduleIds)];
+            const invalidIds = targets.filter(id =>
+                typeof id !== "string" ||
+                !this.kernel.configuredModuleIds.includes(id)
+            );
+            if (invalidIds.length) {
+                throw new Error("Module is not configured: " + invalidIds.join(", "));
+            }
+
             const operation = this.moduleSettingsQueue.then(async () => {
                 const disabled = await this.getDisabledModules();
+                const targetSet = new Set(targets);
                 const updated = enabled
-                    ? disabled.filter(moduleId => moduleId !== id)
-                    : [...new Set([...disabled, id])];
+                    ? disabled.filter(id => !targetSet.has(id))
+                    : [...new Set([...disabled, ...targets])];
 
                 const key = this.kernel.modulesConfigKey;
-
                 await this.kernel.GM.setValue(key, updated);
 
-                // Do not report success until the value is confirmed through
-                // the same GM storage API used by startup.
                 const persisted = await this.kernel.GM.getValue(key, null);
-
                 if (
                     !Array.isArray(persisted) ||
                     persisted.length !== updated.length ||
                     updated.some(id => !persisted.includes(id))
                 ) {
                     throw new Error(
-                        "Module setting was not persisted. " +
-                        "Expected disabled modules: " +
+                        "Module settings were not persisted. Expected: " +
                         JSON.stringify(updated) +
-                        "; storage returned: " +
-                        JSON.stringify(persisted)
+                        "; storage returned: " + JSON.stringify(persisted)
                     );
                 }
 
                 const verified = await this.getDisabledModules();
-
                 if (
                     verified.length !== updated.length ||
                     updated.some(id => !verified.includes(id))
                 ) {
                     throw new Error(
-                        "Module setting verification failed. " +
-                        "Expected: " + JSON.stringify(updated) +
+                        "Module settings verification failed. Expected: " +
+                        JSON.stringify(updated) +
                         "; read back: " + JSON.stringify(verified)
                     );
                 }
@@ -200,8 +212,6 @@
                 const manager = kernel.moduleManager;
                 const runner = kernel.moduleRunner;
 
-                // Finish any in-flight module startup before changing the
-                // runtime allow-list or destroying module-owned instances.
                 if (kernel.modulesStartPromise) {
                     await kernel.modulesStartPromise.catch(() => undefined);
                 }
@@ -210,37 +220,34 @@
                 const enabledIds = kernel.configuredModuleIds.filter(
                     moduleId => !disabledSet.has(moduleId)
                 );
-
-                // Re-evaluate the site's policy from the complete configured
-                // list. Filtering the already-filtered allow-list would make
-                // a disabled module impossible to re-enable in this session.
                 const allowed = kernel.siteManager?.getAllowedModules
                     ? kernel.siteManager.getAllowedModules(
                         enabledIds,
                         window.location.hostname
                     )
-                    : (kernel.allowedModuleIds || []).filter(
-                        moduleId => enabledIds.includes(moduleId)
-                    );
+                    : enabledIds;
 
                 kernel.allowedModuleIds = [...allowed];
                 manager?.setAllowedModuleIds?.(allowed);
 
-                if (!enabled) {
+                const newlyDisabled = targets.filter(id => !enabled);
+                if (newlyDisabled.length) {
+                    const disabledTargets = new Set(newlyDisabled);
+
                     if (runner) {
                         runner.scannerQueue = (runner.scannerQueue || []).filter(item => {
                             const owner = manager?.getComponentOwner?.(item.id) ||
                                 String(item.id).split("::", 1)[0];
-                            return owner !== id;
+                            return !disabledTargets.has(owner);
                         });
-
-                        runner.menuEntries = (runner.menuEntries || []).filter(entry =>
-                            entry.id !== id && !String(entry.id).startsWith(id + "::")
-                        );
-
+                        runner.menuEntries = (runner.menuEntries || []).filter(entry => {
+                            const owner = manager?.getComponentOwner?.(entry.id) ||
+                                String(entry.id).split("::", 1)[0];
+                            return !disabledTargets.has(owner);
+                        });
                         runner.activeDescriptorIds = (
                             runner.activeDescriptorIds || []
-                        ).filter(moduleId => moduleId !== id);
+                        ).filter(id => !disabledTargets.has(id));
                     }
 
                     if (manager) {
@@ -248,20 +255,19 @@
                             .filter(scannerId => {
                                 const owner = manager.getComponentOwner?.(scannerId) ||
                                     String(scannerId).split("::", 1)[0];
-                                return owner === id;
+                                return disabledTargets.has(owner);
                             });
 
                         for (const scannerId of scannerIds) {
                             await manager.stopScanner(scannerId);
                         }
 
-                        await manager.destroy(id);
+                        for (const moduleId of newlyDisabled) {
+                            await manager.destroy(moduleId);
+                        }
                     }
                 }
 
-                // Both directions invalidate the current module-run snapshot.
-                // Enabling only grants permission; actual loading/execution
-                // remains deferred until the next explicit Play action.
                 kernel.modulesStarted = false;
                 kernel.moduleRunResult = null;
 
@@ -269,10 +275,7 @@
                     await runner.refreshMenuEntries(allowed);
                 }
 
-                // Refresh the visible menu immediately for both Enable and
-                // Disable; do not rely on a later menu open/close cycle.
                 kernel.uiManager?.refreshMenu?.({ refreshSettingsPanel: false });
-
                 return enabled;
             });
 

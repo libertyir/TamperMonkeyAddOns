@@ -1005,6 +1005,13 @@
                     );
                 },
 
+                setAllModulesEnabled(enabled) {
+                    return factory.invoke(
+                        "setAllModulesEnabled",
+                        [enabled]
+                    );
+                },
+
                 getModuleTTL(id) {
                     return factory.invoke(
                         "getModuleTTL",
