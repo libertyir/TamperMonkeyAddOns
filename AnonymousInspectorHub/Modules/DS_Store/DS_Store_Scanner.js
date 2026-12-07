@@ -105,7 +105,37 @@
                     throw new Error("The .DS_Store file is unavailable or too small.");
                 }
                 if (buffer.byteLength > 512 * 1024) {
-                    throw new Error("The .DS_Store file exceeds the 2 MB safety limit.");
+                    throw new Error("The .DS_Store file exceeds the 512 KB safety limit.");
+                }
+
+                // Kaitai expects the four-byte DS_Store magic header 00 00 00 01.
+                // Some servers return an HTML login/error page with HTTP 200 instead.
+                const bytes = new Uint8Array(buffer, 0, 4);
+                const hasDsStoreMagic = bytes[0] === 0x00 && bytes[1] === 0x00 &&
+                    bytes[2] === 0x00 && bytes[3] === 0x01;
+                if (!hasDsStoreMagic) {
+                    const signature = Array.from(bytes, value =>
+                        value.toString(16).padStart(2, "0")
+                    ).join(" ");
+                    const preview = new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(160, buffer.byteLength)))
+                        .replace(/[\\r\\n\\t]+/g, " ").trim();
+                    console.warn("[DS_Store_Scanner] HTTP 200 response is not a DS_Store file:", {
+                        url: fileUrl,
+                        signature,
+                        preview
+                    });
+                    return {
+                        available: false,
+                        page: pageUrl,
+                        directoryUrl,
+                        fileUrl,
+                        scannedAt: new Date().toISOString(),
+                        fileSize: buffer.byteLength,
+                        totalRecords: 0,
+                        records: [],
+                        unavailableReason: "The server returned HTTP 200, but the response is not a valid .DS_Store binary file.",
+                        httpStatus: 200
+                    };
                 }
 
                 await this.loadParser();

@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.95",
+    "Version": "1.1.96",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -713,7 +713,7 @@
         {
             "id": "Modules_DS_StoreModule_DS_Store_Scanner",
             "path": "Modules/DS_Store/DS_Store_Scanner.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "moduleId": "DS_StoreModule",
