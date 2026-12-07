@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.118",
+    "Version": "1.1.119",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -118,30 +118,9 @@
             "required": true
         },
         {
-            "id": "Core_SiteIntelligence_ResourceScanner",
-            "path": "Core/SiteIntelligence/ResourceScanner.js",
-            "version": "1.0.11",
-            "type": "javascript",
-            "required": true
-        },
-        {
-            "id": "Core_SiteIntelligence_SiteIntelligenceDialog",
-            "path": "Core/SiteIntelligence/SiteIntelligenceDialog.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": true
-        },
-        {
             "id": "Core_SiteIntelligence_SiteIntelligenceService",
             "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
             "version": "1.0.2",
-            "type": "javascript",
-            "required": true
-        },
-        {
-            "id": "Core_SiteIntelligence_SiteStructureManager",
-            "path": "Core/SiteIntelligence/SiteStructureManager.js",
-            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
