@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.94",
+    "Version": "1.1.95",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -278,7 +278,7 @@
         {
             "id": "Modules_ApiAnalyzerModule_APIAnalyzer_NetworkMonitor",
             "path": "Modules/APIAnalyzer/APIAnalyzer.NetworkMonitor.js",
-            "version": "1.0.4",
+            "version": "1.0.5",
             "type": "javascript",
             "required": false,
             "moduleId": "ApiAnalyzerModule",

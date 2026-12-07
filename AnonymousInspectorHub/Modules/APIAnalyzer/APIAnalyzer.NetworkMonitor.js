@@ -55,6 +55,8 @@
 
             this.active = true;
             window.addEventListener("aih:webstructure-ready", this.webStructureHandler);
+            // Recover same-site API requests that happened before Play/monitor startup.
+            this.captureExistingResources();
             this.publishAllEndpoints();
             return this;
         }
@@ -203,14 +205,11 @@
 
             // PerformanceObserver is only a fallback; discard its duplicate
             // when fetch/XHR already captured this endpoint moments ago.
-            if (details.kind === "resource-timing") {
-                const capturedAt = this.recentRequestKeys.get(endpointKey) || 0;
-                if (now - capturedAt < 5000) return null;
-            } else {
-                this.recentRequestKeys.set(endpointKey, now);
-                if (this.recentRequestKeys.size > 1000) {
-                    this.recentRequestKeys.delete(this.recentRequestKeys.keys().next().value);
-                }
+            const capturedAt = this.recentRequestKeys.get(endpointKey) || 0;
+            if (details.kind === "resource-timing" && now - capturedAt < 5000) return null;
+            this.recentRequestKeys.set(endpointKey, now);
+            if (this.recentRequestKeys.size > 1000) {
+                this.recentRequestKeys.delete(this.recentRequestKeys.keys().next().value);
             }
 
             const record = {
@@ -610,6 +609,31 @@
                     : wrapped
             });
             this.originals.sendBeacon = original;
+        }
+
+        captureExistingResources() {
+            try {
+                const performance = this.pageTarget?.performance ||
+                    this.page?.performance || window.performance;
+                if (typeof performance?.getEntriesByType !== "function") return;
+
+                const entries = performance.getEntriesByType("resource");
+                for (const entry of entries) {
+                    if (!["fetch", "xmlhttprequest"].includes(entry.initiatorType)) continue;
+                    const url = this.normalizeUrl(entry.name);
+                    if (!url) continue;
+
+                    this.capture({
+                        url: url.href,
+                        method: "UNKNOWN",
+                        kind: "resource-timing",
+                        initiator: entry.initiatorType,
+                        durationMs: entry.duration
+                    });
+                }
+            } catch (error) {
+                console.warn("[API Analyzer] Existing resource history could not be read:", error);
+            }
         }
 
         installPerformanceObserver() {
