@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.13";
+    const VERSION = "1.0.14";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -466,7 +466,9 @@
         async cleanupRemovedAssets() {
             if (!gm.list || !gm.delete) return;
             const activeKeys = new Set(
-                this.getEnabledAssets().map(asset => this.getAssetCacheKey(asset.id))
+                (this.manifest?.Assets || [])
+                    .filter(asset => asset.groupEnabled !== false)
+                    .map(asset => this.getAssetCacheKey(asset.id))
             );
             activeKeys.add(MANIFEST_CACHE_KEY);
             try {
