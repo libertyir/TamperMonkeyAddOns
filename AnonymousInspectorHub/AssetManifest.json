@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.108",
+    "Version": "1.1.109",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -345,7 +345,7 @@
         {
             "id": "Modules_DebugModeInspector",
             "path": "Modules/DebugModeInspector.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "moduleId": "DebugModeInspector",

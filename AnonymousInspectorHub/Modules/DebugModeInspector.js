@@ -47,25 +47,38 @@
             "ThinkPHP"
         ];
 
+        // Dependencies are Manifest asset IDs; filenames and paths stay in AssetManifest.
         static sharedDependencies = [
-            "DebugModeInspector.PlatformDetector.js",
-            "DebugModeInspector.RequestManager.js",
-            "DebugModeInspector.EvidenceAnalyzer.js",
-            "DebugModeInspector.ReportBuilder.js",
-            "DebugModeInspector.ResponseBaseline.js",
-            "DebugModeInspector.ErrorSignatureAnalyzer.js",
-            "DebugModeInspector.ResponseContentAnalyzer.js",
-            "DebugModeInspector.ExtensionProber.js",
-            "DebugModeInspector.FrameworkFingerprinter.js",
-            "DebugModeInspector.FrameworkDiagnostics.js",
-            "DebugModeInspector.EvidenceCorrelator.js",
-
-            // Vulnerability dependencies
-            "DebugModeInspector.CVE.NVD.js",
-            "DebugModeInspector.CVE.OSV.js",
-            "DebugModeInspector.CVE.GitHub.js",
-            "DebugModeInspector.VulnerabilityLookup.js"
+            "Modules_DebugModeInspector_DebugModeInspector.PlatformDetector",
+            "Modules_DebugModeInspector_DebugModeInspector.RequestManager",
+            "Modules_DebugModeInspector_DebugModeInspector.EvidenceAnalyzer",
+            "Modules_DebugModeInspector_DebugModeInspector.ReportBuilder",
+            "Modules_DebugModeInspector_DebugModeInspector.ResponseBaseline",
+            "Modules_DebugModeInspector_DebugModeInspector.ErrorSignatureAnalyzer",
+            "Modules_DebugModeInspector_DebugModeInspector.ResponseContentAnalyzer",
+            "Modules_DebugModeInspector_DebugModeInspector.ExtensionProber",
+            "Modules_DebugModeInspector_DebugModeInspector.FrameworkFingerprinter",
+            "Modules_DebugModeInspector_DebugModeInspector.FrameworkDiagnostics",
+            "Modules_DebugModeInspector_DebugModeInspector.EvidenceCorrelator",
+            "Modules_DebugModeInspector_DebugModeInspector.CVE.NVD",
+            "Modules_DebugModeInspector_DebugModeInspector.CVE.OSV",
+            "Modules_DebugModeInspector_DebugModeInspector.CVE.GitHub",
+            "Modules_DebugModeInspector_DebugModeInspector.VulnerabilityLookup"
         ];
+
+        static platformAssetIds = {
+            DotNet: "Modules_DebugModeInspector_DebugModeInspector.DotNet",
+            Laravel: "Modules_DebugModeInspector_DebugModeInspector.Laravel",
+            Django: "Modules_DebugModeInspector_DebugModeInspector.Django",
+            PHP: "Modules_DebugModeInspector_DebugModeInspector.PHP",
+            WordPress: "Modules_DebugModeInspector_DebugModeInspector.WordPress",
+            Flask: "Modules_DebugModeInspector_DebugModeInspector.Flask",
+            Node: "Modules_DebugModeInspector_DebugModeInspector.Node",
+            Java: "Modules_DebugModeInspector_DebugModeInspector.Java",
+            Rails: "Modules_DebugModeInspector_DebugModeInspector.Rails",
+            Go: "Modules_DebugModeInspector_DebugModeInspector.Go",
+            ThinkPHP: "Modules_DebugModeInspector_DebugModeInspector.ThinkPHP"
+        };
 
         // ==================================================
         // CONSTRUCTOR
@@ -201,17 +214,15 @@
         // SCRIPT LOADER
         // ==================================================
 
-        async loadScript(filename) {
-            const componentId = String(filename).replace(/\\.js$/i, "");
-            const source = Framework.getAssetText(DebugModeInspector.id, componentId);
-            const url = "asset://" + DebugModeInspector.id + "::" + componentId;
+        async loadScript(assetId) {
+            const source = Framework.getAssetTextById(assetId);
 
             if (
                 typeof source !== "string" ||
                 !source.trim()
             ) {
                 throw new Error(
-                    "Unable to load dependency: " + filename
+                    "Unable to load dependency asset: " + assetId
                 );
             }
 
@@ -219,15 +230,15 @@
                 const execute = new Function(
                     "Framework",
                     source +
-                    "\n//# sourceURL=" + url
+                    "\n//# sourceURL=asset://" + assetId
                 );
 
                 execute(Framework);
 
             } catch (error) {
                 throw new Error(
-                    "Execution failed for " +
-                    filename +
+                    "Execution failed for asset " +
+                    assetId +
                     ": " +
                     error.message
                 );
@@ -242,10 +253,10 @@
             const namespace = this.getNamespace();
 
             for (
-                const filename of
+                const assetId of
                 DebugModeInspector.sharedDependencies
             ) {
-                await this.loadScript(filename);
+                await this.loadScript(assetId);
             }
 
             this.requestManager =
@@ -294,7 +305,7 @@
             this.vulnerabilityLookup = null;
             this.diagnosticsScanner = null;
             try {
-                await this.loadScript("DebugModeInspector.Diagnostics.js");
+                await this.loadScript("Modules_DebugModeInspector_DebugModeInspector.Diagnostics");
                 if (typeof namespace.DiagnosticsScanner === "function") {
                     this.diagnosticsScanner = new namespace.DiagnosticsScanner();
                 }
@@ -355,13 +366,15 @@
                 const platformId of
                 DebugModeInspector.platformModules
             ) {
-                const filename =
-                    "DebugModeInspector." +
-                    platformId +
-                    ".js";
+                const assetId =
+                    DebugModeInspector.platformAssetIds[platformId];
 
                 try {
-                    await this.loadScript(filename);
+                    if (!assetId) {
+                        throw new Error("No Manifest asset is registered for platform: " + platformId);
+                    }
+
+                    await this.loadScript(assetId);
 
                     const platform =
                         namespace.getPlatform(platformId);
