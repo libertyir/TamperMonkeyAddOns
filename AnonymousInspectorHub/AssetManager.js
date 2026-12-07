@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.12";
+    const VERSION = "1.0.13";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -104,6 +104,17 @@
             if (!gm.get) return null;
             try {
                 const value = await gm.get(key, null);
+
+                // Support legacy JSON-string entries and native GM objects.
+                if (typeof value === "string") {
+                    try {
+                        const parsed = JSON.parse(value);
+                        return parsed && typeof parsed === "object" ? parsed : null;
+                    } catch {
+                        return null;
+                    }
+                }
+
                 return value && typeof value === "object" ? value : null;
             } catch (error) {
                 console.warn("[AIH AssetManager] GM cache read failed:", error);
@@ -113,7 +124,10 @@
 
         async writeCache(key, value) {
             if (!gm.set) return false;
-            await gm.set(key, JSON.stringify(value));
+
+            // Store structured values directly; avoid creating a second large
+            // serialized copy of every cached asset in memory.
+            await gm.set(key, value);
             return true;
         }
 
