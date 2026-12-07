@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.96",
+    "Version": "1.1.97",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -63,7 +63,7 @@
         {
             "id": "Core_ModuleManager",
             "path": "Core/ModuleManager.js",
-            "version": "1.0.6",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },

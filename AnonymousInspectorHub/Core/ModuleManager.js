@@ -324,7 +324,20 @@
                     cachedRecord,
                     force: false
                 });
-                if (!shouldScan) return cachedRecord.data || null;
+                if (!shouldScan) {
+                    if (ownerId && localId !== id && cachedRecord) {
+                        const providerKey = [
+                            "module-result",
+                            localId,
+                            encodeURIComponent(scope)
+                        ].join(":");
+                        await this.Framework.Storage.saveMetadata(providerKey, {
+                            ...cachedRecord,
+                            moduleId: localId
+                        });
+                    }
+                    return cachedRecord.data || null;
+                }
             }
 
             const previous = this.scannerInstances.get(id);
@@ -354,11 +367,27 @@
                     const data = result && typeof result === "object"
                         ? { ...result, directoryUrl: result.directoryUrl || scope }
                         : null;
-                    await this.Framework.Storage.saveMetadata(key, {
+                    const resultRecord = {
                         moduleId: id, scope, schemaVersion: 1,
                         createdAt: state.completedAt, data,
                         unavailable: !data || data.available === false
-                    });
+                    };
+                    await this.Framework.Storage.saveMetadata(key, resultRecord);
+
+                    // Providers still address scanner results by their local
+                    // component ID. Keep that compatibility key alongside the
+                    // owner-qualified runtime key used by ModuleRunner.
+                    if (ownerId && localId !== id) {
+                        const providerKey = [
+                            "module-result",
+                            localId,
+                            encodeURIComponent(scope)
+                        ].join(":");
+                        await this.Framework.Storage.saveMetadata(providerKey, {
+                            ...resultRecord,
+                            moduleId: localId
+                        });
+                    }
                 }
                 return result;
             } catch (error) {
