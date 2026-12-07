@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.112",
+    "Version": "1.1.113",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -101,20 +101,6 @@
             "version": "1.0.1",
             "type": "javascript",
             "required": true
-        },
-        {
-            "id": "Core_SiteIntelligence_ResourceRepository",
-            "path": "Core/SiteIntelligence/ResourceRepository.js",
-            "version": "1.0.2",
-            "type": "javascript",
-            "required": false
-        },
-        {
-            "id": "Core_SiteIntelligence_SiteIntelligenceService",
-            "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
-            "version": "1.0.4",
-            "type": "javascript",
-            "required": false
         },
         {
             "id": "Core_SiteManager",
