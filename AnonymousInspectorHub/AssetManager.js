@@ -100,12 +100,20 @@
             return "text";
         }
 
-        async readCache() {
-            return null;
+        async readCache(key) {
+            if (!gm.get) return null;
+            try {
+                const value = await gm.get(key, null);
+                return value && typeof value === "object" ? value : null;
+            } catch (error) {
+                console.warn("[AIH AssetManager] GM cache read failed:", error);
+                return null;
+            }
         }
 
-        async writeCache() {
-            // Asset content is session-only during the storage isolation test.
+        async writeCache(key, value) {
+            if (!gm.set) return false;
+            await gm.set(key, JSON.stringify(value));
             return true;
         }
 
@@ -442,8 +450,22 @@
         }
 
         async cleanupRemovedAssets() {
-            // No persistent asset cache is used in volatile-storage mode.
-            return true;
+            if (!gm.list || !gm.delete) return;
+            const activeKeys = new Set(
+                this.getEnabledAssets().map(asset => this.getAssetCacheKey(asset.id))
+            );
+            activeKeys.add(MANIFEST_CACHE_KEY);
+            try {
+                const keys = await gm.list();
+                const staleKeys = keys.filter(key =>
+                    typeof key === "string" &&
+                    key.startsWith(ASSET_CACHE_PREFIX) &&
+                    !activeKeys.has(key)
+                );
+                await Promise.all(staleKeys.map(key => gm.delete(key)));
+            } catch (error) {
+                console.warn("[AIH AssetManager] Cache cleanup failed:", error);
+            }
         }
 
         async loadAssets() {
