@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.107",
+    "Version": "1.1.108",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -1383,7 +1383,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_WebStructureInspector",
             "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",

@@ -16,15 +16,17 @@
             defaultTTL: "always"
         };
 
+        // Manifest asset IDs are the only dependency identifiers.
+        // Physical filenames and paths are owned exclusively by AssetManifest.
         static dependencies = [
-            "WebStructureInspector.ResourceStore.js",
-            "WebStructureInspector.ResourceAnalyzer.js",
-            "WebStructureInspector.Collector.js",
-            "WebStructureInspector.DirectoryScanner.js",
-            "WebStructureInspector.SensitiveScanner.js",
-            "WebStructureInspector.Grabber.js",
-            "WebStructureInspector.TreeBuilder.js",
-            "WebStructureInspector.UIManager.js"
+            "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceStore",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceAnalyzer",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.Collector",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.DirectoryScanner",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.SensitiveScanner",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.Grabber",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.TreeBuilder",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager"
         ];
 
         constructor() {
@@ -68,24 +70,22 @@
             };
         }
 
-        async loadDependency(filename) {
-            const componentId = String(filename).replace(/\\.js$/i, "");
-            const source = Framework.getAssetText("WebStructureInspectorModule", componentId);
-            const url = "asset://WebStructureInspectorModule::" + componentId;
+        async loadDependency(assetId) {
+            const source = Framework.getAssetTextById(assetId);
 
             if (typeof source !== "string" || !source.trim()) {
-                throw new Error("Unable to load dependency: " + filename);
+                throw new Error("Unable to load dependency asset: " + assetId);
             }
 
             new Function(
                 "Framework",
-                source + "\n//# sourceURL=" + url
+                source + "\n//# sourceURL=asset://" + assetId
             )(Framework);
         }
 
         async loadDependencies() {
-            for (const filename of WebStructureInspector.dependencies) {
-                await this.loadDependency(filename);
+            for (const assetId of WebStructureInspector.dependencies) {
+                await this.loadDependency(assetId);
             }
 
             const ns = globalThis.AnonymousInspectorWebStructure;
