@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.9";
+    const VERSION = "1.0.10";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -491,6 +491,9 @@
                 }
 
                 this.manifest = await this.loadManifest();
+                // fetchManifestFromServer validates in an isolated temporary map.
+                // Rebuild the active Asset ID indexes before downloading and exposing assets.
+                this.validateManifest(this.manifest);
                 await this.cleanupRemovedAssets();
                 await this.loadAssets();
                 this.initialized = true;
