@@ -1,9 +1,17 @@
 {
-    "Version": "1.1.117",
+    "Version": "1.1.118",
     "ForceLoad": false,
+    "EntryPoint": "main.js",
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
     "Assets": [
+        {
+            "id": "Entry_AnonymousInspectorHubUserScript",
+            "path": "AnonymousInspectorHub.user.js",
+            "version": "1.1.7",
+            "type": "javascript",
+            "required": false
+        },
         {
             "id": "Core_Application",
             "path": "Core/Application.js",
@@ -14,14 +22,14 @@
         {
             "id": "Core_ApplicationStartup",
             "path": "Core/ApplicationStartup.js",
-            "version": "1.0.2",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_CoreLoader",
             "path": "Core/CoreLoader.js",
-            "version": "1.0.3",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
@@ -35,7 +43,7 @@
         {
             "id": "Core_Framework",
             "path": "Core/Framework.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
@@ -49,14 +57,14 @@
         {
             "id": "Core_KernelConfig",
             "path": "Core/KernelConfig.js",
-            "version": "1.0.6",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_KernelEnvironment",
             "path": "Core/KernelEnvironment.js",
-            "version": "1.0.2",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -70,51 +78,72 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.23",
+            "version": "1.0.9",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ServiceFactory",
             "path": "Core/ServiceFactory.js",
-            "version": "1.0.4",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ServiceRegistrar",
             "path": "Core/ServiceRegistrar.js",
-            "version": "1.0.1",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_SettingsManager",
             "path": "Core/SettingsManager.js",
-            "version": "1.0.2",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_SiteInitializer",
             "path": "Core/SiteInitializer.js",
-            "version": "1.0.1",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_SiteIntelligence_ResourceRepository",
             "path": "Core/SiteIntelligence/ResourceRepository.js",
-            "version": "1.0.2",
+            "version": "1.0.1",
             "type": "javascript",
-            "required": false
+            "required": true
+        },
+        {
+            "id": "Core_SiteIntelligence_ResourceScanner",
+            "path": "Core/SiteIntelligence/ResourceScanner.js",
+            "version": "1.0.11",
+            "type": "javascript",
+            "required": true
+        },
+        {
+            "id": "Core_SiteIntelligence_SiteIntelligenceDialog",
+            "path": "Core/SiteIntelligence/SiteIntelligenceDialog.js",
+            "version": "1.0.1",
+            "type": "javascript",
+            "required": true
         },
         {
             "id": "Core_SiteIntelligence_SiteIntelligenceService",
             "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
-            "version": "1.0.4",
+            "version": "1.0.2",
             "type": "javascript",
-            "required": false
+            "required": true
+        },
+        {
+            "id": "Core_SiteIntelligence_SiteStructureManager",
+            "path": "Core/SiteIntelligence/SiteStructureManager.js",
+            "version": "1.0.0",
+            "type": "javascript",
+            "required": true
         },
         {
             "id": "Core_SiteManager",
@@ -126,109 +155,107 @@
         {
             "id": "Core_StorageManager",
             "path": "Core/StorageManager.js",
-            "version": "1.0.1",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_UIManager",
             "path": "Core/UIManager.js",
-            "version": "1.0.2",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ViewerHost",
             "path": "Core/ViewerHost.js",
-            "version": "1.0.1",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ViewerRegistry",
             "path": "Core/ViewerRegistry.js",
-            "version": "1.0.1",
+            "version": "1.0.0",
             "type": "javascript",
             "required": true
         },
         {
-            "id": "Settings_Manifest",
-            "path": "Settings/manifest.json",
-            "version": "1.0.0",
-            "type": "json",
+            "id": "main_entry",
+            "path": "main.js",
+            "version": "1.5.4",
+            "type": "javascript",
             "required": true
         },
         {
             "id": "Settings_AssetVersionsUI",
             "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.7",
+            "version": "1.0.5",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Settings_CloudStorageUI",
             "path": "Settings/CloudStorageUI.js",
-            "version": "1.0.3",
+            "version": "1.0.1",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Settings_DataManagerUI",
             "path": "Settings/DataManagerUI.js",
             "version": "1.0.0",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Settings_GeneralUI",
             "path": "Settings/GeneralUI.js",
             "version": "1.0.3",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
+        },
+        {
+            "id": "Settings_manifest",
+            "path": "Settings/manifest.json",
+            "version": "1.0.1",
+            "type": "json",
+            "required": true
         },
         {
             "id": "Settings_ModulesUI",
             "path": "Settings/ModulesUI.js",
-            "version": "1.0.4",
+            "version": "1.0.0",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Settings_RequestLogsUI",
             "path": "Settings/RequestLogsUI.js",
             "version": "1.0.1",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Settings_SitesUI",
             "path": "Settings/SitesUI.js",
             "version": "1.0.0",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Settings_StorageUI",
             "path": "Settings/StorageUI.js",
             "version": "1.0.0",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Settings_WebStructureInspectorUI",
             "path": "Settings/WebStructureInspectorUI.js",
-            "version": "1.0.3",
+            "version": "1.0.2",
             "type": "javascript",
-            "required": false,
-            "role": "settings"
+            "required": false
         },
         {
             "id": "Storage_GMStorageAdapter",
@@ -247,20 +274,6 @@
         {
             "id": "Storage_StorageAdapter",
             "path": "Storage/StorageAdapter.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": true
-        },
-        {
-            "id": "Core_RestSyncAdapter",
-            "path": "Core/RestSyncAdapter.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": true
-        },
-        {
-            "id": "Core_SyncManager",
-            "path": "Core/SyncManager.js",
             "version": "1.0.0",
             "type": "javascript",
             "required": true

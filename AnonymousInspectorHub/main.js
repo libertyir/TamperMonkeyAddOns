@@ -251,12 +251,7 @@
 
             const instance = await loadKernel();
 
-            const availableModuleIds = configuredModuleIds.filter(id =>
-                typeof assetManager.getModuleEntryAssetId === "function" &&
-                !!assetManager.getModuleEntryAssetId(id)
-            );
-
-            return instance.start(...availableModuleIds);
+            return instance.start(...configuredModuleIds);
         })();
 
         try {
