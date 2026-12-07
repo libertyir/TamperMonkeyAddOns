@@ -604,6 +604,24 @@
                     );
                 },
 
+                // Direct Core resource repository access (single source of truth).
+
+                getResourceReference(url) {
+                    return factory.invoke("siteIntelligenceGetResourceReference", [url]);
+                },
+
+                getAllResourceReferences() {
+                    return factory.invoke("siteIntelligenceGetAllResourceReferences", []);
+                },
+
+                upsertResource(url, updates = {}) {
+                    return factory.invoke("siteIntelligenceUpsertResource", [url, updates]);
+                },
+
+                removeResource(url) {
+                    return factory.invoke("siteIntelligenceRemoveResource", [url]);
+                },
+
                 // Resource access
 
                 getResource(url) {

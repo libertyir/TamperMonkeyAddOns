@@ -435,6 +435,18 @@
                         options
                     ),
 
+                siteIntelligenceGetResourceReference: url =>
+                    kernel.siteIntelligenceService.getResourceReference(url),
+
+                siteIntelligenceGetAllResourceReferences: () =>
+                    kernel.siteIntelligenceService.getAllResourceReferences(),
+
+                siteIntelligenceUpsertResource: (url, updates) =>
+                    kernel.siteIntelligenceService.upsertResource(url, updates),
+
+                siteIntelligenceRemoveResource: url =>
+                    kernel.siteIntelligenceService.removeResource(url),
+
                 siteIntelligenceGetResource: url =>
                     kernel.siteIntelligenceService.getResource(url),
 
