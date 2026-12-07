@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.101",
+    "Version": "1.1.102",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -1521,7 +1521,7 @@
         {
             "id": "Settings_AssetVersionsUI",
             "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.6",
+            "version": "1.0.7",
             "type": "javascript",
             "required": false,
             "role": "settings"

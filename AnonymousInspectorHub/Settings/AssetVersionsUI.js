@@ -26,6 +26,9 @@ class AssetVersionsUI extends Framework.BaseSettings {
         const status = this.element("div", {
             style: "margin:8px 0;color:#aaa;font-size:12px;"
         });
+        const versionBadge = this.element("span", {
+            style: "font-size:11px;font-weight:bold;padding:3px 7px;border:1px solid #416b48;border-radius:10px;background:#1f3022;color:#8bcf91;"
+        });
         const refresh = this.element("button", {
             type: "button",
             textContent: "Recheck Cached Versions",
@@ -36,10 +39,14 @@ class AssetVersionsUI extends Framework.BaseSettings {
         });
 
         container.append(
-            this.element("div", {
-                textContent: "Asset Versions",
-                style: "font-size:17px;font-weight:bold;color:#fff;margin-bottom:6px;display:flex;align-items:center;gap:8px;"
-            }),
+            (() => {
+                const heading = this.element("div", {
+                    textContent: "Asset Versions",
+                    style: "font-size:17px;font-weight:bold;color:#fff;margin-bottom:6px;display:flex;align-items:center;gap:8px;"
+                });
+                heading.append(versionBadge);
+                return heading;
+            })(),
             this.element("div", {
                 textContent: "This view compares the latest server manifest with the versions stored in GM cache. Checking does not download asset files.",
                 style: "font-size:12px;color:#aaa;line-height:1.6;margin-bottom:12px;"
@@ -118,14 +125,13 @@ class AssetVersionsUI extends Framework.BaseSettings {
                 alert.textContent = "✓ All cached asset versions match the server manifest.";
             }
 
-            const updateTitle = container.firstChild;
             const updateCount = outdated;
-            updateTitle.append(this.element("span", {
-                textContent: updateCount ? "⬆ " + updateCount + " Update Available" + (updateCount === 1 ? "" : "s") : "✓ Up to date",
-                style: "font-size:11px;font-weight:bold;color:" + (updateCount ? "#ffb84d" : "#8bcf91") +
-                    ";padding:3px 7px;border:1px solid " + (updateCount ? "#9a6b2e" : "#416b48") +
-                    ";border-radius:10px;background:" + (updateCount ? "#382b1b" : "#1f3022") + ";"
-            }));
+            versionBadge.textContent = updateCount
+                ? "⬆ " + updateCount + " Update Available" + (updateCount === 1 ? "" : "s")
+                : "✓ Up to date";
+            versionBadge.style.color = updateCount ? "#ffb84d" : "#8bcf91";
+            versionBadge.style.borderColor = updateCount ? "#9a6b2e" : "#416b48";
+            versionBadge.style.background = updateCount ? "#382b1b" : "#1f3022";
 
             summary.textContent =
                 "Manifest: " + (manifest.Version || "unknown") +
@@ -133,7 +139,8 @@ class AssetVersionsUI extends Framework.BaseSettings {
                 " | Current: " + current +
                 " | Updates: " + outdated +
                 " | Missing: " + missing +
-                " | ForceLoad: " + (manifest.ForceLoad === true ? "true" : "false");
+                " | ForceLoad: " + (manifest.ForceLoad === true ? "true" : "false") +
+                " | Checked: " + new Date(manifest.CheckedAt || Date.now()).toLocaleString();
 
             list.replaceChildren();
             const header = this.element("div", {
@@ -184,7 +191,8 @@ class AssetVersionsUI extends Framework.BaseSettings {
                 const report = await Framework.getAssetVersionReport();
                 await draw(report);
                 status.style.color = "#8bcf91";
-                status.textContent = "Last checked: " + new Date().toLocaleString();
+                status.textContent = "Last checked: " + new Date(report.CheckedAt || Date.now()).toLocaleString() +
+                    " · Server manifest fetched successfully.";
             } catch (error) {
                 status.style.color = "#ff9999";
                 status.textContent = "Version check failed: " + error.message;

@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.8";
+    const VERSION = "1.0.9";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -116,34 +116,51 @@
             await gm.set(key, JSON.stringify(value));
         }
 
-        async loadManifest() {
-            let source = null;
+        async fetchManifestFromServer() {
+            const source = await this.request(
+                MANIFEST_URL + "?_aih=" + Date.now(),
+                REQUEST_TIMEOUT,
+                {
+                    "Cache-Control": "no-cache, no-store, max-age=0",
+                    "Pragma": "no-cache",
+                    "Expires": "0"
+                }
+            );
+            const manifest = JSON.parse(source);
 
+            // Validate the remote manifest without replacing the active runtime
+            // asset definitions. A settings check must not change loaded assets.
+            const previous = {
+                assetDefinitions: this.assetDefinitions,
+                componentAssetIds: this.componentAssetIds,
+                moduleEntryAssetIds: this.moduleEntryAssetIds
+            };
+            this.assetDefinitions = new Map();
+            this.componentAssetIds = new Map();
+            this.moduleEntryAssetIds = new Map();
             try {
-                source = await this.request(
-                    MANIFEST_URL + "?_aih=" + Date.now(),
-                    REQUEST_TIMEOUT,
-                    {
-                        "Cache-Control": "no-cache, no-store",
-                        "Pragma": "no-cache",
-                        "Expires": "0"
-                    }
-                );
+                this.validateManifest(manifest);
+            } finally {
+                this.assetDefinitions = previous.assetDefinitions;
+                this.componentAssetIds = previous.componentAssetIds;
+                this.moduleEntryAssetIds = previous.moduleEntryAssetIds;
+            }
+
+            await this.writeCache(MANIFEST_CACHE_KEY, {
+                content: source,
+                savedAt: Date.now()
+            });
+            return manifest;
+        }
+
+        async loadManifest() {
+            try {
+                return await this.fetchManifestFromServer();
             } catch (error) {
                 console.warn(
                     "[AIH AssetManager] Manifest download failed; trying last known manifest.",
                     error
                 );
-            }
-
-            if (source !== null) {
-                const manifest = JSON.parse(source);
-                this.validateManifest(manifest);
-                await this.writeCache(MANIFEST_CACHE_KEY, {
-                    content: source,
-                    savedAt: Date.now()
-                });
-                return manifest;
             }
 
             const cached = await this.readCache(MANIFEST_CACHE_KEY);
@@ -548,7 +565,12 @@
 
         async getVersionReport() {
             if (!this.manifest) throw new Error("AssetManager manifest is unavailable.");
-            const assets = await Promise.all(this.manifest.Assets.map(async asset => {
+
+            // Always compare against a freshly fetched server manifest. Do not
+            // silently fall back to the GM manifest cache during an explicit check.
+            const serverManifest = await this.fetchManifestFromServer();
+            const checkedAt = Date.now();
+            const assets = await Promise.all(serverManifest.Assets.map(async asset => {
                 const cached = await this.readCache(this.getAssetCacheKey(asset.id));
                 return {
                     id: asset.id,
@@ -558,8 +580,9 @@
                 };
             }));
             return {
-                Version: this.manifest.Version,
-                ForceLoad: this.manifest.ForceLoad === true,
+                Version: serverManifest.Version,
+                ForceLoad: serverManifest.ForceLoad === true,
+                CheckedAt: checkedAt,
                 Assets: assets
             };
         }
