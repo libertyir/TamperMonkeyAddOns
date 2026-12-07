@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.102",
+    "Version": "1.1.103",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -105,7 +105,7 @@
         {
             "id": "Core_SiteIntelligence_ResourceRepository",
             "path": "Core/SiteIntelligence/ResourceRepository.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
