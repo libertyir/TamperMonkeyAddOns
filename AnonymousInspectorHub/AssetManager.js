@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.11";
+    const VERSION = "1.0.12";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -100,20 +100,13 @@
             return "text";
         }
 
-        async readCache(key) {
-            try {
-                const value = await gm.get(key, null);
-                if (typeof value === "string") {
-                    return JSON.parse(value);
-                }
-            } catch (error) {
-                console.warn("[AIH AssetManager] Cache read failed:", key, error);
-            }
+        async readCache() {
             return null;
         }
 
-        async writeCache(key, value) {
-            await gm.set(key, JSON.stringify(value));
+        async writeCache() {
+            // Asset content is session-only during the storage isolation test.
+            return true;
         }
 
         async fetchManifestFromServer() {
@@ -449,30 +442,8 @@
         }
 
         async cleanupRemovedAssets() {
-            if (!gm.list || !gm.delete) return;
-
-            const activeKeys = new Set(
-                this.manifest.Assets.map(asset =>
-                    this.getAssetCacheKey(asset.id)
-                )
-            );
-
-            try {
-                const keys = await gm.list();
-                const staleKeys = keys.filter(key =>
-                    key.startsWith(ASSET_CACHE_PREFIX) &&
-                    !activeKeys.has(key)
-                );
-
-                await Promise.all(
-                    staleKeys.map(key => gm.delete(key))
-                );
-            } catch (error) {
-                console.warn(
-                    "[AIH AssetManager] Removed-asset cleanup failed:",
-                    error
-                );
-            }
+            // No persistent asset cache is used in volatile-storage mode.
+            return true;
         }
 
         async loadAssets() {
@@ -522,7 +493,7 @@
             if (this.initializePromise) return this.initializePromise;
 
             this.initializePromise = (async () => {
-                if (!gm.get || !gm.set || !gm.request) {
+                if (!gm.request) {
                     throw new Error(
                         "AssetManager requires GM_getValue, GM_setValue and GM_xmlhttpRequest."
                     );

@@ -78,22 +78,14 @@
             // --------------------------------------------------
 
             kernel.cryptoManager =
-                new root.AnonymousInspectorCryptoManager({
-                    storageKey: kernel.cryptoKey,
-                    getValue: GM.getValue,
-                    setValue: GM.setValue
-                });
+                new root.AnonymousInspectorCryptoManager();
 
             // --------------------------------------------------
             // SITE MANAGER
             // --------------------------------------------------
 
             kernel.siteManager =
-                new root.AnonymousInspectorSiteManager({
-                    storageKey: kernel.sitesConfigKey,
-                    getValue: GM.getValue,
-                    setValue: GM.setValue
-                });
+                new root.AnonymousInspectorSiteManager();
 
             // --------------------------------------------------
             // --------------------------------------------------

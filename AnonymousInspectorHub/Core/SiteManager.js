@@ -6,8 +6,9 @@
         constructor(options = {}) {
             this.storageKey = options.storageKey || "aih_sites_config";
 
-            this.getValue = options.getValue;
-            this.setValue = options.setValue;
+            // Site rules are session-only during the storage isolation test.
+            this.getValue = null;
+            this.setValue = null;
 
             this.sites = [];
             this.initialized = false;
@@ -80,20 +81,7 @@
         // --------------------------------------------------
 
         initialize() {
-            if (typeof this.getValue !== "function") {
-                throw new Error(
-                    "Site configuration storage is unavailable."
-                );
-            }
-
-            const saved = this.getValue(
-                this.storageKey,
-                []
-            );
-
-            this.sites = Array.isArray(saved)
-                ? saved.filter(site => this.validateSite(site))
-                : [];
+            this.sites = [];
 
             this.initialized = true;
 
@@ -126,19 +114,8 @@
                 );
             }
 
-            if (typeof this.setValue !== "function") {
-                throw new Error(
-                    "Site configuration storage is unavailable."
-                );
-            }
-
             const normalized = sites.map(site =>
                 this.normalizeSite(site)
-            );
-
-            this.setValue(
-                this.storageKey,
-                normalized
             );
 
             this.sites = normalized;

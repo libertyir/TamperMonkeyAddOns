@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.125",
+    "Version": "1.1.126",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -51,7 +51,7 @@
                 {
                     "id": "Core_CryptoManager",
                     "path": "Core/CryptoManager.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": true
                 },
@@ -100,7 +100,7 @@
                 {
                     "id": "Core_ServiceFactory",
                     "path": "Core/ServiceFactory.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": true
                 },
@@ -128,7 +128,7 @@
                 {
                     "id": "Core_SiteManager",
                     "path": "Core/SiteManager.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": true
                 },

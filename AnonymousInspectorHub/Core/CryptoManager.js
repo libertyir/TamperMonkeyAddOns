@@ -7,8 +7,8 @@
             this.storageKey =
                 options.storageKey || "aih_encryption_key";
 
-            this.getValue = options.getValue;
-            this.setValue = options.setValue;
+            this.getValue = null;
+            this.setValue = null;
 
             this.key = null;
             this.iv = new Uint8Array(16);
@@ -135,45 +135,8 @@
         }
 
         async initializeKey() {
-            if (typeof this.getValue !== "function") {
-                throw new Error(
-                    "Encryption key storage is unavailable: GM_getValue."
-                );
-            }
-
-            if (typeof this.setValue !== "function") {
-                throw new Error(
-                    "Encryption key storage is unavailable: GM_setValue."
-                );
-            }
-
-            const savedKey = await this.getValue(
-                this.storageKey,
-                null
-            );
-
-            if (savedKey !== null && savedKey !== undefined) {
-                if (
-                    typeof savedKey !== "string" ||
-                    !/^[0-9a-fA-F]{32}$/.test(savedKey)
-                ) {
-                    throw new Error(
-                        "Stored encryption key is invalid."
-                    );
-                }
-
-                this.key = this.fromHex(savedKey);
-                return;
-            }
-
-            const newKey = this.generateKey();
-
-            await this.setValue(
-                this.storageKey,
-                newKey
-            );
-
-            this.key = this.fromHex(newKey);
+            // Encryption key exists only for this browser session.
+            this.key = this.fromHex(this.generateKey());
         }
 
         fromHex(value) {
