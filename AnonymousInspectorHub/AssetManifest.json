@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.111",
+    "Version": "1.1.112",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -150,85 +150,6 @@
             "version": "1.0.1",
             "type": "javascript",
             "required": true
-        },
-        {
-            "id": "Settings_Manifest",
-            "path": "Settings/manifest.json",
-            "version": "1.0.0",
-            "type": "json",
-            "required": true
-        },
-        {
-            "id": "Settings_AssetVersionsUI",
-            "path": "Settings/AssetVersionsUI.js",
-            "version": "1.0.7",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_CloudStorageUI",
-            "path": "Settings/CloudStorageUI.js",
-            "version": "1.0.3",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_DataManagerUI",
-            "path": "Settings/DataManagerUI.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_GeneralUI",
-            "path": "Settings/GeneralUI.js",
-            "version": "1.0.3",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_ModulesUI",
-            "path": "Settings/ModulesUI.js",
-            "version": "1.0.4",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_RequestLogsUI",
-            "path": "Settings/RequestLogsUI.js",
-            "version": "1.0.1",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_SitesUI",
-            "path": "Settings/SitesUI.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_StorageUI",
-            "path": "Settings/StorageUI.js",
-            "version": "1.0.0",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
-        },
-        {
-            "id": "Settings_WebStructureInspectorUI",
-            "path": "Settings/WebStructureInspectorUI.js",
-            "version": "1.0.3",
-            "type": "javascript",
-            "required": false,
-            "role": "settings"
         },
         {
             "id": "Storage_GMStorageAdapter",
