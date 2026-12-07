@@ -23,7 +23,6 @@
                 "storageManager",
                 "cryptoManager",
                 "siteManager",
-                "siteIntelligenceService",
                 "moduleManager",
                 "uiManager",
                 "settingsManager"
@@ -40,10 +39,6 @@
             app.registerService("storage", kernel.storageManager);
             app.registerService("crypto", kernel.cryptoManager);
             app.registerService("sites", kernel.siteManager);
-            app.registerService(
-                "siteIntelligence",
-                kernel.siteIntelligenceService
-            );
 
             // Modules are destroyed before their dependent services.
             app.registerService("modules", {

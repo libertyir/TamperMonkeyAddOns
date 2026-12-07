@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.104",
+    "Version": "1.1.106",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -14,14 +14,14 @@
         {
             "id": "Core_ApplicationStartup",
             "path": "Core/ApplicationStartup.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_CoreLoader",
             "path": "Core/CoreLoader.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": true
         },
@@ -70,21 +70,21 @@
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.21",
+            "version": "1.0.22",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ServiceFactory",
             "path": "Core/ServiceFactory.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ServiceRegistrar",
             "path": "Core/ServiceRegistrar.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -1529,7 +1529,7 @@
         {
             "id": "Settings_CloudStorageUI",
             "path": "Settings/CloudStorageUI.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false,
             "role": "settings"
@@ -1585,7 +1585,7 @@
         {
             "id": "Settings_WebStructureInspectorUI",
             "path": "Settings/WebStructureInspectorUI.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false,
             "role": "settings"

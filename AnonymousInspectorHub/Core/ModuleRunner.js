@@ -527,6 +527,13 @@
                         status: "running"
                     });
 
+                    if (
+                        (this.kernel.allowedModuleIds || []).length > 0 &&
+                        !this.kernel.websiteGuid
+                    ) {
+                        await this.kernel.siteInitializer.ensureWebsite();
+                    }
+
                     if (!this.kernel.modulesStarted) {
                         await this.kernel.startModules();
                     }

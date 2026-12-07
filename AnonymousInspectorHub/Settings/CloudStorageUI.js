@@ -39,7 +39,8 @@ class CloudStorageUI extends Framework.BaseSettings {
     }
 
     async init() {
-        this.status = await Framework.CloudSync.getStatus();
+        // Do not read sync configuration or the durable sync queue at startup.
+        this.status = null;
         this.available = true;
     }
 
@@ -55,6 +56,16 @@ class CloudStorageUI extends Framework.BaseSettings {
             style: "white-space:pre-wrap;padding:10px;margin-top:16px;border:1px solid #444;border-radius:5px;color:#bbb;font-size:12px;"
         });
         const show = value => { status.textContent = value; };
+        const refreshButton = this.createButton("Refresh Status", async () => {
+            try {
+                this.status = await Framework.CloudSync.getStatus();
+                enabled.checked = Boolean(this.status?.enabled);
+                endpoint.value = this.status?.endpoint || "";
+                show(this.formatStatus(this.status));
+            } catch (error) {
+                show("Unable to load sync status: " + error.message);
+            }
+        });
         const save = async () => {
             const next = await Framework.CloudSync.configure({
                 enabled: enabled.checked,
@@ -100,13 +111,13 @@ class CloudStorageUI extends Framework.BaseSettings {
             this.createField("Enable Sync", "Changes remain queued locally while sync is disabled or offline.", enabled),
             this.createField("Server Base URL", "HTTPS base URL, for example https://your-domain.example/api/v1. AIH uses /health and /ingest.", endpoint),
             this.createField("Bearer Token (optional)", "Stored only in this browser's GM storage. Leave blank to keep the saved token; a new server may be configured without one.", token),
-            saveButton, testButton, syncButton, status
+            refreshButton, saveButton, testButton, syncButton, status
         );
         return container;
     }
 
     formatStatus(status) {
-        if (!status?.ready) return "Sync service is initializing.";
+        if (!status?.ready) return "Sync status has not been loaded. Use Refresh Status to read the saved configuration.";
         return "Enabled: " + status.enabled +
             "\nPending events: " + status.pending +
             "\nClient ID: " + status.clientId +

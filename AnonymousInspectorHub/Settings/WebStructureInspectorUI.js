@@ -27,48 +27,38 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
             sensitiveDetection: "both"
         };
         this.sensitivePaths = this.constructorDefaults();
+        this.settingsLoaded = false;
+        this.settingsLoadPromise = null;
     }
 
     async init() {
-        const saved = await Framework.Storage.getMetadata(
-            "web-structure-settings:" + location.origin
-        );
+        this.available = true;
+    }
 
-        if (saved && typeof saved === "object") {
-            this.settings = {
-                ...this.settings,
-                ...saved
-            };
-        }
+    async loadSettings() {
+        if (this.settingsLoaded) return;
+        if (this.settingsLoadPromise) return this.settingsLoadPromise;
 
-        const globalPaths = await Framework.Storage.getMetadata("web-structure-sensitive-paths");
-        if (Array.isArray(globalPaths)) this.sensitivePaths = this.normalizePaths(globalPaths);
+        this.settingsLoadPromise = (async () => {
+            const saved = await Framework.Storage.getMetadata(
+                "web-structure-settings:" + location.origin
+            );
+            if (saved && typeof saved === "object") {
+                this.settings = { ...this.settings, ...saved };
+            }
 
-        this.settings.sensitiveScope =
-            ["current", "root", "both"].includes(
-                this.settings.sensitiveScope
-            )
-                ? this.settings.sensitiveScope
-                : "both";
+            const globalPaths = await Framework.Storage.getMetadata("web-structure-sensitive-paths");
+            if (Array.isArray(globalPaths)) this.sensitivePaths = this.normalizePaths(globalPaths);
 
-        this.settings.sensitivePathScope =
-            ["root", "current", "both"].includes(this.settings.sensitivePathScope)
-                ? this.settings.sensitivePathScope
-                : "both";
+            this.settings.sensitiveScope = ["current", "root", "both"].includes(this.settings.sensitiveScope) ? this.settings.sensitiveScope : "both";
+            this.settings.sensitivePathScope = ["root", "current", "both"].includes(this.settings.sensitivePathScope) ? this.settings.sensitivePathScope : "both";
+            this.settings.grabberScope = ["same-origin", "subdomain"].includes(this.settings.grabberScope) ? this.settings.grabberScope : "same-origin";
+            this.settings.sensitiveDetection = ["extension-name", "content", "both"].includes(this.settings.sensitiveDetection) ? this.settings.sensitiveDetection : "both";
+            this.settingsLoaded = true;
+        })();
 
-        this.settings.grabberScope =
-            ["same-origin", "subdomain"].includes(
-                this.settings.grabberScope
-            )
-                ? this.settings.grabberScope
-                : "same-origin";
-
-        this.settings.sensitiveDetection =
-            ["extension-name", "content", "both"].includes(
-                this.settings.sensitiveDetection
-            )
-                ? this.settings.sensitiveDetection
-                : "both";
+        try { await this.settingsLoadPromise; }
+        finally { this.settingsLoadPromise = null; }
     }
 
     constructorDefaults() {
@@ -269,6 +259,23 @@ class WebStructureInspectorUI extends Framework.BaseSettings {
                 color:inherit;
                 cursor:pointer;
             `
+        });
+
+        const controls = [sensitiveScope, sensitivePathScope, grabberScope, sensitiveDetection, pathsEditor, pathsFile, saveButton];
+        controls.forEach(control => { control.disabled = true; });
+        status.textContent = "Loading saved settings...";
+
+        this.loadSettings().then(() => {
+            sensitiveScope.value = this.settings.sensitiveScope;
+            sensitivePathScope.value = this.settings.sensitivePathScope;
+            grabberScope.value = this.settings.grabberScope;
+            sensitiveDetection.value = this.settings.sensitiveDetection;
+            pathsEditor.value = this.sensitivePaths.join("\n");
+            controls.forEach(control => { control.disabled = false; });
+            status.textContent = "";
+        }).catch(error => {
+            status.style.color = "#e77";
+            status.textContent = "Unable to load settings: " + error.message;
         });
 
         saveButton.addEventListener("click", async () => {

@@ -27,13 +27,6 @@
                 "Core_SiteManager",
                 "Core_CryptoManager",
                 "Core_StorageManager",
-                "Core_RestSyncAdapter",
-                "Core_SyncManager",
-                "Core_SiteIntelligence_ResourceRepository",
-                "Core_SiteIntelligence_ResourceScanner",
-                "Core_SiteIntelligence_SiteStructureManager",
-                "Core_SiteIntelligence_SiteIntelligenceService",
-                "Core_SiteIntelligence_SiteIntelligenceDialog",
                 "Storage_StorageAdapter",
                 "Core_UIManager"
             ];
@@ -56,16 +49,9 @@
                 "AnonymousInspectorSiteManager",
                 "AnonymousInspectorCryptoManager",
                 "AnonymousInspectorStorageManager",
-                "AnonymousInspectorRestSyncAdapter",
-                "AnonymousInspectorSyncManager",
                 "AnonymousInspectorStorageAdapter",
                 adapter.className,
-                "AnonymousInspectorUIManager",
-                "AnonymousInspectorResourceRepository",
-                "AnonymousInspectorResourceScanner",
-                "AnonymousInspectorSiteStructureManager",
-                "AnonymousInspectorSiteIntelligenceService",
-                "AnonymousInspectorSiteIntelligenceDialog"
+                "AnonymousInspectorUIManager"
             ];
         }
 

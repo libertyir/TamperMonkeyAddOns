@@ -96,20 +96,98 @@
                 });
 
             // --------------------------------------------------
-            // SITE INTELLIGENCE
+            // LAZY CORE SERVICES
             // --------------------------------------------------
 
-            kernel.siteIntelligenceService =
-                new root.AnonymousInspectorSiteIntelligenceService({
+            const loadCoreComponent = (assetId, globalName) => {
+                if (typeof root[globalName] === "function") return root[globalName];
+                const source = kernel.assetManager.getTextById(assetId);
+                if (typeof source !== "string" || !source.trim()) {
+                    throw new Error("Core asset is not cached: " + assetId);
+                }
+                new Function(source + "\n//# sourceURL=asset://" + assetId)();
+                if (typeof root[globalName] !== "function") {
+                    throw new Error("Core component was not registered: " + globalName);
+                }
+                return root[globalName];
+            };
+
+            kernel.siteIntelligenceServiceInstance = null;
+            kernel.ensureSiteIntelligenceService = () => {
+                if (kernel.siteIntelligenceServiceInstance) return kernel.siteIntelligenceServiceInstance;
+
+                loadCoreComponent("Core_SiteIntelligence_ResourceRepository", "AnonymousInspectorResourceRepository");
+                loadCoreComponent("Core_SiteIntelligence_ResourceScanner", "AnonymousInspectorResourceScanner");
+                loadCoreComponent("Core_SiteIntelligence_SiteStructureManager", "AnonymousInspectorSiteStructureManager");
+                loadCoreComponent("Core_SiteIntelligence_SiteIntelligenceDialog", "AnonymousInspectorSiteIntelligenceDialog");
+                const ServiceClass = loadCoreComponent(
+                    "Core_SiteIntelligence_SiteIntelligenceService",
+                    "AnonymousInspectorSiteIntelligenceService"
+                );
+
+                kernel.siteIntelligenceServiceInstance = new ServiceClass({
                     storage: kernel.storageManager,
                     gm: GM.api,
-
                     getModuleScanPolicy: (id, ModuleClass) =>
-                        kernel.frameworkFactory.getModuleScanPolicy(
-                            id,
-                            ModuleClass
-                        )
+                        kernel.frameworkFactory.getModuleScanPolicy(id, ModuleClass)
                 });
+                return kernel.siteIntelligenceServiceInstance;
+            };
+
+            kernel.initializeSiteIntelligenceService = async () => {
+                const service = kernel.ensureSiteIntelligenceService();
+                await service.initialize();
+                return service;
+            };
+
+            kernel.siteIntelligenceService = new Proxy({}, {
+                get: (_target, property) => {
+                    if (property === "getStatus") {
+                        return () => kernel.siteIntelligenceServiceInstance
+                            ? kernel.siteIntelligenceServiceInstance.getStatus()
+                            : { initialized: false, destroyed: false, active: false };
+                    }
+                    if (property === "getResourceReference") {
+                        return url => {
+                            const service = kernel.siteIntelligenceServiceInstance;
+                            return service?.initialized ? service.getResourceReference(url) : null;
+                        };
+                    }
+                    if (property === "getAllResourceReferences") {
+                        return () => {
+                            const service = kernel.siteIntelligenceServiceInstance;
+                            return service?.initialized ? service.getAllResourceReferences() : [];
+                        };
+                    }
+                    if (property === "on" || property === "off") {
+                        return (...args) => kernel.ensureSiteIntelligenceService()[property](...args);
+                    }
+                    return (...args) =>
+                        kernel.initializeSiteIntelligenceService().then(service => {
+                            const method = service[property];
+                            if (typeof method !== "function") {
+                                throw new Error("Unknown SiteIntelligence method: " + String(property));
+                            }
+                            return method.apply(service, args);
+                        });
+                }
+            });
+
+            kernel.syncManager = null;
+            kernel.syncManagerReady = null;
+            kernel.ensureSyncManager = async () => {
+                if (!kernel.syncManager) {
+                    loadCoreComponent("Core_RestSyncAdapter", "AnonymousInspectorRestSyncAdapter");
+                    const SyncManagerClass = loadCoreComponent("Core_SyncManager", "AnonymousInspectorSyncManager");
+                    kernel.syncManager = new SyncManagerClass({
+                        storage: kernel.Framework.Storage,
+                        gm: GM.api
+                    });
+                }
+                if (!kernel.syncManagerReady) kernel.syncManagerReady = kernel.syncManager.initialize();
+                await kernel.syncManagerReady;
+                return kernel.syncManager;
+            };
 
             // --------------------------------------------------
             // FRAMEWORK
@@ -331,22 +409,14 @@
                 storageGetStatus: () =>
                     kernel.storageManager.getStatus(),
 
-                cloudSyncGetStatus: async () => {
-                    await kernel.syncManagerReady;
-                    return kernel.syncManager.getStatus();
-                },
-                cloudSyncConfigure: async config => {
-                    await kernel.syncManagerReady;
-                    return kernel.syncManager.configure(config);
-                },
-                cloudSyncTestConnection: async () => {
-                    await kernel.syncManagerReady;
-                    return kernel.syncManager.testConnection();
-                },
-                cloudSyncRun: async () => {
-                    await kernel.syncManagerReady;
-                    return kernel.syncManager.flush();
-                },
+                cloudSyncGetStatus: async () =>
+                    (await kernel.ensureSyncManager()).getStatus(),
+                cloudSyncConfigure: async config =>
+                    (await kernel.ensureSyncManager()).configure(config),
+                cloudSyncTestConnection: async () =>
+                    (await kernel.ensureSyncManager()).testConnection(),
+                cloudSyncRun: async () =>
+                    (await kernel.ensureSyncManager()).flush(),
 
                 // CONFIGURATION
 
@@ -532,14 +602,8 @@
             // LOCAL-FIRST CLOUD SYNC
             // --------------------------------------------------
 
-            kernel.syncManager = new root.AnonymousInspectorSyncManager({
-                storage: kernel.Framework.Storage,
-                gm: GM.api
-            });
-            kernel.syncManagerReady = kernel.syncManager.initialize().catch(error => {
-                console.error("[Anonymous Inspector] Sync initialization failed; local storage remains available:", error);
-                return null;
-            });
+            kernel.syncManager = null;
+            kernel.syncManagerReady = null;
 
             // --------------------------------------------------
             // MODULE MANAGER

@@ -30,7 +30,6 @@
                 await kernel.loadBootstrap();
 
                 kernel.createServices();
-                if (kernel.syncManagerReady) await kernel.syncManagerReady;
                 kernel.registerApplicationServices();
 
                 const hostname = window.location.hostname;
@@ -72,7 +71,7 @@
                             loaded: kernel.moduleManager.getActiveIds(),
                             settings: kernel.settingsManager.getActiveIds(),
                             hostname,
-                            websiteGuid: website.guid,
+                            websiteGuid: website?.guid || null,
                             allowedModules
                         }
                     );
