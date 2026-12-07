@@ -9,12 +9,13 @@
             defaultTTL: "7d"
         };
 
+        // Manifest asset IDs are the only dependency identifiers.
         static dependencies = [
-            "WebStructureInspector.ResourceStore.js",
-            "WebStructureInspector.ResourceAnalyzer.js",
-            "WebStructureInspector.Collector.js",
-            "WebStructureInspector.DirectoryScanner.js",
-            "WebStructureInspector.SensitiveScanner.js"
+            "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceStore",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceAnalyzer",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.Collector",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.DirectoryScanner",
+            "Modules_WebStructureInspectorModule_WebStructureInspector.SensitiveScanner"
         ];
 
         constructor() {
@@ -30,7 +31,7 @@
         async loadDependencies() {
             const namespace = globalThis.AnonymousInspectorWebStructure;
 
-            for (const filename of WebStructureInspectorScanner.dependencies) {
+            for (const assetId of WebStructureInspectorScanner.dependencies) {
                 const current = globalThis.AnonymousInspectorWebStructure;
 
                 if (
@@ -44,19 +45,17 @@
                     break;
                 }
 
-                const componentId = String(filename).replace(/\\.js$/i, "");
-                const source = Framework.getAssetText("WebStructureInspectorModule", componentId);
-                const url = "asset://WebStructureInspectorModule::" + componentId;
+                const source = Framework.getAssetTextById(assetId);
 
                 if (typeof source !== "string" || !source.trim()) {
                     throw new Error(
-                        "Unable to load Web Structure component: " + filename
+                        "Unable to load Web Structure dependency asset: " + assetId
                     );
                 }
 
                 new Function(
                     "Framework",
-                    source + "\n//# sourceURL=" + url
+                    source + "\n//# sourceURL=asset://" + assetId
                 )(Framework);
             }
 
