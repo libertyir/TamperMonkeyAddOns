@@ -1,7 +1,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.10";
+    const VERSION = "1.0.11";
     const BASE_URL =
         "https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/";
     const MANIFEST_URL = BASE_URL + "AssetManifest.json";
@@ -176,8 +176,47 @@
         }
 
         validateManifest(manifest) {
-            if (!manifest || !Array.isArray(manifest.Assets)) {
+            if (!manifest || typeof manifest !== "object") {
                 throw new Error("Invalid AssetManifest.json structure.");
+            }
+
+            // Flatten grouped definitions for ID-based lookup while preserving
+            // each group's load and force-load policy on its asset definitions.
+            if (manifest.Groups && typeof manifest.Groups === "object" && !Array.isArray(manifest.Groups)) {
+                const assets = [];
+                for (const [groupId, group] of Object.entries(manifest.Groups)) {
+                    if (!group || typeof group !== "object" || !Array.isArray(group.Assets)) {
+                        throw new Error("Invalid asset group: " + groupId);
+                    }
+                    if (group.enabled !== undefined && typeof group.enabled !== "boolean") {
+                        throw new Error("Invalid enabled flag for asset group: " + groupId);
+                    }
+                    if (group.forceLoad !== undefined && typeof group.forceLoad !== "boolean") {
+                        throw new Error("Invalid forceLoad flag for asset group: " + groupId);
+                    }
+                    const groupForceLoad = typeof group.forceLoad === "boolean"
+                        ? group.forceLoad
+                        : manifest.ForceLoad === true;
+                    for (const definition of group.Assets) {
+                        assets.push({
+                            ...definition,
+                            groupId,
+                            groupEnabled: group.enabled !== false,
+                            effectiveForceLoad: groupForceLoad
+                        });
+                    }
+                }
+                manifest.Assets = assets;
+            } else if (Array.isArray(manifest.Assets)) {
+                // Backward compatibility with the previous flat manifest.
+                manifest.Assets = manifest.Assets.map(asset => ({
+                    ...asset,
+                    groupId: asset.groupId || "Default",
+                    groupEnabled: true,
+                    effectiveForceLoad: manifest.ForceLoad === true
+                }));
+            } else {
+                throw new Error("AssetManifest.json must define Groups.");
             }
 
             const paths = new Set();
@@ -437,8 +476,7 @@
         }
 
         async loadAssets() {
-            const assets = this.manifest.Assets;
-            const forceLoad = this.manifest.ForceLoad === true;
+            const assets = this.manifest.Assets.filter(asset => asset.groupEnabled !== false);
             const concurrency = Math.max(
                 1,
                 Math.min(32, Number(this.manifest.MaxConcurrency) || 16)
@@ -455,7 +493,7 @@
 
                     const asset = assets[index];
                     try {
-                        await this.downloadAsset(asset, forceLoad);
+                        await this.downloadAsset(asset, asset.effectiveForceLoad === true);
                     } catch (error) {
                         failures.push({
                             id: asset.id,
@@ -585,6 +623,18 @@
             return {
                 Version: serverManifest.Version,
                 ForceLoad: serverManifest.ForceLoad === true,
+                Groups: Object.fromEntries(
+                    Object.entries(serverManifest.Groups || {}).map(([id, group]) => [
+                        id,
+                        {
+                            enabled: group.enabled !== false,
+                            forceLoad: typeof group.forceLoad === "boolean"
+                                ? group.forceLoad
+                                : serverManifest.ForceLoad === true,
+                            assetCount: group.Assets.length
+                        }
+                    ])
+                ),
                 CheckedAt: checkedAt,
                 Assets: assets
             };
