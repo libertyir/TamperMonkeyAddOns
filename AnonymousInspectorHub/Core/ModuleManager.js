@@ -396,6 +396,19 @@
                 state.error = error.message || String(error);
                 state.completedAt = new Date().toISOString();
                 throw error;
+            } finally {
+                // Scanner results are persisted before this point. Release the
+                // scanner instance and all transient buffers/parsed objects now,
+                // rather than retaining every completed scanner until Stop.
+                // Long-lived monitoring scanners can explicitly opt out.
+                if (
+                    ModuleClass.keepAliveAfterScan !== true &&
+                    instance.keepAliveAfterScan !== true &&
+                    this.scannerInstances.get(id) === state
+                ) {
+                    this.scannerInstances.delete(id);
+                    await this.destroyInstance(instance);
+                }
             }
         }
 

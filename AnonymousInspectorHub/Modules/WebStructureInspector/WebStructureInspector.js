@@ -201,84 +201,7 @@
                     throw new Error("Site Intelligence service is unavailable.");
                 }
 
-                const centralResources = await siteIntelligence.getAllResources();
-
-                if (centralResources.length) {
-                    const rejectedSemanticStatuses = new Set([
-                        "not-found",
-                        "soft-404",
-                        "forbidden",
-                        "soft-403",
-                        "redirect",
-                        "soft-redirect",
-                        "authentication-required",
-                        "invalid-content",
-                        "http-error"
-                    ]);
-
-                    const successfulResources = centralResources.filter(record =>
-                        record.status === "accessible" &&
-                        record.httpStatus === 200 &&
-                        !rejectedSemanticStatuses.has(record.semanticStatus)
-                    );
-
-                    const failedUrls = centralResources
-                        .filter(record => {
-                            const isForbiddenDirectory =
-                                record.httpStatus === 403 &&
-                                (
-                                    record.metadata?.resourceType === "directory" ||
-                                    this.store.get(record.url)?.type === "directory"
-                                );
-
-                            return !isForbiddenDirectory &&
-                                this.isDefinitiveResourceFailure(record);
-                        })
-                        .map(record => record.url);
-
-                    if (failedUrls.length) {
-                        await this.store.removeMany(failedUrls);
-                    }
-
-                    if (successfulResources.length) {
-                        await this.store.upsertMany(
-                            successfulResources.map(record => {
-                                const url = new URL(record.url);
-                                const inferred = this.analyzer.analyze(
-                                    record.url,
-                                    "site-intelligence",
-                                    {
-                                        contentType: record.contentType || null,
-                                        size: record.contentLength || null
-                                    }
-                                );
-
-                                return {
-                                    ...inferred,
-                                    url: record.url,
-                                    path: url.pathname,
-                                    name: url.pathname.split("/").filter(Boolean).pop() || "/",
-                                    // Generic metadata "endpoint" must not mask
-                                    // a concrete type inferred from the URL extension.
-                                    type: record.metadata?.resourceType === "directory"
-                                        ? "directory"
-                                        : inferred?.type && inferred.type !== "endpoint"
-                                            ? inferred.type
-                                            : record.metadata?.resourceType && record.metadata.resourceType !== "endpoint"
-                                                ? record.metadata.resourceType
-                                                : inferred?.type || "endpoint",
-                                    status: "verified",
-                                    sources: record.sources || [],
-                                    tags: record.tags || [],
-                                    contentType: record.contentType || null,
-                                    size: record.contentLength || null,
-                                    httpStatus: record.httpStatus,
-                                    directoryListing: Boolean(record.metadata?.directoryListing)
-                                };
-                            }).filter(Boolean)
-                        );
-                    }
-                }
+                // Core is the single source of truth; do not mirror its records into a module store.
 
                 // Passive collection only. No directory requests are made here.
                 await this.collector.collectCurrentPage();
@@ -335,7 +258,7 @@
             return labels.slice(-(multiLabelSuffixes.has(suffix) ? 3 : 2)).join(".");
         }
 
-        handleApiEndpoint(detail) {
+        async handleApiEndpoint(detail) {
             if (!this.store || !detail) return null;
             try {
                 const raw = detail.url || detail.path;
@@ -350,7 +273,7 @@
                 url.search = "";
                 url.hash = "";
                 const path = url.pathname || "/";
-                const record = this.store.upsert({
+                const record = await this.store.upsert({
                     url: url.href,
                     path,
                     name: path.split("/").filter(Boolean).pop() || "/",

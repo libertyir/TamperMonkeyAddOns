@@ -630,6 +630,27 @@
         // RESOURCE ACCESS
         // --------------------------------------------------
 
+        // Narrow synchronous read facade for consumers that need lightweight projections.
+        getResourceReference(url) {
+            this.ensureInitialized();
+            return this.repository.getReference(url);
+        }
+
+        getAllResourceReferences() {
+            this.ensureInitialized();
+            return this.repository.getAllReferences();
+        }
+
+        async upsertResource(url, updates = {}) {
+            this.ensureInitialized();
+            return this.repository.upsert(url, updates);
+        }
+
+        async removeResource(url) {
+            this.ensureInitialized();
+            return this.repository.remove(url);
+        }
+
         async getResource(url) {
             this.ensureInitialized();
 

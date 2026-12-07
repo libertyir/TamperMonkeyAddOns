@@ -1,343 +1,165 @@
 (function (root) {
     "use strict";
 
-    const ns = root.AnonymousInspectorWebStructure =
-        root.AnonymousInspectorWebStructure || {};
+    const ns = root.AnonymousInspectorWebStructure = root.AnonymousInspectorWebStructure || {};
 
+    // Compatibility facade only. Resource ownership and persistence belong to Core.
     class ResourceStore {
         constructor(Framework, origin) {
             this.Framework = Framework;
             this.origin = new URL(origin).origin;
             this.storageKey = "web-structure-tree:" + this.origin;
-
-            ns.stores = ns.stores || new Map();
-
-            if (!ns.stores.has(this.origin)) {
-                ns.stores.set(this.origin, new Map());
+            this.service = Framework.SiteIntelligence;
+            if (!this.service || typeof this.service.getResourceReference !== "function") {
+                throw new Error("Core Resource service is unavailable.");
             }
-
-            this.records = ns.stores.get(this.origin);
-            this.version = 1;
-            this.maxRecords = 5000;
-            this.saveTimer = null;
-            this.statusPriority = {
-                observed: 1,
-                guessed: 2,
-                verified: 3,
-                confirmed: 4
-            };
         }
 
         normalizeUrl(rawUrl) {
             try {
                 const url = new URL(rawUrl, this.origin);
-
-                if (url.origin !== this.origin) return null;
-                if (!["http:", "https:"].includes(url.protocol)) return null;
-                if (url.username || url.password) return null;
-
-                url.search = "";
+                if (url.origin !== this.origin || !["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
                 url.hash = "";
-
                 return url.href;
-            } catch {
-                return null;
-            }
+            } catch { return null; }
         }
 
-        getKey(url) {
-            const normalized = this.normalizeUrl(url);
-            if (!normalized) return null;
-
-            return new URL(normalized).pathname;
-        }
-
-        normalizeArray(value) {
-            if (!Array.isArray(value)) return [];
-
-            return [...new Set(
-                value.filter(item =>
-                    typeof item === "string" && item.length > 0
-                )
-            )];
-        }
-
-        loadRecord(record) {
-            if (!record || typeof record.url !== "string") return;
-
+        toView(record) {
+            if (!record) return null;
             const url = this.normalizeUrl(record.url);
-            if (!url) return;
-
-            const key = this.getKey(url);
-            if (!key) return;
-
-            const previous = this.records.get(key) || {};
-            const sources = new Set([
-                ...this.normalizeArray(previous.sources),
-                ...this.normalizeArray(record.sources)
-            ]);
-
-            const tags = new Set([
-                ...this.normalizeArray(previous.tags),
-                ...this.normalizeArray(record.tags)
-            ]);
-
-            const now = new Date().toISOString();
-
-            const normalized = {
-                ...previous,
-                ...record,
+            if (!url) return null;
+            const parsed = new URL(url);
+            const metadata = record.metadata || {};
+            return {
                 url,
-                path: key,
-                sources: [...sources],
-                tags: [...tags],
-                firstSeen: previous.firstSeen || record.firstSeen || now,
-                lastSeen: record.lastSeen || previous.lastSeen || now
+                path: parsed.pathname,
+                name: parsed.pathname.split("/").filter(Boolean).pop() || "/",
+                type: metadata.resourceType || record.resourceType || "endpoint",
+                status: metadata.webStructureStatus || record.status || "observed",
+                httpStatus: record.httpStatus ?? null,
+                contentType: record.contentType || null,
+                size: record.contentLength ?? null,
+                contentLength: record.contentLength ?? null,
+                sources: record.sources || [],
+                tags: record.tags || [],
+                firstSeen: record.discoveredAt || null,
+                lastSeen: record.lastSeenAt || null,
+                directoryListing: metadata.directoryListing === true,
+                metadata
             };
-
-            this.records.delete(key);
-            this.records.set(key, normalized);
         }
 
         async load() {
-            // This map is shared by origin; never retain data when no
-            // persisted snapshot exists (especially after Refresh).
-            this.records.clear();
-
-            const saved = await this.Framework.Storage.getMetadata(
-                this.storageKey
-            );
-
-            if (
-                !saved ||
-                saved.version !== this.version ||
-                !Array.isArray(saved.records)
-            ) {
-                return;
+            // One-time, lossless migration from the old WebStructure snapshot.
+            const saved = await this.Framework.Storage.getMetadata(this.storageKey);
+            if (!saved || saved.version !== 1 || saved.origin !== this.origin || !Array.isArray(saved.records)) return;
+            for (const legacy of saved.records) {
+                if (!legacy || typeof legacy.url !== "string") continue;
+                const url = this.normalizeUrl(legacy.url);
+                if (!url) continue;
+                await this.service.upsertResource(url, {
+                    status: legacy.status || "discovered",
+                    httpStatus: legacy.httpStatus ?? null,
+                    contentType: legacy.contentType || null,
+                    contentLength: legacy.contentLength ?? legacy.size ?? null,
+                    sources: legacy.sources || ["web-structure-legacy"],
+                    tags: legacy.tags || [],
+                    metadata: {
+                        ...(legacy.metadata || {}),
+                        ...(legacy.type ? { resourceType: legacy.type } : {}),
+                        ...(legacy.directoryListing ? { directoryListing: true } : {})
+                    }
+                });
             }
-
-            for (const record of saved.records.slice(-this.maxRecords)) {
-                this.loadRecord(record);
-            }
+            // Delete only after every legacy item was accepted by Core.
+            await this.Framework.Storage.deleteMetadata(this.storageKey);
         }
 
-        async save() {
-            if (this.saveTimer) {
-                clearTimeout(this.saveTimer);
-                this.saveTimer = null;
-            }
-            const records = [...this.records.values()];
-
-            await this.Framework.Storage.saveMetadata(
-                this.storageKey,
-                {
-                    version: this.version,
-                    origin: this.origin,
-                    updatedAt: new Date().toISOString(),
-                    records
-                }
-            );
-        }
-
-        scheduleSave() {
-            if (this.saveTimer) return;
-            this.saveTimer = setTimeout(() => {
-                this.saveTimer = null;
-                this.save().catch(error =>
-                    console.error("[WebStructureInspector] Storage error:", error)
-                );
-            }, 200);
-        }
-
-        async upsertMany(items) {
-            if (!Array.isArray(items) || !items.length) return;
-
-            for (const item of items) {
-                this.upsert(item, false);
-            }
-
-            await this.save();
-        }
-
-        upsert(item, persist = true) {
-            if (!item || typeof item.url !== "string") return null;
-
-            const url = this.normalizeUrl(item.url);
-            if (!url) return null;
-
-            const key = this.getKey(url);
-            if (!key) return null;
-
-            const previous = this.records.get(key) || {};
-            const sources = new Set([
-                ...this.normalizeArray(previous.sources),
-                ...this.normalizeArray(item.sources)
-            ]);
-
-            const tags = new Set([
-                ...this.normalizeArray(previous.tags),
-                ...this.normalizeArray(item.tags)
-            ]);
-
-            const previousPriority =
-                this.statusPriority[previous.status] || 0;
-
-            const incomingPriority =
-                this.statusPriority[item.status] || 0;
-
-            // A fresh HTTP validation is authoritative, including failures.
-            // Never let an older "verified" state mask a newer 404/403/redirect.
-            const hasHttpValidation =
-                Number.isInteger(item.httpStatus) &&
-                item.httpStatus > 0;
-
-            const status = hasHttpValidation
-                ? (item.status || previous.status || "observed")
-                : incomingPriority >= previousPriority
-                    ? (item.status || previous.status || "observed")
-                    : previous.status;
-
-            const now = new Date().toISOString();
-
-            const record = {
-                ...previous,
-                ...item,
-                url,
-                path: key,
-                status,
-                sources: [...sources],
-                tags: [...tags],
-                firstSeen: previous.firstSeen || now,
-                lastSeen: now
-            };
-
-            this.records.delete(key);
-            this.records.set(key, record);
-
-            while (this.records.size > this.maxRecords) {
-                const oldestKey = this.records.keys().next().value;
-                this.records.delete(oldestKey);
-            }
-
-            if (persist) {
-                this.scheduleSave();
-            }
-
-            return record;
-        }
-
-        replace(item, persist = true) {
-            if (!item || typeof item.url !== "string") return null;
-
-            const url = this.normalizeUrl(item.url);
-            if (!url) return null;
-
-            const key = this.getKey(url);
-            if (!key) return null;
-
-            const previous = this.records.get(key) || {};
-            const now = new Date().toISOString();
-
-            const record = {
-                ...item,
-                url,
-                path: key,
-                sources: [
-                    ...new Set([
-                        ...this.normalizeArray(previous.sources),
-                        ...this.normalizeArray(item.sources)
-                    ])
-                ],
-                tags: this.normalizeArray(item.tags),
-                firstSeen: previous.firstSeen || item.firstSeen || now,
-                lastSeen: now
-            };
-
-            this.records.delete(key);
-            this.records.set(key, record);
-
-            while (this.records.size > this.maxRecords) {
-                const oldestKey = this.records.keys().next().value;
-                this.records.delete(oldestKey);
-            }
-
-            if (persist) {
-                this.scheduleSave();
-            }
-
-            return record;
-        }
-
-        async replaceMany(items) {
-            if (!Array.isArray(items) || !items.length) return;
-
-            for (const item of items) {
-                this.replace(item, false);
-            }
-
-            await this.save();
+        isVisible(record) {
+            const rejected = new Set(["not-found", "soft-not-found", "access-denied", "soft-access-denied", "forbidden", "soft-403", "redirect", "soft-redirect", "authentication-required", "invalid-content", "http-error"]);
+            const status = record?.metadata?.webStructureStatus || record?.status;
+            const semantic = record?.semanticStatus;
+            const http = Number(record?.httpStatus);
+            return !rejected.has(status) && !rejected.has(semantic) && !(Number.isInteger(http) && http > 0 && http !== 200);
         }
 
         get(url) {
-            const key = this.getKey(url);
-            return key ? this.records.get(key) || null : null;
+            const normalized = this.normalizeUrl(url);
+            if (!normalized) return null;
+            const record = this.service.getResourceReference(normalized);
+            return this.isVisible(record) ? this.toView(record) : null;
         }
 
         getAll() {
-            return [...this.records.values()];
+            return this.service.getAllResourceReferences()
+                .filter(record => {
+                    try { return new URL(record.url).origin === this.origin && this.isVisible(record); } catch { return false; }
+                })
+                .map(record => this.toView(record))
+                .filter(Boolean);
         }
 
         getByPath(path) {
-            return this.records.get(path) || null;
+            const normalized = this.normalizeUrl(new URL(path, this.origin).href);
+            return normalized ? this.get(normalized) : null;
         }
 
         getSensitive() {
-            // The Sensitive Data view is for confirmed findings only.
-            // Filename/type heuristics remain visible as tree metadata, but
-            // must not open a file in the findings viewer without a finding.
-            return this.getAll().filter(record =>
-                (record.tags || []).includes("sensitive-confirmed")
-            );
+            return this.getAll().filter(record => (record.tags || []).includes("sensitive-confirmed"));
         }
 
-        remove(url, persist = true) {
-            const key = this.getKey(url);
-            if (!key || !this.records.has(key)) return false;
+        async upsert(item) {
+            if (!item || typeof item.url !== "string") return null;
+            const url = this.normalizeUrl(item.url);
+            if (!url) return null;
+            const existing = this.service.getResourceReference(url);
+            const updates = {
+                ...(existing ? {} : { status: item.status || "discovered" }),
+                ...(existing?.httpStatus == null && item.httpStatus != null ? { httpStatus: item.httpStatus } : {}),
+                ...(existing?.contentType == null && item.contentType ? { contentType: item.contentType } : {}),
+                ...(existing?.contentLength == null && (item.contentLength != null || item.size != null) ? { contentLength: item.contentLength ?? item.size } : {}),
+                sources: item.sources || [],
+                tags: item.tags || [],
+                metadata: {
+                    ...(item.metadata || {}),
+                    ...(item.type ? { resourceType: item.type } : {}),
+                    ...(item.status ? { webStructureStatus: item.status } : {}),
+                    ...(item.directoryListing ? { directoryListing: true } : {})
+                }
+            };
+            const record = await this.service.upsertResource(url, updates);
+            return this.toView(record);
+        }
 
-            this.records.delete(key);
-
-            if (persist) {
-                this.scheduleSave();
+        async upsertMany(items) {
+            if (!Array.isArray(items) || !items.length) return [];
+            const results = [];
+            for (const item of items) {
+                const result = await this.upsert(item);
+                if (result) results.push(result);
             }
+            return results;
+        }
 
-            return true;
+        async replaceMany(items) {
+            return this.upsertMany(items);
+        }
+
+        async remove() {
+            // Core retains failed responses for diagnostics; hiding them is a view concern.
+            return false;
+        }
+
+        async removeMany() {
+            return 0;
         }
 
         async clear() {
-            this.records.clear();
+            // Clearing a viewer must never erase the Core resource repository.
             await this.Framework.Storage.deleteMetadata(this.storageKey);
             return true;
-        }
-
-        async removeMany(urls) {
-            if (!Array.isArray(urls) || !urls.length) return 0;
-
-            let removed = 0;
-
-            for (const url of urls) {
-                if (this.remove(url, false)) {
-                    removed++;
-                }
-            }
-
-            if (removed > 0) {
-                await this.save();
-            }
-
-            return removed;
         }
     }
 
     ns.ResourceStore = ResourceStore;
-
 })(globalThis);

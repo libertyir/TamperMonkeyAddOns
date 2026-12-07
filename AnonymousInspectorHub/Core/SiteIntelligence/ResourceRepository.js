@@ -24,6 +24,8 @@
             this.initializePromise = null;
             this.writeQueue = Promise.resolve();
             this.pendingWrites = 0;
+            this.indexDirty = false;
+            this.indexSaveTimer = null;
         }
 
         // --------------------------------------------------
@@ -295,25 +297,40 @@
             return this.recordKeyPrefix + encodeURIComponent(url);
         }
 
+        scheduleIndexSave() {
+            this.indexDirty = true;
+            if (this.indexSaveTimer) return;
+            this.indexSaveTimer = setTimeout(() => {
+                this.indexSaveTimer = null;
+                this.flushIndex().catch(error =>
+                    console.error("[ResourceRepository] Index persistence failed:", error)
+                );
+            }, 250);
+        }
+
+        flushIndex() {
+            if (this.indexSaveTimer) {
+                clearTimeout(this.indexSaveTimer);
+                this.indexSaveTimer = null;
+            }
+            if (!this.indexDirty) return this.writeQueue;
+            const operation = async () => {
+                if (!this.indexDirty) return;
+                await this.storage.saveMetadata(this.recordIndexKey, [...this.recordIndex]);
+                this.indexDirty = false;
+            };
+            const queued = this.writeQueue.then(operation, operation);
+            this.writeQueue = queued;
+            return queued;
+        }
+
         persist(url) {
             this.ensureInitialized();
             const key = this.normalizeUrl(url);
             const operation = async () => {
                 const record = this.records.get(key);
                 if (!record) return false;
-
-                await this.storage.saveMetadata(
-                    this.getRecordStorageKey(key),
-                    record
-                );
-
-                if (!this.recordIndex.has(key)) {
-                    this.recordIndex.add(key);
-                    await this.storage.saveMetadata(
-                        this.recordIndexKey,
-                        [...this.recordIndex]
-                    );
-                }
+                await this.storage.saveMetadata(this.getRecordStorageKey(key), record);
                 return true;
             };
 
@@ -328,6 +345,20 @@
         // --------------------------------------------------
         // RESOURCE ACCESS
         // --------------------------------------------------
+
+        // Internal-reference reads are exposed only through the repository API.
+        // Consumers must not retain these records in a second store.
+        getReference(url) {
+            this.ensureInitialized();
+            const key = this.normalizeUrl(url);
+            this.validateOrigin(key);
+            return this.records.get(key) || null;
+        }
+
+        getAllReferences() {
+            this.ensureInitialized();
+            return [...this.records.values()];
+        }
 
         async get(url) {
             this.ensureInitialized();
@@ -446,6 +477,10 @@
                 : { ...(existing?.headers || {}) };
 
             this.records.set(normalizedUrl, record);
+            if (!this.recordIndex.has(normalizedUrl)) {
+                this.recordIndex.add(normalizedUrl);
+                this.scheduleIndexSave();
+            }
 
             await this.persist(normalizedUrl);
 
@@ -454,30 +489,24 @@
 
         async remove(url) {
             this.ensureInitialized();
-
             const normalizedUrl = this.normalizeUrl(url);
-
             this.validateOrigin(normalizedUrl);
-
             const removed = this.records.delete(normalizedUrl);
+            if (!removed) return false;
 
-            if (removed) {
-                const operation = async () => {
-                    await this.storage.deleteMetadata(this.getRecordStorageKey(normalizedUrl));
-                    this.recordIndex.delete(normalizedUrl);
-                    await this.storage.saveMetadata(this.recordIndexKey, [...this.recordIndex]);
-                };
-                const queued = this.writeQueue.then(operation, operation);
-                this.writeQueue = queued;
-                await queued;
-            }
-
-            return removed;
+            this.recordIndex.delete(normalizedUrl);
+            this.scheduleIndexSave();
+            const operation = () => this.storage.deleteMetadata(this.getRecordStorageKey(normalizedUrl));
+            const queued = this.writeQueue.then(operation, operation);
+            this.writeQueue = queued;
+            await queued;
+            return true;
         }
 
         async clear() {
             this.ensureInitialized();
 
+            if (this.indexSaveTimer) { clearTimeout(this.indexSaveTimer); this.indexSaveTimer = null; }
             await this.writeQueue;
             const keys = [...this.recordIndex];
             for (let offset = 0; offset < keys.length; offset += 8) {
@@ -487,6 +516,7 @@
             }
             this.records.clear();
             this.recordIndex.clear();
+            this.indexDirty = false;
             await Promise.all([
                 this.storage.deleteMetadata(this.recordIndexKey),
                 this.storage.deleteMetadata(this.storageKey)
@@ -683,6 +713,7 @@
                 return;
             }
 
+            await this.flushIndex();
             await this.writeQueue;
 
             this.records.clear();

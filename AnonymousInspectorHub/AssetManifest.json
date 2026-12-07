@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.97",
+    "Version": "1.1.100",
     "ForceLoad": false,
     "MaxConcurrency": 16,
     "RequestTimeout": 20000,
@@ -63,14 +63,14 @@
         {
             "id": "Core_ModuleManager",
             "path": "Core/ModuleManager.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_ModuleRunner",
             "path": "Core/ModuleRunner.js",
-            "version": "1.0.20",
+            "version": "1.0.21",
             "type": "javascript",
             "required": true
         },
@@ -126,14 +126,14 @@
         {
             "id": "Core_SiteIntelligence_SiteIntelligenceService",
             "path": "Core/SiteIntelligence/SiteIntelligenceService.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": true
         },
         {
             "id": "Core_SiteIntelligence_SiteStructureManager",
             "path": "Core/SiteIntelligence/SiteStructureManager.js",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "type": "javascript",
             "required": true
         },
@@ -1404,7 +1404,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_WebStructureInspector",
             "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",
@@ -1474,7 +1474,7 @@
         {
             "id": "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceStore",
             "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceStore.js",
-            "version": "1.0.0",
+            "version": "1.0.2",
             "type": "javascript",
             "required": false,
             "moduleId": "WebStructureInspectorModule",
@@ -1634,7 +1634,7 @@
         {
             "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Scanner",
             "path": "Modules/SensitiveDataInspector/SensitiveData_Scanner.js",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "type": "javascript",
             "required": false,
             "moduleId": "SensitiveDataInspectorModule",

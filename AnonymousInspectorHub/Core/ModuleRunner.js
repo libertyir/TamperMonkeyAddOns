@@ -18,9 +18,6 @@
             this.scanStatus = "idle";
             this.menuEntries = [];
             this.activeDescriptorIds = [];
-            // Results completed in this session remain eligible for their Viewer
-            // even when the scanner TTL is configured as Every Time.
-            this.freshScannerResults = new Map();
             this.onDynamicMenuChange = () => {
                 this.refreshMenuEntries()
                     .then(() => this.kernel.uiManager?.refreshMenu())
@@ -921,18 +918,6 @@
                         item.id,
                         item.context
                     );
-
-                    if (scanResult && scanResult.available === true) {
-                        const scope = item.context.scope ||
-                            item.context.directoryUrl ||
-                            scanResult.directoryUrl;
-                        if (scope) {
-                            this.freshScannerResults.set(
-                                item.id + "::" + scope,
-                                scanResult
-                            );
-                        }
-                    }
 
                     if (
                         !this.scanPaused &&
