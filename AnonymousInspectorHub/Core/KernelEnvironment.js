@@ -2,26 +2,8 @@
     "use strict";
 
     const STORAGE_ADAPTER_REGISTRY = Object.freeze({
-        volatile: {
-            assetId: "Storage_VolatileStorageAdapter",
-            className: "AnonymousInspectorVolatileStorageAdapter",
-            create: AdapterClass => new AdapterClass()
-        },
-        gm: {
-            assetId: "Storage_GMStorageAdapter",
-            className: "AnonymousInspectorGMStorageAdapter",
-            create: (AdapterClass, kernel) =>
-                new AdapterClass({ gm: kernel.gm })
-        },
-        indexedDB: {
-            assetId: "Storage_IndexedDBAdapter",
-            className: "AnonymousInspectorIndexedDBAdapter",
-            create: AdapterClass =>
-                new AdapterClass({
-                    databaseName: "AnonymousInspectorHub",
-                    databaseVersion: 2
-                })
-        }
+        gm:{assetId:"Storage_GMStorageAdapter",className:"AnonymousInspectorGMStorageAdapter",create:(A,k)=>new A({gm:k.gm})},
+        webapi:{assetId:"Storage_WebAPIStorageAdapter",className:"AnonymousInspectorWebAPIStorageAdapter",create:(A,k)=>new A({gm:k.gm})}
     });
 
     class KernelEnvironment {

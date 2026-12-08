@@ -23,7 +23,7 @@
             });
             this.config = { ...this.defaultConfig };
             this.configuredModuleIds = [];
-            this.storageAdapterName = "volatile";
+            this.storageAdapterName = "gm";
             this.websiteGuid = null;
 
             this.started = false;

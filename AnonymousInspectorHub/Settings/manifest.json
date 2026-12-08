@@ -5,7 +5,7 @@
         "ModulesUI",
         "DataManagerUI",
         "StorageUI",
-        "CloudStorageUI",
+        "WebAPIStorageUI",
         "WebStructureInspectorUI",
         "AssetVersionsUI",
         "RequestLogsUI"

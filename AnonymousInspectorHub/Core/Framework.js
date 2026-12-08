@@ -431,11 +431,9 @@
                 // Status
 
                 getStatus() {
-                    return factory.invoke(
-                        "storageGetStatus",
-                        []
-                    );
-                }
+                    return factory.invoke("storageGetStatus", []);
+                },
+                getGMUsage(){return factory.invoke("storageGetGMUsage",[]);}
             });
         }
 
@@ -571,9 +569,7 @@
             let settings = {};
 
             try {
-                settings = await this.framework.Storage.getMetadata(
-                    "module-settings:" + id
-                ) || {};
+                settings = await this.framework.GM.getValue("aih_module_settings:"+id,{})||{};
             } catch (error) {
                 console.error(
                     "[Anonymous Inspector] Module settings read failed:",
@@ -643,8 +639,8 @@
                 return this.framework;
             }
 
-            const factory = this;
-
+            const factory=this;
+            const createDataCollection=name=>Object.freeze({get:key=>factory.invoke("dataGet",[name,key]),save:(record,key)=>factory.invoke("dataSave",[name,record,key]),upsert:(record,key)=>factory.invoke("dataSave",[name,record,key]),delete:key=>factory.invoke("dataDelete",[name,key]),getAll:()=>factory.invoke("dataGetAll",[name]),query:(filters={})=>factory.invoke("dataQuery",[name,filters])});
             const api = {
                 version: this.version,
 
@@ -842,16 +838,8 @@
                 // Encryption services
                 Crypto: factory.createCryptoAPI(),
 
-                // Storage services
-                Storage: factory.createStorageAPI(),
-
-                // One-way client-to-server backup
-                CloudSync: Object.freeze({
-                    getStatus() { return factory.invoke("cloudSyncGetStatus", []); },
-                    configure(config) { return factory.invoke("cloudSyncConfigure", [config]); },
-                    testConnection() { return factory.invoke("cloudSyncTestConnection", []); },
-                    syncNow() { return factory.invoke("cloudSyncRun", []); }
-                }),
+                Storage:factory.createStorageAPI(),
+                Data:Object.freeze({Sites:createDataCollection("sites"),Resources:createDataCollection("resources"),Scans:createDataCollection("scans"),Findings:createDataCollection("findings"),Modules:createDataCollection("moduleData"),getStatus:()=>factory.invoke("dataGetStatus",[]),testWebAPI:config=>factory.invoke("dataTestWebAPI",[config])}),
 
                 // Site Intelligence owns only the central resource repository.
                 SiteIntelligence: factory.createSiteIntelligenceAPI(),

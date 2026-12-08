@@ -6,9 +6,9 @@
         constructor(options = {}) {
             this.storageKey = options.storageKey || "aih_sites_config";
 
-            // Site rules are session-only during the storage isolation test.
-            this.getValue = null;
-            this.setValue = null;
+            const gm=options.gm||options;
+            this.getValue=typeof gm.getValue==="function"?gm.getValue:null;
+            this.setValue=typeof gm.setValue==="function"?gm.setValue:null;
 
             this.sites = [];
             this.initialized = false;
@@ -80,12 +80,13 @@
         // INITIALIZATION
         // --------------------------------------------------
 
-        initialize() {
-            this.sites = [];
-
-            this.initialized = true;
-
-            return this.getAll();
+        async initialize(){
+            if(!this.getValue)throw new Error("SiteManager requires GM storage for site configuration.");
+            let saved=await this.getValue(this.storageKey,[]);
+            if(typeof saved==="string"){try{saved=JSON.parse(saved);}catch{throw new Error("Stored site configuration is invalid JSON.");}}
+            if(saved===null||saved===undefined)saved=[];
+            if(!Array.isArray(saved))throw new Error("Stored site configuration must be an array.");
+            this.sites=saved.map(site=>this.normalizeSite(site));this.initialized=true;return this.getAll();
         }
 
         ensureInitialized() {
@@ -107,7 +108,7 @@
             }));
         }
 
-        setAll(sites) {
+        async setAll(sites) {
             if (!Array.isArray(sites)) {
                 throw new Error(
                     "Invalid sites configuration."
@@ -118,17 +119,15 @@
                 this.normalizeSite(site)
             );
 
-            this.sites = normalized;
-            this.initialized = true;
-
-            return this.getAll();
+            if(!this.setValue)throw new Error("SiteManager requires GM storage for site configuration.");
+            await this.setValue(this.storageKey,normalized);this.sites=normalized;this.initialized=true;return this.getAll();
         }
 
         // --------------------------------------------------
         // SITE MANAGEMENT
         // --------------------------------------------------
 
-        add(site) {
+        async add(site) {
             this.ensureInitialized();
 
             const normalized = this.normalizeSite(site);
@@ -150,7 +149,7 @@
             ]);
         }
 
-        update(domain, updates) {
+        async update(domain, updates) {
             this.ensureInitialized();
 
             if (
@@ -187,7 +186,7 @@
             return this.setAll(nextSites);
         }
 
-        remove(domain) {
+        async remove(domain) {
             this.ensureInitialized();
 
             const normalizedDomain = this.normalizeDomain(domain);
@@ -200,7 +199,7 @@
                 return false;
             }
 
-            this.setAll(nextSites);
+            await this.setAll(nextSites);
 
             return true;
         }

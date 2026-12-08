@@ -33,12 +33,7 @@
             this.namespace =
                 options.namespace || "aih_storage_v1";
 
-            this.storeNames = [
-                "websites",
-                "results",
-                "metadata",
-                "executions"
-            ];
+            this.storeNames=["websites","results","metadata","executions","sites","resources","scans","findings","moduleData"];
 
             this.keyPrefix =
                 this.namespace + ":";

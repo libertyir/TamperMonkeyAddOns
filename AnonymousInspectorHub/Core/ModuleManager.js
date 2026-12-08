@@ -516,9 +516,7 @@
 
         async getModuleSettings(id) {
             try {
-                return await this.Framework.Storage.getMetadata(
-                    "module-settings:" + id
-                ) || {};
+                return await this.Framework.GM.getValue("aih_module_settings:"+id,{})||{};
             } catch (error) {
                 console.error(
                     "[Anonymous Inspector] Module settings read failed:",
@@ -551,7 +549,7 @@
                 throw new Error("Invalid module TTL.");
             }
 
-            const key = "module-settings:" + id;
+            const key = "aih_module_settings:" + id;
             const current =
                 await this.getModuleSettings(id);
 
@@ -562,10 +560,7 @@
                 updatedAt: new Date().toISOString()
             };
 
-            await this.Framework.Storage.saveMetadata(
-                key,
-                updated
-            );
+            await this.Framework.GM.setValue(key,updated);
 
             return updated;
         }

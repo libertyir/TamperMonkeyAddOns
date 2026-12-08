@@ -14,12 +14,7 @@
 
             this.changeListeners = new Set();
 
-            this.stores = Object.freeze({
-                websites: "websites",
-                results: "results",
-                metadata: "metadata",
-                executions: "executions"
-            });
+            this.stores = Object.freeze({websites:"websites",results:"results",metadata:"metadata",executions:"executions",sites:"sites",resources:"resources",scans:"scans",findings:"findings",moduleData:"moduleData"});
         }
 
         // --------------------------------------------------
@@ -255,7 +250,7 @@
 
             const records = await this.activeAdapter.getAll(store);
             const result = await this.activeAdapter.clear(store);
-            const keyFields = { websites: "guid", results: "resultGuid", executions: "guid" };
+            const keyFields={websites:"guid",results:"resultGuid",executions:"guid",sites:"domain",resources:"url",scans:"guid",findings:"guid",moduleData:"id"};
             const keyField = keyFields[store];
             if (keyField) for (const record of records) {
                 if (record && record[keyField] !== undefined) await this.notifyChange({ operation: "delete", store, key: record[keyField], previous: record });

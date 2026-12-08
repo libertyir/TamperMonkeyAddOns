@@ -36,9 +36,9 @@
                 }
             }
 
-            app.registerService("storage", kernel.storageManager);
-            app.registerService("crypto", kernel.cryptoManager);
-            app.registerService("sites", kernel.siteManager);
+            app.registerService("storage",{initialize:async()=>{const cfg=await kernel.GM.getValue("aih_data_provider_config",{}),provider=cfg&&cfg.provider==="webapi"?"webapi":"gm";kernel.storageManager.selectAdapter(provider);kernel.storageAdapterName=provider;kernel.storageAdapter=kernel.storageManager.getAdapter(provider);await kernel.storageManager.initialize();},destroy:()=>kernel.storageManager.destroy()});
+            app.registerService("crypto",kernel.cryptoManager);
+            app.registerService("sites",kernel.siteManager);
 
             // Modules are destroyed before their dependent services.
             app.registerService("modules", {

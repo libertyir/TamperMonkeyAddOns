@@ -22,8 +22,7 @@ class StorageUI extends Framework.BaseSettings {
             aih_sites_config: "Sites Configuration",
             aih_modules_config: "Modules Configuration",
             aih_encryption_key: "Encryption Key",
-            aih_cloud_config: "Cloud Configuration",
-            aih_cloud_sync_state: "Cloud Sync State"
+            aih_data_provider_config: "Data Provider Configuration"
         };
     }
 
@@ -145,7 +144,9 @@ class StorageUI extends Framework.BaseSettings {
             if (
                 typeof key !== "string" ||
                 !key.startsWith("aih_") ||
-                key.startsWith(this.constructor.GM_STORAGE_PREFIX)
+                key.startsWith(this.constructor.GM_STORAGE_PREFIX) ||
+                key.startsWith("aih_asset_manager_v1:") ||
+                key.startsWith("aih_temp_")
             ) {
                 continue;
             }
@@ -244,9 +245,14 @@ class StorageUI extends Framework.BaseSettings {
             style: "margin-top:15px;padding:12px;border:1px solid #555;border-radius:5px;background:#202020;color:#eee;font-size:13px;"
         });
 
-        const storageList = Framework.createElement("div", {
-            style: "margin-top:15px;"
-        });
+        const usagePanel=Framework.createElement("div",{style:"margin-top:15px;padding:12px;border:1px solid #444;border-radius:6px;background:#202020;"});
+        const usageLabel=Framework.createElement("div",{textContent:"GM Storage Buffer: calculating...",style:"font-size:13px;color:#eee;margin-bottom:8px;"});
+        const usageTrack=Framework.createElement("div",{style:"height:12px;background:#333;border-radius:8px;overflow:hidden;"});
+        const usageFill=Framework.createElement("div",{style:"height:12px;width:0%;background:#16a34a;border-radius:8px;"});
+        usageTrack.appendChild(usageFill);
+        const usageDetails=Framework.createElement("div",{style:"font-size:11px;color:#aaa;margin-top:8px;line-height:1.6;"});
+        usagePanel.append(usageLabel,usageTrack,usageDetails);
+        const storageList=Framework.createElement("div",{style:"margin-top:15px;"});
 
         const showStatus = (message, success = false) => {
             status.style.color = success ? "#8bcf91" : "#ff7777";
@@ -259,11 +265,12 @@ class StorageUI extends Framework.BaseSettings {
             status.textContent = "";
 
             try {
-                const [gmEntries, stores, temporaryEntries] = await Promise.all([
-                    this.readGMEntries(),
-                    this.readStores(),
-                    this.readTemporaryEntries()
-                ]);
+                const [gmEntries,stores,temporaryEntries,gmUsage]=await Promise.all([this.readGMEntries(),this.readStores(),this.readTemporaryEntries(),Framework.Storage.getGMUsage()]);
+                const percent=Math.min(100,gmUsage.percent||0);
+                usageFill.style.width=percent.toFixed(1)+"%";
+                usageFill.style.background=gmUsage.level==="critical"||gmUsage.level==="high"?"#dc2626":gmUsage.level==="warning"?"#d97706":"#16a34a";
+                usageLabel.textContent="GM Storage Buffer: "+this.formatSize(gmUsage.totalBytes)+" / 50 MB ("+percent.toFixed(1)+"%)";
+                usageDetails.textContent="AssetManager: "+this.formatSize(gmUsage.categories.assetManager.bytes)+" | Base settings: "+this.formatSize(gmUsage.categories.base.bytes)+" | GM operational data: "+this.formatSize(gmUsage.categories.operational.bytes)+" | Estimated usage; 50 MB is an AIH warning threshold, not a browser quota.";
 
                 let totalBytes = 0;
                 let totalEntries = 0;
@@ -403,6 +410,7 @@ class StorageUI extends Framework.BaseSettings {
                 clearTemporaryButton,
                 clearAllButton
             ]),
+            usagePanel,
             summary,
             storageList,
             status

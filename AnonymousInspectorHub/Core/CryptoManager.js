@@ -7,8 +7,9 @@
             this.storageKey =
                 options.storageKey || "aih_encryption_key";
 
-            this.getValue = null;
-            this.setValue = null;
+            const gm=options.gm||options;
+            this.getValue=typeof gm.getValue==="function"?gm.getValue:null;
+            this.setValue=typeof gm.setValue==="function"?gm.setValue:null;
 
             this.key = null;
             this.iv = new Uint8Array(16);
@@ -134,9 +135,11 @@
             }
         }
 
-        async initializeKey() {
-            // Encryption key exists only for this browser session.
-            this.key = this.fromHex(this.generateKey());
+        async initializeKey(){
+            if(!this.getValue||!this.setValue)throw new Error("CryptoManager requires GM storage for its persistent key.");
+            const stored=await this.getValue(this.storageKey,null);
+            if(typeof stored==="string"&&/^[0-9a-fA-F]{32}$/.test(stored)){this.key=this.fromHex(stored);return;}
+            const generated=this.generateKey();await this.setValue(this.storageKey,generated);this.key=this.fromHex(generated);
         }
 
         fromHex(value) {

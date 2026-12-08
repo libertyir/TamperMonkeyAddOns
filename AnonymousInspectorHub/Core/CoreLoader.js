@@ -27,7 +27,10 @@
                 "Core_SiteManager",
                 "Core_CryptoManager",
                 "Core_StorageManager",
+                "Core_DataManager",
                 "Storage_StorageAdapter",
+                "Storage_WebAPIStorageAdapter",
+                "Storage_GMUsageMonitor",
                 "Core_UIManager"
             ];
             const adapter = this.getStorageAdapterDefinition();
@@ -49,7 +52,10 @@
                 "AnonymousInspectorSiteManager",
                 "AnonymousInspectorCryptoManager",
                 "AnonymousInspectorStorageManager",
+                "AnonymousInspectorDataManager",
                 "AnonymousInspectorStorageAdapter",
+                "AnonymousInspectorWebAPIStorageAdapter",
+                "AnonymousInspectorGMUsageMonitor",
                 adapter.className,
                 "AnonymousInspectorUIManager"
             ];

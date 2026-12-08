@@ -44,48 +44,29 @@
             // STORAGE
             // --------------------------------------------------
 
-            const adapterDefinition =
-                kernel.getStorageAdapterDefinition();
-
-            const AdapterClass =
-                root[adapterDefinition.className];
-
-            if (typeof AdapterClass !== "function") {
-                throw new Error(
-                    "Storage adapter class is unavailable: " +
-                    adapterDefinition.className
-                );
-            }
-
-            kernel.storageAdapter =
-                adapterDefinition.create(
-                    AdapterClass,
-                    kernel
-                );
-
-            kernel.storageManager =
-                new root.AnonymousInspectorStorageManager({
-                    defaultAdapter: kernel.storageAdapterName
-                });
-
-            kernel.storageManager.registerAdapter(
-                kernel.storageAdapterName,
-                kernel.storageAdapter
-            );
+            const GMAdapterClass=root.AnonymousInspectorGMStorageAdapter,WebAPIAdapterClass=root.AnonymousInspectorWebAPIStorageAdapter;
+            if(typeof GMAdapterClass!=="function"||typeof WebAPIAdapterClass!=="function")throw new Error("GM and WebAPI storage adapters are required.");
+            kernel.gmStorageAdapter=new GMAdapterClass({gm:kernel.gm});kernel.webAPIStorageAdapter=new WebAPIAdapterClass({gm:kernel.gm});
+            kernel.storageAdapter=kernel.gmStorageAdapter;kernel.storageManager=new root.AnonymousInspectorStorageManager({defaultAdapter:"gm"});
+            kernel.storageManager.registerAdapter("gm",kernel.gmStorageAdapter);kernel.storageManager.registerAdapter("webapi",kernel.webAPIStorageAdapter);
+            if(typeof root.AnonymousInspectorDataManager!=="function")throw new Error("DataManager is unavailable.");
+            kernel.dataManager=new root.AnonymousInspectorDataManager(kernel.storageManager);
+            if(typeof root.AnonymousInspectorGMUsageMonitor!=="function")throw new Error("GMUsageMonitor is unavailable.");
+            kernel.gmUsageMonitor=new root.AnonymousInspectorGMUsageMonitor({gm:kernel.gm});
 
             // --------------------------------------------------
             // CRYPTO
             // --------------------------------------------------
 
             kernel.cryptoManager =
-                new root.AnonymousInspectorCryptoManager();
+                new root.AnonymousInspectorCryptoManager({gm:kernel.gm});
 
             // --------------------------------------------------
             // SITE MANAGER
             // --------------------------------------------------
 
             kernel.siteManager =
-                new root.AnonymousInspectorSiteManager();
+                new root.AnonymousInspectorSiteManager({gm:kernel.gm});
 
             // --------------------------------------------------
             // --------------------------------------------------
@@ -196,21 +177,7 @@
                 }
             };
 
-            kernel.syncManager = null;
-            kernel.syncManagerReady = null;
-            kernel.ensureSyncManager = async () => {
-                if (!kernel.syncManager) {
-                    loadCoreComponent("Core_RestSyncAdapter", "AnonymousInspectorRestSyncAdapter");
-                    const SyncManagerClass = loadCoreComponent("Core_SyncManager", "AnonymousInspectorSyncManager");
-                    kernel.syncManager = new SyncManagerClass({
-                        storage: kernel.Framework.Storage,
-                        gm: GM.api
-                    });
-                }
-                if (!kernel.syncManagerReady) kernel.syncManagerReady = kernel.syncManager.initialize();
-                await kernel.syncManagerReady;
-                return kernel.syncManager;
-            };
+            // Synchronization is intentionally deferred.
 
             // FRAMEWORK
             // --------------------------------------------------
@@ -431,14 +398,11 @@
                 storageGetStatus: () =>
                     kernel.storageManager.getStatus(),
 
-                cloudSyncGetStatus: async () =>
-                    (await kernel.ensureSyncManager()).getStatus(),
-                cloudSyncConfigure: async config =>
-                    (await kernel.ensureSyncManager()).configure(config),
-                cloudSyncTestConnection: async () =>
-                    (await kernel.ensureSyncManager()).testConnection(),
-                cloudSyncRun: async () =>
-                    (await kernel.ensureSyncManager()).flush(),
+                storageGetGMUsage:()=>kernel.gmUsageMonitor.measure(),
+                dataGet:(c,k)=>kernel.dataManager.get(c,k),dataSave:(c,r,k)=>kernel.dataManager.save(c,r,k),
+                dataDelete:(c,k)=>kernel.dataManager.delete(c,k),dataGetAll:c=>kernel.dataManager.getAll(c),
+                dataQuery:(c,f)=>kernel.dataManager.query(c,f),dataGetStatus:()=>kernel.dataManager.getStatus(),
+                dataTestWebAPI:async config=>{const adapter=new root.AnonymousInspectorWebAPIStorageAdapter({gm:kernel.gm});try{await adapter.initialize(config);return await adapter.testConnection();}finally{await adapter.destroy();}},
 
                 // CONFIGURATION
 
@@ -557,12 +521,7 @@
             kernel.Framework =
                 kernel.frameworkFactory.create();
 
-            // --------------------------------------------------
-            // LOCAL-FIRST CLOUD SYNC
-            // --------------------------------------------------
-
-            kernel.syncManager = null;
-            kernel.syncManagerReady = null;
+            // Synchronization is intentionally deferred; no queue is initialized.
 
             // --------------------------------------------------
             // MODULE MANAGER
