@@ -1,19 +1,115 @@
-# Anonymous Inspector Hub WebAPI Contract
+# Anonymous Inspector Hub Local Agent
 
-The WebAPI is the operational-data boundary between AIH and any database host: Local Agent, LAN service, or remote Cloud deployment. Base settings and AssetManager cache always remain in GM.
+The Local Agent exposes the AIH WebAPI for operational data. AIH base settings, module settings, connection settings and AssetManager cache remain in Tampermonkey GM storage regardless of the selected operational-data adapter.
 
-Every request requires `Authorization: Bearer <token>`. Reject missing/invalid tokens, never log tokens, and validate request origins for local deployments.
+## Features
 
-Base URL example: `http://127.0.0.1:8787/api/v1`.
+- Local-first HTTP API with Bearer authentication.
+- SQLite by default; optional MySQL and Microsoft SQL Server drivers.
+- Shared SQLAlchemy storage implementation and schema.
+- Collections: `websites`, `results`, `metadata`, `executions`, `sites`, `resources`, `scans`, `findings`, `moduleData`.
+- No synchronization, replication, or automatic data migration.
 
-- `GET /health` — service health.
-- `GET /database/info` — active database provider and schema version.
-- `GET /stores/{store}` — `{ "items": [{ "key": "record-key", "value": {} }] }`.
-- `GET /stores/{store}/{key}` — `{ "key": "record-key", "value": {} }`; 404 when absent.
-- `PUT /stores/{store}/{key}` — accepts `{ "value": {} }` and upserts.
-- `DELETE /stores/{store}/{key}` — delete one record.
-- `DELETE /stores/{store}` — clear a collection.
+## Requirements
 
-Collections: `websites`, `results`, `metadata`, `executions`, `sites`, `resources`, `scans`, `findings`, `moduleData`.
+- Python 3.10+
+- SQLite: included with Python; no database server required.
+- MySQL: install a MySQL server and the optional PyMySQL driver.
+- SQL Server: install SQL Server and the Microsoft ODBC Driver, then the optional pyodbc driver.
 
-The Agent owns SQL, schema/migrations, parameter binding, transactions and connection management. SQLite, MySQL and SQL Server must implement the same contract. One database per Agent instance initially; no synchronization or replication.
+## Quick start (SQLite)
+
+From this directory:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python run.py
+```
+
+On Linux/macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+python run.py
+```
+
+The Agent binds to `127.0.0.1:8787` by default. On first run it generates a random Bearer token, stores it in `.agent-token`, and prints it once. Keep this file private. Enter the token and endpoint `http://127.0.0.1:8787/api/v1` in AIH WebAPI settings.
+
+The `.env` file is not loaded automatically by Python. Set environment variables in the shell or install `python-dotenv` and load it using your preferred launcher. The sample file documents the supported variable names.
+
+## Database selection
+
+Set `AIH_DATABASE_URL` before starting the Agent.
+
+SQLite:
+
+```text
+sqlite:///./aih-agent.db
+```
+
+MySQL:
+
+```text
+mysql+pymysql://aih_user:URL_ENCODED_PASSWORD@127.0.0.1:3306/aih
+```
+
+Install its driver with `python -m pip install -r requirements-mysql.txt`.
+
+SQL Server:
+
+```text
+mssql+pyodbc://aih_user:URL_ENCODED_PASSWORD@localhost/aih?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
+```
+
+Install its Python driver with `python -m pip install -r requirements-sqlserver.txt` and install the matching Microsoft ODBC Driver separately. For production, configure certificate validation instead of trusting the server certificate.
+
+The Agent creates the `aih_records` table automatically. It stores a collection name, record key, JSON payload and update timestamp. This common schema keeps the WebAPI contract consistent across all three database engines. Database credentials belong in environment variables, not in source control.
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `AIH_AGENT_HOST` | `127.0.0.1` | Bind address; keep loopback for local use |
+| `AIH_AGENT_PORT` | `8787` | HTTP port |
+| `AIH_AGENT_TOKEN` | generated | Optional fixed Bearer token |
+| `AIH_AGENT_TOKEN_FILE` | `.agent-token` | Generated token file |
+| `AIH_AGENT_ALLOWED_ORIGINS` | empty | Comma-separated exact Origin allowlist |
+| `AIH_DATABASE_URL` | SQLite | SQLAlchemy connection URL |
+
+Requests without an Origin header are accepted after Bearer authentication. Requests with an Origin header are rejected unless it exactly matches the configured allowlist. Add the exact browser extension origin only if the browser sends one. Do not use wildcard origins with credentials.
+
+## API
+
+All endpoints require `Authorization: Bearer <token>`.
+
+Base URL: `http://127.0.0.1:8787/api/v1`
+
+- `GET /health`
+- `GET /database/info`
+- `GET /stores/{store}` → `{ "items": [{ "key": "...", "value": {} }] }`
+- `GET /stores/{store}/{key}` → `{ "key": "...", "value": ... }`
+- `PUT /stores/{store}/{key}` with JSON body `{ "value": ... }`
+- `DELETE /stores/{store}/{key}`
+- `DELETE /stores/{store}`
+
+The collection endpoint returns all records because the current AIH adapter contract expects an unpaginated `items` array. Use this Agent with appropriately sized collections until pagination is added to both sides of the WebAPI contract.
+
+## Security notes
+
+- The default bind address is loopback only.
+- Bearer comparisons use constant-time comparison.
+- Tokens are never written to request logs.
+- Origins are checked against an exact allowlist.
+- Do not expose this development HTTP listener to a LAN or the public Internet. Remote deployment requires HTTPS, firewall restrictions, a reverse proxy, and a deliberate authentication/Origin policy.
+- Protect `.agent-token`, `.env`, database files and database credentials.
+- Back up the database file before upgrades or manual edits.
+
+## Current scope
+
+This release implements the Agent API and database adapters. It does not implement synchronization, replication, GM-to-database migration, automatic schema conversion, or a graphical setup wizard.
