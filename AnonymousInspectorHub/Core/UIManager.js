@@ -41,6 +41,9 @@
             this.progressLabel = null;
             this.progressBar = null;
             this.mainButton = null;
+            this.webAPIConnectionState = "unknown";
+            this.webAPIConnectionDetail = null;
+            this.boundStorageConnectionState = this.handleStorageConnectionState.bind(this);
 
             this.panelMode = null;
             this.activeSettingsId = null;
@@ -142,6 +145,44 @@
                         direction: ltr !important;
                         cursor: pointer;
                         box-shadow: 0 3px 12px rgba(0,0,0,.45);
+                    }
+
+                    #aih-button.aih-storage-offline {
+                        background: #7f1d1d !important;
+                        border: 2px solid #ef4444 !important;
+                        color: #fff !important;
+                        box-shadow: 0 0 0 3px rgba(239,68,68,.22), 0 3px 14px rgba(239,68,68,.55);
+                        animation: aih-storage-warning 1.4s ease-in-out infinite;
+                    }
+
+                    #aih-menu.aih-storage-offline {
+                        border: 2px solid #ef4444;
+                        border-radius: 4px;
+                        box-shadow: 0 0 0 2px rgba(239,68,68,.16), 0 5px 20px rgba(0,0,0,.5);
+                    }
+
+                    .aih-storage-warning-banner {
+                        display: flex;
+                        align-items: flex-start;
+                        gap: 9px;
+                        padding: 11px 12px;
+                        background: #5f1717;
+                        border-bottom: 1px solid #ef4444;
+                        color: #fff;
+                        font-size: 12px;
+                        line-height: 1.5;
+                    }
+
+                    .aih-storage-warning-banner strong {
+                        display: block;
+                        margin-bottom: 2px;
+                        color: #fecaca;
+                        font-size: 12px;
+                    }
+
+                    @keyframes aih-storage-warning {
+                        0%, 100% { box-shadow: 0 0 0 2px rgba(239,68,68,.16), 0 3px 12px rgba(239,68,68,.35); }
+                        50% { box-shadow: 0 0 0 5px rgba(239,68,68,.28), 0 3px 18px rgba(239,68,68,.65); }
                     }
 
                     #aih-button.aih-scanning {
@@ -445,6 +486,7 @@
 
             this.injectStyles();
             this.createUI();
+            root.addEventListener("aih:storage-connection-state", this.boundStorageConnectionState);
 
             document.addEventListener(
                 "keydown",
@@ -585,6 +627,19 @@
             if (!this.menu) return;
 
             this.menu.replaceChildren();
+
+            if (this.webAPIConnectionState === "offline") {
+                const warning = this.createElement("div", {
+                    className: "aih-storage-warning-banner"
+                }, [
+                    this.createElement("span", { textContent: "⚠" }),
+                    this.createElement("div", {}, [
+                        this.createElement("strong", { textContent: "WebAPI connection lost" }),
+                        "Operational data cannot currently be read or saved. Check the Agent/API connection."
+                    ])
+                ]);
+                this.menu.appendChild(warning);
+            }
 
             const settingsButton = this.createElement("button", {
                 className: "aih-menu-item",
@@ -943,6 +998,35 @@
         // PROGRESS
         // --------------------------------------------------
 
+        handleStorageConnectionState(event) {
+            const detail = event?.detail || {};
+            if (detail.provider !== "webapi") return;
+
+            this.webAPIConnectionState = detail.state || "unknown";
+            this.webAPIConnectionDetail = detail;
+
+            const offline = this.webAPIConnectionState === "offline";
+            if (this.mainButton) {
+                this.mainButton.classList.toggle("aih-storage-offline", offline);
+                this.mainButton.title = offline
+                    ? "WebAPI connection lost - operational storage unavailable"
+                    : "Anonymous Inspector";
+                this.mainButton.setAttribute(
+                    "aria-label",
+                    offline ? "Warning: WebAPI connection lost" : "Open menu"
+                );
+            }
+
+            if (this.menu) {
+                this.menu.classList.toggle("aih-storage-offline", offline);
+                if (this.menu.style.display === "block") this.refreshMenu();
+            }
+
+            if (!offline && detail.state === "online" && detail.failures === 0) {
+                console.info("[Anonymous Inspector] WebAPI connection is available.");
+            }
+        }
+
         setScanState(state = {}) {
             if (!this.mainButton) {
                 return;
@@ -959,15 +1043,20 @@
                 scanning
             );
 
-            this.mainButton.title = scanning
-                ? "Website scanning in progress"
-                : "Anonymous Inspector";
+            const storageOffline = this.webAPIConnectionState === "offline";
+            this.mainButton.title = storageOffline
+                ? "WebAPI connection lost - operational storage unavailable"
+                : scanning
+                    ? "Website scanning in progress"
+                    : "Anonymous Inspector";
 
             this.mainButton.setAttribute(
                 "aria-label",
-                scanning
-                    ? "Website scanning in progress"
-                    : "Open menu"
+                storageOffline
+                    ? "Warning: WebAPI connection lost"
+                    : scanning
+                        ? "Website scanning in progress"
+                        : "Open menu"
             );
         }
 
@@ -1094,6 +1183,7 @@
                 "click",
                 this.boundDocumentClick
             );
+            root.removeEventListener("aih:storage-connection-state", this.boundStorageConnectionState);
 
             if (this.root) {
                 this.root.remove();
@@ -1117,6 +1207,8 @@
             this.progressLabel = null;
             this.progressBar = null;
             this.mainButton = null;
+            this.webAPIConnectionState = "unknown";
+            this.webAPIConnectionDetail = null;
             this.panelMode = null;
 
             this.initialized = false;

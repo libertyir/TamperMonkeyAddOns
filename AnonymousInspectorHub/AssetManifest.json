@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.127",
+    "Version": "1.1.128",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -142,7 +142,7 @@
                 {
                     "id": "Core_UIManager",
                     "path": "Core/UIManager.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": true
                 },
@@ -208,7 +208,7 @@
                 {
                     "id": "Storage_WebAPIStorageAdapter",
                     "path": "Storage/WebAPIStorageAdapter.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": true
                 },
