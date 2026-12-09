@@ -2,6 +2,11 @@
     "use strict";
 
     class DSStoreProvider extends Framework.BaseProvider {
+        constructor() {
+            super();
+            this.pendingScans = new Map();
+        }
+
         matchesResource(resource) {
             const raw = typeof resource === "string"
                 ? resource
@@ -44,8 +49,11 @@
                 context.resource?.url ||
                 context.resource?.path ||
                 window.location.href;
-
-            const currentDirectory = new URL(".", currentUrl).href;
+            const fileUrl = new URL(
+                context.fileUrl || currentUrl,
+                window.location.href
+            ).href;
+            const currentDirectory = new URL(".", fileUrl).href;
 
             const key = [
                 "module-result",
@@ -56,19 +64,55 @@
             const record = await Framework.Storage.getMetadata(key);
 
             if (
-                !record ||
-                record.moduleId !== "DS_Store_Scanner" ||
-                record.scope !== currentDirectory ||
-                record.schemaVersion !== 1 ||
-                !record.data ||
-                record.data.available === false ||
-                !Array.isArray(record.data.records) ||
-                record.data.directoryUrl !== currentDirectory
+                record &&
+                record.moduleId === "DS_Store_Scanner" &&
+                record.scope === currentDirectory &&
+                record.schemaVersion === 1 &&
+                record.data &&
+                record.data.available !== false &&
+                Array.isArray(record.data.records) &&
+                record.data.directoryUrl === currentDirectory
             ) {
-                return null;
+                return record.data;
             }
 
-            return record.data;
+            // WebStructure can discover a .DS_Store resource without having
+            // run the dedicated DS_Store scanner first. Scan on explicit
+            // Viewer open instead of advertising a Viewer that cannot load.
+            let pending = this.pendingScans.get(currentDirectory);
+            if (!pending) {
+                pending = Framework.Scanners.start(
+                    "DS_Store_Scanner",
+                    {
+                        url: currentUrl,
+                        fileUrl,
+                        directoryUrl: currentDirectory,
+                        force: true
+                    },
+                    "DS_StoreModule"
+                );
+                this.pendingScans.set(currentDirectory, pending);
+            }
+
+            try {
+                const result = await pending;
+                if (
+                    !result ||
+                    result.available === false ||
+                    !Array.isArray(result.records) ||
+                    result.directoryUrl !== currentDirectory
+                ) {
+                    throw new Error(
+                        result?.unavailableReason ||
+                        "The .DS_Store scan did not produce a usable result."
+                    );
+                }
+                return result;
+            } finally {
+                if (this.pendingScans.get(currentDirectory) === pending) {
+                    this.pendingScans.delete(currentDirectory);
+                }
+            }
         }
 
         async getStatus(context = {}) {
