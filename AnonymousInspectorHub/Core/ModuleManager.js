@@ -1177,6 +1177,32 @@
         }
 
         // --------------------------------------------------
+        // WEBSITE CONTEXT
+        // --------------------------------------------------
+
+        async ensureWebsiteRegistered() {
+            if (this.websiteGuid) return this.websiteGuid;
+
+            const storage = this.Framework?.Storage;
+            if (!storage || typeof storage.upsertWebsite !== "function") {
+                throw new Error("Framework website storage is unavailable.");
+            }
+
+            const hostname = root.location?.hostname;
+            if (!hostname) {
+                throw new Error("Current website hostname is unavailable.");
+            }
+
+            const website = await storage.upsertWebsite({ domain: hostname });
+            if (!website?.guid) {
+                throw new Error("Failed to register current website: " + hostname);
+            }
+
+            this.websiteGuid = website.guid;
+            return website.guid;
+        }
+
+        // --------------------------------------------------
         // MODULE INITIALIZATION
         // --------------------------------------------------
 
@@ -1184,6 +1210,8 @@
             this.validateId(id);
 
             const ModuleClass = await this.load(id);
+            await this.ensureWebsiteRegistered();
+
             const scopes = await this.getModuleScopes(
                 id,
                 ModuleClass
