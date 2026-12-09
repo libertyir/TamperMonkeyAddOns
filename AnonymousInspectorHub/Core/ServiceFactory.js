@@ -48,7 +48,7 @@
             if(typeof GMAdapterClass!=="function"||typeof WebAPIAdapterClass!=="function")throw new Error("GM and WebAPI storage adapters are required.");
             kernel.gmStorageAdapter=new GMAdapterClass({gm:kernel.gm});kernel.webAPIStorageAdapter=new WebAPIAdapterClass({gm:kernel.gm});
             kernel.storageAdapter=kernel.gmStorageAdapter;kernel.storageManager=new root.AnonymousInspectorStorageManager({defaultAdapter:"gm"});
-            kernel.storageManager.registerAdapter("gm",kernel.gmStorageAdapter);kernel.storageManager.registerAdapter("webapi",kernel.webAPIStorageAdapter);
+            kernel.storageManager.registerAdapter("gm",kernel.gmStorageAdapter);kernel.storageManager.registerAdapter("webapi",kernel.webAPIStorageAdapter);kernel.storageManager.registerAdapter("websocket",kernel.webSocketStorageAdapter);
             if(typeof root.AnonymousInspectorDataManager!=="function")throw new Error("DataManager is unavailable.");
             kernel.dataManager=new root.AnonymousInspectorDataManager(kernel.storageManager);
             if(typeof root.AnonymousInspectorGMUsageMonitor!=="function")throw new Error("GMUsageMonitor is unavailable.");

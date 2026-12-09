@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.144",
+    "Version": "1.1.145",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -100,14 +100,14 @@
                 {
                     "id": "Core_ServiceFactory",
                     "path": "Core/ServiceFactory.js",
-                    "version": "1.0.6",
+                    "version": "1.0.7",
                     "type": "javascript",
                     "required": true
                 },
                 {
                     "id": "Core_ServiceRegistrar",
                     "path": "Core/ServiceRegistrar.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": true
                 },
@@ -218,6 +218,13 @@
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": true
+                },
+                {
+                    "id": "Storage_WebSocketStorageAdapter",
+                    "path": "Storage/WebSocketStorageAdapter.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": true
                 }
             ]
         },
@@ -248,7 +255,7 @@
                 {
                     "id": "Settings_Manifest",
                     "path": "Settings/manifest.json",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "json",
                     "required": true
                 },
@@ -290,7 +297,7 @@
                 {
                     "id": "Settings_WebAPIStorageUI",
                     "path": "Settings/WebAPIStorageUI.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false
                 }

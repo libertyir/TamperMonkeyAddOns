@@ -36,7 +36,7 @@
                 }
             }
 
-            app.registerService("storage",{initialize:async()=>{const cfg=await kernel.GM.getValue("aih_data_provider_config",{}),provider=cfg&&cfg.provider==="webapi"?"webapi":"gm";kernel.storageManager.selectAdapter(provider);kernel.storageAdapterName=provider;kernel.storageAdapter=kernel.storageManager.getAdapter(provider);await kernel.storageManager.initialize();},destroy:()=>kernel.storageManager.destroy()});
+            app.registerService("storage",{initialize:async()=>{const cfg=await kernel.GM.getValue("aih_data_provider_config",{}),provider=cfg&&["webapi","websocket"].includes(cfg.provider)?cfg.provider:"gm";kernel.storageManager.selectAdapter(provider);kernel.storageAdapterName=provider;kernel.storageAdapter=kernel.storageManager.getAdapter(provider);await kernel.storageManager.initialize();},destroy:()=>kernel.storageManager.destroy()});
             app.registerService("crypto",kernel.cryptoManager);
             app.registerService("sites",kernel.siteManager);
 

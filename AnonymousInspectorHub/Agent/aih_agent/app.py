@@ -142,6 +142,118 @@ def delete_record(store: str, key: str, _: None = Depends(authorized)):
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@app.websocket("/api/v1/ws")
+async def websocket_storage(websocket):
+    import asyncio
+    import hmac
+    from fastapi import WebSocket, WebSocketDisconnect
+    from starlette.concurrency import run_in_threadpool
+
+    # WebSocket handshakes do not use the HTTP middleware, so enforce the
+    # same exact Origin allowlist here before accepting the connection.
+    origin = websocket.headers.get("origin")
+    if origin and settings.allowed_origins and origin not in settings.allowed_origins:
+        await websocket.close(code=1008, reason="Origin is not allowed.")
+        return
+
+    await websocket.accept()
+    try:
+        auth = await asyncio.wait_for(websocket.receive_json(), timeout=10)
+        supplied = auth.get("token", "") if isinstance(auth, dict) and auth.get("type") == "auth" else ""
+        if not isinstance(supplied, str) or not supplied or not hmac.compare_digest(supplied, settings.token):
+            await websocket.send_json({"type": "auth", "success": False, "error": "Invalid Bearer token."})
+            await websocket.close(code=1008, reason="Authentication failed.")
+            return
+        await websocket.send_json({"type": "auth", "success": True, "protocol": 1})
+
+        send_lock = asyncio.Lock()
+        tasks = set()
+
+        async def send(payload):
+            async with send_lock:
+                await websocket.send_json(payload)
+
+        async def execute(operation, payload):
+            if operation == "health":
+                return {"status": "ok", "service": "AIH Local Agent", "version": "1.0.0"}
+            if operation == "database.info":
+                return await run_in_threadpool(database.info)
+            store = payload.get("store")
+            if store not in ALLOWED_STORES:
+                raise ValueError("Unknown data collection.")
+            if operation == "store.get":
+                key = payload.get("key")
+                value = await run_in_threadpool(database.get, store, key)
+                return {"found": value is not None, "value": value}
+            if operation == "store.put":
+                key = payload.get("key")
+                await run_in_threadpool(database.upsert, store, key, payload.get("value"))
+                return {"saved": True}
+            if operation == "store.delete":
+                key = payload.get("key")
+                deleted = await run_in_threadpool(database.delete, store, key)
+                return {"deleted": bool(deleted)}
+            if operation == "store.getAll":
+                items = await run_in_threadpool(database.get_all, store)
+                return {"items": items}
+            if operation == "store.clear":
+                count = await run_in_threadpool(database.clear, store)
+                return {"cleared": True, "count": count}
+            raise ValueError("Unsupported WebSocket operation.")
+
+        async def process(message):
+            request_id = message.get("id")
+            try:
+                operation = message.get("operation")
+                payload = message.get("payload") or {}
+                if not isinstance(payload, dict):
+                    raise ValueError("Request payload must be an object.")
+                if message.get("type") == "batch" or operation == "batch":
+                    operations = payload.get("operations")
+                    if not isinstance(operations, list) or not operations or len(operations) > 100:
+                        raise ValueError("Batch must contain 1–100 operations.")
+                    results = []
+                    for item in operations:
+                        try:
+                            if not isinstance(item, dict):
+                                raise ValueError("Invalid batch operation.")
+                            result = await execute(item.get("operation"), item.get("payload") or {})
+                            results.append({"success": True, "payload": result})
+                        except Exception as exc:
+                            results.append({"success": False, "error": str(exc)[:300]})
+                    result_payload = {"results": results}
+                else:
+                    result_payload = await execute(operation, payload)
+                await send({"type": "response", "id": request_id, "success": True, "payload": result_payload})
+            except Exception as exc:
+                await send({"type": "response", "id": request_id, "success": False, "error": str(exc)[:500]})
+
+        while True:
+            message = await websocket.receive_json()
+            if not isinstance(message, dict):
+                continue
+            if message.get("type") == "ping":
+                await send({"type": "pong", "id": message.get("id")})
+                continue
+            if message.get("type") not in {"request", "batch"} or not isinstance(message.get("id"), str):
+                continue
+            task = asyncio.create_task(process(message))
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+    except asyncio.TimeoutError:
+        try:
+            await websocket.close(code=1008, reason="Authentication timeout.")
+        except Exception:
+            pass
+    except WebSocketDisconnect:
+        pass
+    finally:
+        for task in tuple(locals().get("tasks", ())):
+            task.cancel()
+        if locals().get("tasks"):
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
 @app.delete("/api/v1/stores/{store}", status_code=status.HTTP_204_NO_CONTENT)
 def clear_store(store: str, _: None = Depends(authorized)):
     require_store(store)
