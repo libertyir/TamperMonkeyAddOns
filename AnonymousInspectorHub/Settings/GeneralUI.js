@@ -369,6 +369,24 @@ class GeneralUI extends Framework.BaseSettings {
             config.showInitializationSummary
         );
 
+        const logLevel = Framework.createElement("select", {
+            style: "min-width:180px;padding:8px;border:1px solid #555;border-radius:4px;background:#222;color:#fff;"
+        });
+        for (const option of [
+            { value: "debug", label: "Debug (all logs)" },
+            { value: "info", label: "Info and above" },
+            { value: "warning", label: "Warning and errors" },
+            { value: "error", label: "Errors only" }
+        ]) {
+            const optionElement = Framework.createElement("option", {
+                value: option.value,
+                textContent: option.label
+            });
+            optionElement.value = option.value;
+            logLevel.appendChild(optionElement);
+        }
+        logLevel.value = config.logLevel || "warning";
+
         const saveButton = Framework.createElement("button", {
             type: "button",
             textContent: "Save Settings",
@@ -413,7 +431,8 @@ class GeneralUI extends Framework.BaseSettings {
                 Framework.setConfig({
                     maxConcurrentModules: concurrencyValue,
                     requestTimeout: timeoutValue,
-                    showInitializationSummary: summary.checked
+                    showInitializationSummary: summary.checked,
+                    logLevel: logLevel.value
                 });
 
                 status.style.color = "#8bcf91";
@@ -446,6 +465,12 @@ class GeneralUI extends Framework.BaseSettings {
                 "Show Initialization Summary",
                 "Write the initialization summary to the browser console. Applies on the next page load.",
                 summary
+            ),
+
+            this.createField(
+                "Console Log Level",
+                "Controls browser console output immediately. Debug includes all levels; Error shows errors only. Logs are not stored.",
+                logLevel
             ),
 
             saveButton,

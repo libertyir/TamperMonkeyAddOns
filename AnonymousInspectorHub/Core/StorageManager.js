@@ -229,9 +229,15 @@
             this.validateStore(store);
             this.validateKey(key);
 
-            const previous = await this.activeAdapter.get(store, key);
+            // Read the previous value only when a consumer needs change events.
+            // Without listeners this avoids an unnecessary adapter read per deletion.
+            const previous = this.changeListeners.size
+                ? await this.activeAdapter.get(store, key)
+                : undefined;
             const result = await this.activeAdapter.delete(store, key);
-            await this.notifyChange({ operation: "delete", store, key, previous });
+            if (this.changeListeners.size) {
+                await this.notifyChange({ operation: "delete", store, key, previous });
+            }
             return result;
         }
 
@@ -248,13 +254,49 @@
 
             this.validateStore(store);
 
-            const records = await this.activeAdapter.getAll(store);
+            const listenersActive = this.changeListeners.size > 0;
+            const startedAt = Date.now();
+
+            // Most cleanup operations have no subscribers. Avoid reading and
+            // deserializing the entire store just to discard it immediately.
+            const records = listenersActive
+                ? await this.activeAdapter.getAll(store)
+                : null;
             const result = await this.activeAdapter.clear(store);
-            const keyFields={websites:"guid",results:"resultGuid",executions:"guid",sites:"domain",resources:"url",scans:"guid",findings:"guid",moduleData:"id"};
-            const keyField = keyFields[store];
-            if (keyField) for (const record of records) {
-                if (record && record[keyField] !== undefined) await this.notifyChange({ operation: "delete", store, key: record[keyField], previous: record });
+
+            if (listenersActive) {
+                const keyFields = {
+                    websites: "guid",
+                    results: "resultGuid",
+                    executions: "guid",
+                    sites: "domain",
+                    resources: "url",
+                    scans: "guid",
+                    findings: "guid",
+                    moduleData: "id"
+                };
+                const keyField = keyFields[store];
+                if (keyField) {
+                    for (const record of records || []) {
+                        if (record && record[keyField] !== undefined) {
+                            await this.notifyChange({
+                                operation: "delete",
+                                store,
+                                key: record[keyField],
+                                previous: record
+                            });
+                        }
+                    }
+                }
             }
+
+            console.debug("[AIH Storage] Store clear completed.", {
+                store,
+                adapter: this.activeAdapter.constructor?.name || "unknown",
+                listenersActive,
+                recordsReadForNotifications: records?.length || 0,
+                elapsedMs: Date.now() - startedAt
+            });
             return result;
         }
 

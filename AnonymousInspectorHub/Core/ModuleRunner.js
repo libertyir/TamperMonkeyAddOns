@@ -1099,8 +1099,16 @@
             const manager = kernel.moduleManager;
             const service = kernel.siteIntelligenceServiceInstance;
             const storage = kernel.Framework.Storage;
+            const cleanupStartedAt = Date.now();
+            let phaseStartedAt = Date.now();
             const origin = location.origin;
             const scopeTasks = new Map();
+            const adapterName = kernel.storageAdapterName || "unknown";
+
+            console.info("[AIH Refresh] Website cleanup started.", {
+                origin,
+                adapter: adapterName
+            });
 
             const addScope = (moduleId, scope) => {
                 if (!moduleId || !scope) return;
@@ -1116,6 +1124,11 @@
                     manager.stopScanner(id)
                 )
             );
+            console.info("[AIH Refresh] Scanners stopped.", {
+                elapsedMs: Date.now() - phaseStartedAt,
+                activeScannerCount: manager.scannerInstances.size
+            });
+            phaseStartedAt = Date.now();
 
             // Resolve every descriptor scope once. Scanner and Viewer aliases
             // often point to the same stored result, so deduplicate by ID+scope.
@@ -1123,6 +1136,8 @@
                 const descriptor = manager.getDescriptor(descriptorId);
                 if (!descriptor) continue;
 
+                const descriptorStartedAt = Date.now();
+                const scopesBefore = scopeTasks.size;
                 const components = (descriptor.components || []).filter(
                     component => component.type === "module"
                 );
@@ -1161,9 +1176,24 @@
                         );
                     }
                 }
+
+                console.debug("[AIH Refresh] Descriptor scopes resolved.", {
+                    descriptorId,
+                    componentCount: components.length,
+                    newScopes: scopeTasks.size - scopesBefore,
+                    elapsedMs: Date.now() - descriptorStartedAt
+                });
             }
 
+            console.info("[AIH Refresh] Scope discovery completed.", {
+                elapsedMs: Date.now() - phaseStartedAt,
+                descriptorCount: new Set(kernel.allowedModuleIds || []).size,
+                uniqueScopes: scopeTasks.size
+            });
+
             const clearScope = async ({ moduleId, scope }) => {
+                const scopeStartedAt = Date.now();
+                const lookupStartedAt = Date.now();
                 const moduleKey = [
                     "module-result",
                     moduleId,
@@ -1171,6 +1201,8 @@
                 ].join(":");
                 const scanKey = manager.createScanMetadataKey(moduleId, scope);
                 const scanRecord = await manager.getScanRecord(moduleId, scope);
+                const lookupElapsedMs = Date.now() - lookupStartedAt;
+                const deleteStartedAt = Date.now();
 
                 const deletes = [
                     storage.deleteMetadata(moduleKey),
@@ -1185,6 +1217,16 @@
                 }
 
                 await Promise.all(deletes);
+                console.debug("[AIH Refresh] Scope data deleted.", {
+                    moduleId,
+                    scope,
+                    adapter: adapterName,
+                    lookupElapsedMs,
+                    deleteElapsedMs: Date.now() - deleteStartedAt,
+                    totalElapsedMs: Date.now() - scopeStartedAt,
+                    deleteOperations: deletes.length,
+                    estimatedAdapterRequests: 1 + (deletes.length * 2)
+                });
             };
 
             // Clear independent storage areas concurrently. Scope deletion is
@@ -1198,22 +1240,55 @@
 
             const tasks = [...scopeTasks.values()];
             const batchSize = 12;
+            console.info("[AIH Refresh] Cleanup plan prepared.", {
+                adapter: adapterName,
+                globalTasks: globalClears.length,
+                uniqueScopes: tasks.length,
+                batchSize
+            });
 
             for (let index = 0; index < tasks.length; index += batchSize) {
                 const batch = tasks.slice(index, index + batchSize);
-                await Promise.all([
-                    Promise.all(batch.map(clearScope)),
-                    ...(index === 0 ? [Promise.all(globalClears)] : [])
-                ]);
+                const batchStartedAt = Date.now();
+                const operations = [Promise.all(batch.map(clearScope))];
+
+                if (index === 0) {
+                    const globalStartedAt = Date.now();
+                    operations.push(Promise.all(globalClears).then(result => {
+                        console.info("[AIH Refresh] Global cleanup completed.", {
+                            elapsedMs: Date.now() - globalStartedAt,
+                            taskCount: globalClears.length
+                        });
+                        return result;
+                    }));
+                }
+
+                await Promise.all(operations);
+                console.info("[AIH Refresh] Scope batch completed.", {
+                    batch: Math.floor(index / batchSize) + 1,
+                    batchScopes: batch.length,
+                    completedScopes: Math.min(index + batch.length, tasks.length),
+                    totalScopes: tasks.length,
+                    elapsedMs: Date.now() - batchStartedAt
+                });
             }
 
             if (!tasks.length) {
+                const globalStartedAt = Date.now();
                 await Promise.all(globalClears);
+                console.info("[AIH Refresh] Global cleanup completed.", {
+                    elapsedMs: Date.now() - globalStartedAt,
+                    taskCount: globalClears.length
+                });
             }
 
+            phaseStartedAt = Date.now();
             const webNamespace = globalThis.AnonymousInspectorWebStructure;
             const sharedStore = webNamespace?.stores?.get(origin);
             await sharedStore?.clear?.();
+            console.debug("[AIH Refresh] Shared WebStructure store cleared.", {
+                elapsedMs: Date.now() - phaseStartedAt
+            });
 
             for (const instance of manager.getActiveInstances()) {
                 if (instance?.constructor?.id === "WebStructureInspector") {
@@ -1246,10 +1321,15 @@
             this.failedScanners = 0;
             this.activeScannerId = null;
 
-            return {
+            const cleanupSummary = {
                 origin,
-                moduleScopesCleared: scopeTasks.size
+                adapter: adapterName,
+                moduleScopesCleared: scopeTasks.size,
+                elapsedMs: Date.now() - cleanupStartedAt
             };
+            console.info("[AIH Refresh] Website cleanup completed.", cleanupSummary);
+
+            return cleanupSummary;
         }
 
         getScanStatus() {

@@ -209,27 +209,47 @@ class StorageUI extends Framework.BaseSettings {
     }
 
     async clearAllData() {
+        const startedAt = Date.now();
+        console.info("[AIH Storage] Full application-data cleanup started.");
+
         for (const store of this.constructor.STORES) {
-            await Framework.Storage.clear(store.id);
+            const storeStartedAt = Date.now();
+            const result = await Framework.Storage.clear(store.id);
+            console.info("[AIH Storage] Store cleared.", {
+                store: store.id,
+                elapsedMs: Date.now() - storeStartedAt,
+                result
+            });
         }
 
         const gm = this.getGMStorage();
+        let deletedGMKeys = 0;
         if (gm && typeof gm.listValues === "function") {
             const keys = await gm.listValues();
+            const applicationKeys = keys.filter(
+                key => typeof key === "string" && key.startsWith("aih_")
+            );
 
-            for (const key of keys) {
-                if (
-                    typeof key === "string" &&
-                    key.startsWith("aih_")
-                ) {
-                    await this.deleteGMEntry(key);
-                }
+            console.info("[AIH Storage] Clearing GM application keys.", {
+                totalKeys: applicationKeys.length
+            });
+
+            for (const key of applicationKeys) {
+                await this.deleteGMEntry(key);
+                deletedGMKeys++;
             }
         } else {
-            for (const key of Object.keys(this.constructor.CONFIG_KEYS)) {
+            const keys = Object.keys(this.constructor.CONFIG_KEYS);
+            for (const key of keys) {
                 await this.deleteGMEntry(key);
+                deletedGMKeys++;
             }
         }
+
+        console.info("[AIH Storage] Full application-data cleanup completed.", {
+            elapsedMs: Date.now() - startedAt,
+            deletedGMKeys
+        });
     }
 
     render() {

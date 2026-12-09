@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.134",
+    "Version": "1.1.135",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -65,14 +65,14 @@
                 {
                     "id": "Core_Kernel",
                     "path": "Core/Kernel.js",
-                    "version": "1.0.3",
+                    "version": "1.0.4",
                     "type": "javascript",
                     "required": true
                 },
                 {
                     "id": "Core_KernelConfig",
                     "path": "Core/KernelConfig.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": true
                 },
@@ -93,7 +93,7 @@
                 {
                     "id": "Core_ModuleRunner",
                     "path": "Core/ModuleRunner.js",
-                    "version": "1.0.10",
+                    "version": "1.0.11",
                     "type": "javascript",
                     "required": true
                 },
@@ -135,7 +135,7 @@
                 {
                     "id": "Core_StorageManager",
                     "path": "Core/StorageManager.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": true
                 },
@@ -241,7 +241,7 @@
                 {
                     "id": "Settings_GeneralUI",
                     "path": "Settings/GeneralUI.js",
-                    "version": "1.0.3",
+                    "version": "1.0.4",
                     "type": "javascript",
                     "required": false
                 },

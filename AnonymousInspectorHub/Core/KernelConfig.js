@@ -30,7 +30,12 @@
                 showInitializationSummary:
                     typeof config.showInitializationSummary === "boolean"
                         ? config.showInitializationSummary
-                        : defaults.showInitializationSummary
+                        : defaults.showInitializationSummary,
+
+                logLevel:
+                    ["debug", "info", "warning", "error"].includes(config.logLevel)
+                        ? config.logLevel
+                        : defaults.logLevel
             };
         }
 
@@ -47,11 +52,55 @@
                     ? this.normalizeConfig(saved)
                     : { ...this.kernel.defaultConfig };
 
+            this.installConsoleLogLevel(this.kernel.config.logLevel);
             return this.getConfig();
         }
 
         getConfig() {
             return { ...this.kernel.config };
+        }
+
+        installConsoleLogLevel(level = "warning") {
+            const consoleRef = root.console;
+            if (!consoleRef) return;
+
+            const levels = { debug: 0, info: 1, warning: 2, error: 3 };
+            const selectedLevel = levels[level] === undefined ? 2 : levels[level];
+            const methods = {
+                debug: "debug",
+                log: "info",
+                info: "info",
+                warn: "warning",
+                error: "error"
+            };
+
+            if (!consoleRef.__aihOriginalMethods) {
+                const originals = {};
+                for (const method of Object.keys(methods)) {
+                    const original = consoleRef[method];
+                    if (typeof original === "function") {
+                        originals[method] = original.bind(consoleRef);
+                    }
+                }
+                Object.defineProperty(consoleRef, "__aihOriginalMethods", {
+                    value: originals,
+                    configurable: false,
+                    enumerable: false
+                });
+            }
+
+            const originals = consoleRef.__aihOriginalMethods;
+            for (const [method, severity] of Object.entries(methods)) {
+                if (typeof originals[method] !== "function") continue;
+                consoleRef[method] = (...args) => {
+                    if (levels[severity] < selectedLevel) return;
+                    originals[method](
+                        "[" + new Date().toISOString() + "]",
+                        "[" + severity.toUpperCase() + "]",
+                        ...args
+                    );
+                };
+            }
         }
 
         setConfig(updates) {
@@ -87,6 +136,7 @@
 
             this.kernel.GM.setValue(this.kernel.configKey, normalized);
             this.kernel.config = normalized;
+            this.installConsoleLogLevel(normalized.logLevel);
             return this.getConfig();
         }
 

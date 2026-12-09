@@ -19,7 +19,8 @@
             this.defaultConfig = Object.freeze({
                 maxConcurrentModules: 4,
                 requestTimeout: 20000,
-                showInitializationSummary: true
+                showInitializationSummary: true,
+                logLevel: "warning"
             });
             this.config = { ...this.defaultConfig };
             this.configuredModuleIds = [];
