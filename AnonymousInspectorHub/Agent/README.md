@@ -41,7 +41,7 @@ python run.py
 
 The Agent binds to `127.0.0.1:8787` by default. On first run it generates a random Bearer token, stores it in `.agent-token`, and prints it once. Keep this file private. Enter the token and endpoint `http://127.0.0.1:8787/api/v1` in AIH WebAPI settings.
 
-The `.env` file is not loaded automatically by Python. Set environment variables in the shell or install `python-dotenv` and load it using your preferred launcher. The sample file documents the supported variable names.
+The Agent loads the `.env` file automatically from its working directory using `python-dotenv`. Copy `.env.example` to `.env` and edit the required settings before starting.
 
 ## Database selection
 
@@ -67,7 +67,7 @@ SQL Server:
 mssql+pyodbc://aih_user:URL_ENCODED_PASSWORD@localhost/aih?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
 ```
 
-Install its Python driver with `python -m pip install -r requirements-sqlserver.txt` and install the matching Microsoft ODBC Driver separately. For production, configure certificate validation instead of trusting the server certificate.
+Install the Python driver with `python -m pip install -r requirements-sqlserver.txt` and install Microsoft ODBC Driver 18 (recommended) or 17 for SQL Server separately. If the URL omits the `driver` query parameter, the Agent automatically selects an installed SQL Server ODBC driver. If no suitable driver is registered, startup stops with an actionable error; it never silently switches to SQLite. For production, configure certificate validation instead of trusting the server certificate.
 
 The Agent creates the `aih_records` table automatically. It stores a collection name, record key, JSON payload and update timestamp. This common schema keeps the WebAPI contract consistent across all three database engines. Database credentials belong in environment variables, not in source control.
 

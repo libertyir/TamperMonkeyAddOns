@@ -21,6 +21,68 @@ class DatabaseError(RuntimeError):
     pass
 
 
+def _resolve_sqlserver_driver(database_url: str) -> str:
+    """Add a registered SQL Server ODBC driver when the URL omits one."""
+    url = make_url(database_url)
+    query = dict(url.query)
+
+    # Explicit ODBC connection strings and DSNs already carry driver selection.
+    if query.get("odbc_connect") or query.get("dsn"):
+        return database_url
+
+    requested = query.get("driver")
+    try:
+        import pyodbc
+        installed = pyodbc.drivers()
+    except ImportError as exc:
+        raise DatabaseError(
+            "SQL Server was selected, but the Python package 'pyodbc' is missing. "
+            "Install it with: python -m pip install -r requirements-sqlserver.txt"
+        ) from exc
+    except Exception as exc:
+        raise DatabaseError(f"Could not enumerate installed ODBC drivers: {exc}") from exc
+
+    by_name = {name.casefold(): name for name in installed}
+    if requested:
+        if str(requested).casefold() in by_name:
+            return database_url
+        available = ", ".join(installed) if installed else "none"
+        raise DatabaseError(
+            f"The configured SQL Server ODBC driver '{requested}' is not installed. "
+            f"Detected drivers: {available}. Install Microsoft ODBC Driver 18 or 17 "
+            "for SQL Server, or update AIH_DATABASE_URL to use an installed driver."
+        )
+
+    preferred = (
+        "ODBC Driver 18 for SQL Server",
+        "ODBC Driver 17 for SQL Server",
+        "SQL Server",
+        "SQL Server Native Client 11.0",
+    )
+    selected = next(
+        (by_name[name.casefold()] for name in preferred if name.casefold() in by_name),
+        None,
+    )
+    if selected is None:
+        selected = next(
+            (name for name in installed if "sql server" in name.casefold()),
+            None,
+        )
+    if selected is None:
+        available = ", ".join(installed) if installed else "none"
+        raise DatabaseError(
+            "SQL Server connection requested, but no SQL Server ODBC driver is "
+            f"registered on this computer. Detected ODBC drivers: {available}. "
+            "Install Microsoft ODBC Driver 18 for SQL Server (recommended) or "
+            "ODBC Driver 17, then restart the Agent."
+        )
+
+    query["driver"] = selected
+    resolved = url.set(query=query)
+    print(f"[AIH Agent] SQL Server ODBC driver selected: {selected}")
+    return resolved.render_as_string(hide_password=False)
+
+
 class DatabaseAdapter:
     """Portable SQLAlchemy-backed key/value collection adapter."""
 
@@ -33,6 +95,9 @@ class DatabaseAdapter:
             raise ValueError("Invalid AIH_DATABASE_URL.") from exc
         if dialect not in {"sqlite", "mysql", "mssql"}:
             raise ValueError("Supported database providers are SQLite, MySQL and SQL Server.")
+
+        if dialect == "mssql":
+            database_url = _resolve_sqlserver_driver(database_url)
 
         connect_args: dict[str, Any] = {}
         if dialect == "sqlite":
