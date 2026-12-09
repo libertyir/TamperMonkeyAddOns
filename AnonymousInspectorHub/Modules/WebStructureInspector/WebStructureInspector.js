@@ -169,16 +169,43 @@
                     : "both";
         }
 
-        async init() {
+        async init(context = {}) {
             this.available = false;
             this.error = null;
 
             try {
                 await this.loadDependencies();
-                await this.loadSettings();
-                await this.store.load();
 
                 const siteIntelligence = Framework.SiteIntelligence;
+                if (!siteIntelligence || typeof siteIntelligence.getAllResourceReferences !== "function") {
+                    throw new Error("Site Intelligence service is unavailable.");
+                }
+
+                // Viewer mode consumes the live in-memory Site Intelligence index.
+                // It must not read the selected persistence adapter or start collection.
+                if (context.result?.source === "site-intelligence-memory") {
+                    if (siteIntelligence.on) {
+                        this.siteIntelligenceUnsubscribe = siteIntelligence.on(
+                            "resource:scanned",
+                            event => {
+                                this.handleCentralResourceScanned(event).catch(error =>
+                                    console.warn(
+                                        "[WebStructureInspector] Resource sync failed:",
+                                        error
+                                    )
+                                );
+                            }
+                        );
+                    }
+
+                    window.addEventListener("aih:api-endpoint", this.apiEndpointHandler);
+                    window.addEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
+                    this.available = true;
+                    window.dispatchEvent(new Event("aih:webstructure-ready"));
+                    return;
+                }
+
+                await this.loadSettings();
                 if (this.siteIntelligenceUnsubscribe) {
                     this.siteIntelligenceUnsubscribe();
                     this.siteIntelligenceUnsubscribe = null;

@@ -28,49 +28,18 @@
             }
         }
 
-        async getResult(context = {}) {
-            let origin;
+        async getResult() {
+            const service = Framework.SiteIntelligence;
 
-            try {
-                origin = new URL(
-                    context.url ||
-                    context.resource?.url ||
-                    context.origin ||
-                    location.href,
-                    location.href
-                ).origin;
-            } catch {
+            if (!service || typeof service.getAllResourceReferences !== "function") {
                 return null;
             }
 
-            const key = "web-structure-tree:" + origin;
-
-            try {
-                const record = await Framework.Storage.getMetadata(key);
-
-                if (
-                    !record ||
-                    record.version !== 1 ||
-                    record.origin !== origin ||
-                    !Array.isArray(record.records)
-                ) {
-                    return null;
-                }
-
-                return {
-                    origin,
-                    capturedAt: record.updatedAt || null,
-                    totalResources: record.records.length,
-                    resources: record.records
-                };
-            } catch (error) {
-                console.warn(
-                    "[WebStructureInspector] Result load failed:",
-                    error
-                );
-
-                return null;
-            }
+            // Select the in-memory Viewer path; ResourceStore reads the records directly.
+            return {
+                source: "site-intelligence-memory",
+                origin: location.origin
+            };
         }
     }
 

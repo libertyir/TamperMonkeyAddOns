@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.131",
+    "Version": "1.1.132",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1607,7 +1607,7 @@
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "WebStructureInspectorModule",
@@ -1617,7 +1617,7 @@
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Provider",
                     "path": "Modules/WebStructureInspector/WebStructureInspector_Provider.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "WebStructureInspectorModule",
