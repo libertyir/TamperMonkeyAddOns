@@ -198,7 +198,7 @@
                     result = await new Promise((resolve, reject) => {
                         this.xmlHttpRequest({ method, url: this.endpoint + path, headers, data: body, timeout: this.timeout,
                             onload: response => {
-                                const match = String(response.responseHeaders || "").match(/^x-process-time-ms:[ \\t]*([0-9.]+)/im);
+                                const match = String(response.responseHeaders || "").match(/^x-process-time-ms: *([0-9.]+)/im);
                                 if (match) serverTimeMs = Number(match[1]);
                                 if (response.status === 204) { resolve(null); return; }
                                 try { resolve(this.parse(response.status, response.responseText || "")); }
