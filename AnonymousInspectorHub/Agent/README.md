@@ -69,7 +69,7 @@ mssql+pyodbc://aih_user:URL_ENCODED_PASSWORD@localhost/aih?driver=ODBC+Driver+18
 
 Install the Python driver with `python -m pip install -r requirements-sqlserver.txt` and install Microsoft ODBC Driver 18 (recommended) or 17 for SQL Server separately. If the URL omits the `driver` query parameter, the Agent automatically selects an installed SQL Server ODBC driver. If no suitable driver is registered, startup stops with an actionable error; it never silently switches to SQLite. For production, configure certificate validation instead of trusting the server certificate.
 
-The Agent creates the `aih_records` table automatically. It stores a collection name, record key, JSON payload and update timestamp. This common schema keeps the WebAPI contract consistent across all three database engines. Database credentials belong in environment variables, not in source control.
+The Agent creates one versioned SQL table per collection: `aih_websites`, `aih_results`, `aih_executions`, `aih_sites`, `aih_resources`, `aih_scans`, `aih_findings`, `aih_moduleData`, and `aih_metadata`. Commonly queried identity, domain, module, status, timestamp and relationship fields are promoted to typed SQL columns with indexes. Remaining module-specific fields are retained in a JSON attributes column. Record keys are stored in full text form and indexed through a SHA-256 key, so long resource URLs are not constrained by SQL Server's index-key size. The old experimental `aih_records` table is dropped once during initialization; no legacy data migration is performed. Database credentials belong in environment variables, not in source control.
 
 ## Configuration
 

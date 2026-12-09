@@ -98,7 +98,10 @@ def get_store(store: str, _: None = Depends(authorized)):
 @app.get("/api/v1/stores/{store}/{key:path}")
 def get_record(store: str, key: str, _: None = Depends(authorized)):
     require_store(store)
-    value = database.get(store, key)
+    try:
+        value = database.get(store, key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if value is None:
         raise HTTPException(status_code=404, detail="Record not found.")
     return {"key": key, "value": value}
@@ -117,7 +120,10 @@ def put_record(store: str, key: str, body: ValueRequest, _: None = Depends(autho
 @app.delete("/api/v1/stores/{store}/{key:path}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_record(store: str, key: str, _: None = Depends(authorized)):
     require_store(store)
-    database.delete(store, key)
+    try:
+        database.delete(store, key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

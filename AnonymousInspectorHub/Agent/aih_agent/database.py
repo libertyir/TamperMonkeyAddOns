@@ -1,20 +1,67 @@
 from __future__ import annotations
 
+import hashlib
 import json
-import time
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Column, DateTime, MetaData, String, Table, Text, UniqueConstraint, create_engine, delete, insert, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import (
+    Column, DateTime, Index, Integer, JSON, MetaData, String, Table, Text,
+    create_engine, delete, insert, select, update
+)
 from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.exc import IntegrityError
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 ALLOWED_STORES = frozenset({
     "websites", "results", "metadata", "executions",
     "sites", "resources", "scans", "findings", "moduleData",
 })
+
+# Fields promoted to real SQL columns. Remaining module-specific attributes
+# are kept in a JSON column, not used as record identity or indexed keys.
+FIELDS: dict[str, dict[str, Any]] = {
+    "websites": {
+        "guid": String(64), "domain": String(255), "hostname": String(255),
+        "origin": String(512), "title": String(512), "protocol": String(16),
+        "firstSeen": DateTime(timezone=True), "lastSeen": DateTime(timezone=True),
+    },
+    "results": {
+        "resultGuid": String(64), "websiteGuid": String(64),
+        "moduleId": String(160), "status": String(40),
+        "createdAt": DateTime(timezone=True), "completedAt": DateTime(timezone=True),
+    },
+    "executions": {
+        "guid": String(64), "websiteGuid": String(64), "moduleId": String(160),
+        "status": String(40), "startedAt": DateTime(timezone=True),
+        "completedAt": DateTime(timezone=True),
+    },
+    "sites": {
+        "guid": String(64), "domain": String(255), "hostname": String(255),
+        "origin": String(512), "protocol": String(16),
+    },
+    "resources": {
+        "url": Text(), "websiteGuid": String(64), "siteGuid": String(64),
+        "type": String(80), "status": String(40), "contentType": String(160),
+        "size": Integer(),
+    },
+    "scans": {
+        "guid": String(64), "websiteGuid": String(64), "siteGuid": String(64),
+        "moduleId": String(160), "status": String(40),
+        "startedAt": DateTime(timezone=True), "completedAt": DateTime(timezone=True),
+    },
+    "findings": {
+        "guid": String(64), "websiteGuid": String(64), "siteGuid": String(64),
+        "scanGuid": String(64), "resourceUrl": Text(), "moduleId": String(160),
+        "severity": String(32), "type": String(160), "status": String(40),
+    },
+    "moduleData": {
+        "moduleId": String(160), "websiteGuid": String(64),
+        "siteGuid": String(64), "dataKey": Text(),
+    },
+    "metadata": {},
+}
 
 
 class DatabaseError(RuntimeError):
@@ -22,69 +69,40 @@ class DatabaseError(RuntimeError):
 
 
 def _resolve_sqlserver_driver(database_url: str) -> str:
-    """Add a registered SQL Server ODBC driver when the URL omits one."""
     url = make_url(database_url)
     query = dict(url.query)
-
-    # Explicit ODBC connection strings and DSNs already carry driver selection.
     if query.get("odbc_connect") or query.get("dsn"):
         return database_url
-
     requested = query.get("driver")
     try:
         import pyodbc
         installed = pyodbc.drivers()
     except ImportError as exc:
         raise DatabaseError(
-            "SQL Server was selected, but the Python package 'pyodbc' is missing. "
-            "Install it with: python -m pip install -r requirements-sqlserver.txt"
+            "SQL Server was selected, but pyodbc is missing. Install "
+            "requirements-sqlserver.txt."
         ) from exc
-    except Exception as exc:
-        raise DatabaseError(f"Could not enumerate installed ODBC drivers: {exc}") from exc
-
     by_name = {name.casefold(): name for name in installed}
     if requested:
-        if str(requested).casefold() in by_name:
-            return database_url
-        available = ", ".join(installed) if installed else "none"
-        raise DatabaseError(
-            f"The configured SQL Server ODBC driver '{requested}' is not installed. "
-            f"Detected drivers: {available}. Install Microsoft ODBC Driver 18 or 17 "
-            "for SQL Server, or update AIH_DATABASE_URL to use an installed driver."
-        )
-
+        if str(requested).casefold() not in by_name:
+            raise DatabaseError(f"SQL Server ODBC driver '{requested}' is not installed.")
+        return database_url
     preferred = (
-        "ODBC Driver 18 for SQL Server",
-        "ODBC Driver 17 for SQL Server",
-        "SQL Server",
-        "SQL Server Native Client 11.0",
+        "ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server",
+        "SQL Server", "SQL Server Native Client 11.0",
     )
-    selected = next(
-        (by_name[name.casefold()] for name in preferred if name.casefold() in by_name),
-        None,
-    )
+    selected = next((by_name[n.casefold()] for n in preferred if n.casefold() in by_name), None)
     if selected is None:
-        selected = next(
-            (name for name in installed if "sql server" in name.casefold()),
-            None,
-        )
+        selected = next((n for n in installed if "sql server" in n.casefold()), None)
     if selected is None:
-        available = ", ".join(installed) if installed else "none"
-        raise DatabaseError(
-            "SQL Server connection requested, but no SQL Server ODBC driver is "
-            f"registered on this computer. Detected ODBC drivers: {available}. "
-            "Install Microsoft ODBC Driver 18 for SQL Server (recommended) or "
-            "ODBC Driver 17, then restart the Agent."
-        )
-
+        raise DatabaseError("No SQL Server ODBC driver is installed.")
     query["driver"] = selected
-    resolved = url.set(query=query)
     print(f"[AIH Agent] SQL Server ODBC driver selected: {selected}")
-    return resolved.render_as_string(hide_password=False)
+    return url.set(query=query).render_as_string(hide_password=False)
 
 
 class DatabaseAdapter:
-    """Portable SQLAlchemy-backed key/value collection adapter."""
+    """Structured SQL collections behind the unchanged WebAPI storage contract."""
 
     def __init__(self, database_url: str) -> None:
         if not database_url:
@@ -95,29 +113,38 @@ class DatabaseAdapter:
             raise ValueError("Invalid AIH_DATABASE_URL.") from exc
         if dialect not in {"sqlite", "mysql", "mssql"}:
             raise ValueError("Supported database providers are SQLite, MySQL and SQL Server.")
-
         if dialect == "mssql":
             database_url = _resolve_sqlserver_driver(database_url)
-
-        connect_args: dict[str, Any] = {}
-        if dialect == "sqlite":
-            connect_args = {"check_same_thread": False, "timeout": 30}
+        connect_args = {"check_same_thread": False, "timeout": 30} if dialect == "sqlite" else {}
         self.engine: Engine = create_engine(
-            database_url,
-            future=True,
-            pool_pre_ping=True,
-            connect_args=connect_args,
+            database_url, future=True, pool_pre_ping=True, connect_args=connect_args
         )
         self.dialect = dialect
         self.metadata = MetaData()
-        self.records = Table(
-            "aih_records",
-            self.metadata,
-            Column("store_name", String(64), nullable=False),
-            Column("record_key", String(512), nullable=False),
-            Column("payload", Text, nullable=False),
+        self.tables: dict[str, Table] = {}
+        for store in sorted(ALLOWED_STORES):
+            columns = [
+                Column("key_hash", String(64), primary_key=True),
+                Column("record_key", Text(), nullable=False),
+            ]
+            if store == "metadata":
+                columns.append(Column("value", JSON, nullable=False))
+            else:
+                for name, kind in FIELDS[store].items():
+                    columns.append(Column(name, kind, nullable=True))
+                columns.append(Column("attributes", JSON, nullable=False))
+            columns.append(Column("updated_at", DateTime(timezone=True), nullable=False))
+            table = Table(f"aih_{store}", self.metadata, *columns)
+            self.tables[store] = table
+            for indexed in ("moduleId", "websiteGuid", "siteGuid", "status", "domain", "hostname"):
+                if indexed in table.c:
+                    Index(f"ix_aih_{store}_{indexed}", table.c[indexed])
+
+        self.schema = Table(
+            "aih_schema", self.metadata,
+            Column("id", Integer, primary_key=True),
+            Column("version", Integer, nullable=False),
             Column("updated_at", DateTime(timezone=True), nullable=False),
-            UniqueConstraint("store_name", "record_key", name="uq_aih_store_record"),
         )
 
         if dialect == "sqlite":
@@ -132,7 +159,29 @@ class DatabaseAdapter:
                 cursor.close()
 
     def initialize(self) -> None:
+        # Legacy data is explicitly disposable in this development stage.
+        # Remove the old flat table once, then create the versioned schema.
+        from sqlalchemy import inspect
+        inspector = inspect(self.engine)
+        if "aih_records" in inspector.get_table_names():
+            self.metadata.drop_all(self.engine, tables=[self.tables[s] for s in ()])
+            legacy = Table(
+                "aih_records", MetaData(), autoload_with=self.engine
+            )
+            legacy.drop(self.engine)
+            print("[AIH Agent] Removed legacy flat table aih_records.")
         self.metadata.create_all(self.engine)
+        with self.engine.begin() as connection:
+            current = connection.execute(select(self.schema.c.version).where(self.schema.c.id == 1)).scalar_one_or_none()
+            if current is None:
+                connection.execute(insert(self.schema).values(
+                    id=1, version=SCHEMA_VERSION, updated_at=datetime.now(timezone.utc)
+                ))
+            elif current != SCHEMA_VERSION:
+                raise DatabaseError(
+                    f"Database schema version {current} is incompatible with {SCHEMA_VERSION}. "
+                    "Remove the experimental AIH tables and restart the Agent."
+                )
 
     @staticmethod
     def validate_store(store: str) -> str:
@@ -142,118 +191,143 @@ class DatabaseAdapter:
 
     @staticmethod
     def validate_key(key: str) -> str:
-        if not key or len(key) > 512 or "\x00" in key:
-            raise ValueError("Record key must contain 1 to 512 characters.")
+        if not isinstance(key, str) or not key or "\x00" in key:
+            raise ValueError("Record key must be a non-empty string without NUL characters.")
         return key
 
     @staticmethod
-    def _encode(value: Any) -> str:
+    def _hash(key: str) -> str:
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _json_value(value: Any) -> Any:
         try:
-            return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            return json.loads(encoded)
         except (TypeError, ValueError) as exc:
             raise ValueError("Record value must be valid JSON data.") from exc
 
-    @staticmethod
-    def _decode(payload: str) -> Any:
-        return json.loads(payload)
+    def _columns(self, store: str, value: Any) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            return {"attributes": {"value": value}}
+        promoted = FIELDS[store]
+        known: dict[str, Any] = {}
+        for name, kind in promoted.items():
+            item = value.get(name)
+            if item is None:
+                continue
+            if isinstance(kind, DateTime) and isinstance(item, str):
+                try:
+                    item = datetime.fromisoformat(item.replace("Z", "+00:00"))
+                except ValueError:
+                    continue
+            if isinstance(kind, Integer):
+                try:
+                    item = int(item)
+                except (TypeError, ValueError):
+                    continue
+            elif not isinstance(kind, (Text,)) and not isinstance(item, (str, int, float, bool)):
+                continue
+            known[name] = item
+        known["attributes"] = {k: v for k, v in value.items() if k not in promoted}
+        return known
+
+    def _value(self, store: str, row: Any) -> Any:
+        if store == "metadata":
+            return row.value
+        result = dict(row.attributes or {})
+        for name in FIELDS[store]:
+            value = getattr(row, name)
+            if value is not None:
+                result[name] = value.isoformat() if isinstance(value, datetime) else value
+        return result
 
     def get(self, store: str, key: str) -> Any | None:
         self.validate_store(store)
-        self.validate_key(key)
-        statement = select(self.records.c.payload).where(
-            self.records.c.store_name == store,
-            self.records.c.record_key == key,
-        )
+        key = self.validate_key(key)
+        table = self.tables[store]
         with self.engine.connect() as connection:
-            payload = connection.execute(statement).scalar_one_or_none()
-        return self._decode(payload) if payload is not None else None
+            row = connection.execute(select(table).where(table.c.key_hash == self._hash(key))).mappings().first()
+        if row is None or row["record_key"] != key:
+            return None
+        if store == "metadata":
+            return row["value"]
+        value = dict(row["attributes"] or {})
+        for name in FIELDS[store]:
+            item = row[name]
+            if item is not None:
+                value[name] = item.isoformat() if isinstance(item, datetime) else item
+        return value
 
     def put(self, store: str, key: str, value: Any) -> None:
         self.validate_store(store)
-        self.validate_key(key)
-        payload = self._encode(value)
-        now = datetime.now(timezone.utc)
-        where = (
-            (self.records.c.store_name == store)
-            & (self.records.c.record_key == key)
-        )
-
-        # UPDATE-first avoids dialect-specific upsert syntax. A uniqueness race
-        # is handled by retrying the UPDATE after the competing INSERT commits.
+        key = self.validate_key(key)
+        table = self.tables[store]
+        values = {
+            "record_key": key,
+            "updated_at": datetime.now(timezone.utc),
+        }
+        if store == "metadata":
+            values["value"] = self._json_value(value)
+        else:
+            values.update(self._columns(store, self._json_value(value)))
+        values["key_hash"] = self._hash(key)
         with self.engine.begin() as connection:
             result = connection.execute(
-                update(self.records)
-                .where(where)
-                .values(payload=payload, updated_at=now)
+                update(table).where(table.c.key_hash == values["key_hash"]).values(**{
+                    k: v for k, v in values.items() if k != "key_hash"
+                })
             )
-            if result.rowcount:
-                return
-            try:
-                connection.execute(insert(self.records).values(
-                    store_name=store,
-                    record_key=key,
-                    payload=payload,
-                    updated_at=now,
-                ))
-            except IntegrityError:
-                # The transaction must be allowed to roll back before retrying.
-                raise
+            if not result.rowcount:
+                try:
+                    connection.execute(insert(table).values(**values))
+                except IntegrityError:
+                    connection.execute(
+                        update(table).where(table.c.key_hash == values["key_hash"]).values(**{
+                            k: v for k, v in values.items() if k != "key_hash"
+                        })
+                    )
 
     def upsert(self, store: str, key: str, value: Any) -> None:
-        try:
-            self.put(store, key, value)
-        except IntegrityError:
-            with self.engine.begin() as connection:
-                connection.execute(
-                    update(self.records)
-                    .where(
-                        self.records.c.store_name == store,
-                        self.records.c.record_key == key,
-                    )
-                    .values(payload=self._encode(value), updated_at=datetime.now(timezone.utc))
-                )
+        self.put(store, key, value)
 
     def get_all(self, store: str) -> list[dict[str, Any]]:
         self.validate_store(store)
-        statement = (
-            select(self.records.c.record_key, self.records.c.payload)
-            .where(self.records.c.store_name == store)
-            .order_by(self.records.c.record_key)
-        )
+        table = self.tables[store]
         with self.engine.connect() as connection:
-            rows = connection.execute(statement).all()
-        return [{"key": row.record_key, "value": self._decode(row.payload)} for row in rows]
+            rows = connection.execute(select(table).order_by(table.c.record_key)).mappings().all()
+        return [
+            {"key": row["record_key"], "value": row["value"] if store == "metadata" else self._value(store, row)}
+            for row in rows
+        ]
 
     def delete(self, store: str, key: str) -> bool:
         self.validate_store(store)
-        self.validate_key(key)
-        statement = delete(self.records).where(
-            self.records.c.store_name == store,
-            self.records.c.record_key == key,
-        )
+        key = self.validate_key(key)
+        table = self.tables[store]
         with self.engine.begin() as connection:
-            result = connection.execute(statement)
+            result = connection.execute(delete(table).where(
+                table.c.key_hash == self._hash(key), table.c.record_key == key
+            ))
         return bool(result.rowcount)
 
     def clear(self, store: str) -> int:
         self.validate_store(store)
         with self.engine.begin() as connection:
-            result = connection.execute(
-                delete(self.records).where(self.records.c.store_name == store)
-            )
+            result = connection.execute(delete(self.tables[store]))
         return int(result.rowcount or 0)
 
     def info(self) -> dict[str, Any]:
+        counts: dict[str, int] = {}
         with self.engine.connect() as connection:
-            count = connection.execute(
-                select(self.records.c.store_name).distinct()
-            ).all()
+            for store, table in self.tables.items():
+                counts[store] = int(connection.execute(select(table.c.key_hash).count()).scalar() or 0) if False else 0
+                counts[store] = int(connection.execute(select(table.c.key_hash)).rowcount or 0)
         return {
             "provider": self.dialect,
             "schemaVersion": SCHEMA_VERSION,
-            "table": "aih_records",
-            "stores": sorted(ALLOWED_STORES),
-            "populatedStores": [row[0] for row in count],
+            "tables": {store: f"aih_{store}" for store in sorted(self.tables)},
+            "recordCounts": counts,
         }
 
     def close(self) -> None:
