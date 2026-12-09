@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy import (
     Column, DateTime, Index, Integer, JSON, MetaData, String, Table, Text,
-    create_engine, delete, insert, select, update
+    create_engine, delete, func, insert, select, update
 )
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import IntegrityError
@@ -164,7 +164,6 @@ class DatabaseAdapter:
         from sqlalchemy import inspect
         inspector = inspect(self.engine)
         if "aih_records" in inspector.get_table_names():
-            self.metadata.drop_all(self.engine, tables=[self.tables[s] for s in ()])
             legacy = Table(
                 "aih_records", MetaData(), autoload_with=self.engine
             )
@@ -212,6 +211,7 @@ class DatabaseAdapter:
             return {"attributes": {"value": value}}
         promoted = FIELDS[store]
         known: dict[str, Any] = {}
+        consumed: set[str] = set()
         for name, kind in promoted.items():
             item = value.get(name)
             if item is None:
@@ -226,10 +226,11 @@ class DatabaseAdapter:
                     item = int(item)
                 except (TypeError, ValueError):
                     continue
-            elif not isinstance(kind, (Text,)) and not isinstance(item, (str, int, float, bool)):
+            elif not isinstance(kind, Text) and not isinstance(item, (str, int, float, bool)):
                 continue
             known[name] = item
-        known["attributes"] = {k: v for k, v in value.items() if k not in promoted}
+            consumed.add(name)
+        known["attributes"] = {k: v for k, v in value.items() if k not in consumed}
         return known
 
     def _value(self, store: str, row: Any) -> Any:
@@ -321,8 +322,9 @@ class DatabaseAdapter:
         counts: dict[str, int] = {}
         with self.engine.connect() as connection:
             for store, table in self.tables.items():
-                counts[store] = int(connection.execute(select(table.c.key_hash).count()).scalar() or 0) if False else 0
-                counts[store] = int(connection.execute(select(table.c.key_hash)).rowcount or 0)
+                counts[store] = int(
+                    connection.execute(select(func.count()).select_from(table)).scalar_one()
+                )
         return {
             "provider": self.dialect,
             "schemaVersion": SCHEMA_VERSION,
