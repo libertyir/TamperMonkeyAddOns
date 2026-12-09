@@ -92,6 +92,10 @@
                     ? "Discovering folders and DS_Store files..."
                     : "Discovering DS_Store files before file validation...";
 
+                const resourceScanner = Framework.ResourceScanner;
+                const wasPaused = resourceScanner.getStatus()?.paused === true;
+                if (wasPaused) resourceScanner.resume();
+
                 try {
                     const rootDirectoryUrl = this.result.directoryUrl ||
                         new URL(".", this.result.fileUrl).href;
@@ -125,6 +129,9 @@
                     crawlerStatus.textContent =
                         "Crawler failed: " + (error.message || String(error));
                 } finally {
+                    if (wasPaused && !resourceScanner.getStatus()?.paused) {
+                        resourceScanner.pause();
+                    }
                     discoverButton.disabled = false;
                     inspectButton.disabled = false;
                 }

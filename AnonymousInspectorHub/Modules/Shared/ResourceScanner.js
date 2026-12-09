@@ -226,6 +226,7 @@
             return {
                 initialized: this.initialized,
                 destroyed: this.destroyed,
+                paused: this.paused,
                 concurrency: this.concurrency,
                 active: this.activeCount,
                 queued: this.queue.length,

@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.152",
+    "Version": "1.1.153",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -723,7 +723,7 @@
                 {
                     "id": "Modules_DS_StoreModule_DS_Store_Viewer",
                     "path": "Modules/DS_Store/DS_Store_Viewer.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DS_StoreModule",
@@ -1428,7 +1428,7 @@
                 {
                     "id": "Modules_File_Modules_Shared_ResourceScanner",
                     "path": "Modules/Shared/ResourceScanner.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
