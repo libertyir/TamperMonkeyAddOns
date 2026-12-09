@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.142",
+    "Version": "1.1.143",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1633,6 +1633,22 @@
                     "moduleId": "WebStructureInspectorModule",
                     "componentId": "WebStructureInspector_Scanner",
                     "role": "component"
+                },
+                {
+                    "id": "External_KaitaiStream",
+                    "url": "https://cdn.jsdelivr.net/npm/kaitai-struct@0.10.0/KaitaiStream.js",
+                    "version": "0.10.0",
+                    "type": "javascript",
+                    "required": false,
+                    "role": "external"
+                },
+                {
+                    "id": "External_DsStoreParser",
+                    "url": "https://formats.kaitai.io/ds_store/src/javascript/DsStore.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "role": "external"
                 }
             ]
         }
