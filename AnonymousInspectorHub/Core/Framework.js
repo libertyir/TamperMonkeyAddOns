@@ -304,6 +304,10 @@
                     );
                 },
 
+                batch(operations) {
+                    return factory.invoke("storageBatch", [operations]);
+                },
+
                 clear(store) {
                     return factory.invoke(
                         "storageClear",

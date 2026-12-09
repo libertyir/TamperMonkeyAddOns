@@ -186,7 +186,19 @@
         async getDatabaseInfo() { return this.send("database.info"); }
         async batch(operations) {
             if (!Array.isArray(operations) || !operations.length || operations.length > 100) throw new Error("WebSocket batch must contain 1–100 operations.");
-            return this.send("batch", { operations });
+            const wireOperations = operations.map(item => {
+                const map = { get: "store.get", put: "store.put", delete: "store.delete", getAll: "store.getAll", clear: "store.clear" };
+                const operation = map[item.type];
+                if (!operation) throw new Error("Unsupported WebSocket batch operation: " + item.type);
+                const payload = { store: item.store };
+                if (item.type !== "getAll" && item.type !== "clear") payload.key = String(item.key);
+                if (item.type === "put") payload.value = item.value;
+                return { operation, payload };
+            });
+            const response = await this.send("batch", { operations: wireOperations });
+            return (response?.results || []).map(item => item.success
+                ? { success: true, value: item.payload }
+                : { success: false, error: item.error || "Batch operation failed." });
         }
         async runBenchmark(options = {}) {
             const iterations = Math.max(1, Math.min(30, Number(options.iterations) || 5));

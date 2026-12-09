@@ -316,6 +316,9 @@
                 storageGetAll: store =>
                     kernel.storageManager.getAll(store),
 
+                storageBatch: operations =>
+                    kernel.storageManager.batch(operations),
+
                 storageClear: store =>
                     kernel.storageManager.clear(store),
 

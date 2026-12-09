@@ -301,6 +301,55 @@
         }
 
         // --------------------------------------------------
+        // BATCH OPERATIONS
+        // --------------------------------------------------
+
+        async batch(operations) {
+            this.ensureInitialized();
+            if (!Array.isArray(operations) || !operations.length || operations.length > 100) {
+                throw new Error("Storage batch must contain 1–100 operations.");
+            }
+            const normalized = operations.map((item, index) => {
+                if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid batch operation at index " + index + ".");
+                const type = item.type || item.operation;
+                if (!["get", "put", "delete", "getAll", "clear"].includes(type)) throw new Error("Unsupported batch operation: " + type);
+                const store = this.validateStore(item.store);
+                const operation = { type, store };
+                if (type !== "getAll" && type !== "clear") operation.key = this.validateKey(item.key);
+                if (type === "put") {
+                    if (item.value === undefined) throw new Error("Cannot store undefined values in a batch.");
+                    operation.value = item.value;
+                }
+                return operation;
+            });
+            let results;
+            if (typeof this.activeAdapter.batch === "function") {
+                results = await this.activeAdapter.batch(normalized);
+            } else {
+                results = await Promise.all(normalized.map(async operation => {
+                    try {
+                        let value;
+                        if (operation.type === "get") value = await this.activeAdapter.get(operation.store, operation.key);
+                        else if (operation.type === "put") value = await this.activeAdapter.put(operation.store, operation.key, operation.value);
+                        else if (operation.type === "delete") value = await this.activeAdapter.delete(operation.store, operation.key);
+                        else if (operation.type === "getAll") value = await this.activeAdapter.getAll(operation.store);
+                        else value = await this.activeAdapter.clear(operation.store);
+                        return { success: true, value };
+                    } catch (error) {
+                        return { success: false, error: String(error?.message || error) };
+                    }
+                }));
+            }
+            for (let index = 0; index < normalized.length; index++) {
+                const operation = normalized[index], result = results[index];
+                if (!result?.success) continue;
+                if (operation.type === "put") await this.notifyChange({ operation: "upsert", store: operation.store, key: operation.key, value: operation.value });
+                else if (operation.type === "delete") await this.notifyChange({ operation: "delete", store: operation.store, key: operation.key });
+            }
+            return results;
+        }
+
+        // --------------------------------------------------
         // WEBSITE HELPERS
         // --------------------------------------------------
 
