@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.135",
+    "Version": "1.1.136",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -72,7 +72,7 @@
                 {
                     "id": "Core_KernelConfig",
                     "path": "Core/KernelConfig.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": true
                 },

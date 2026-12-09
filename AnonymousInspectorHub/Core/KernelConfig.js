@@ -92,7 +92,20 @@
             const originals = consoleRef.__aihOriginalMethods;
             for (const [method, severity] of Object.entries(methods)) {
                 if (typeof originals[method] !== "function") continue;
-                consoleRef[method] = (...args) => {
+
+                const descriptor = Object.getOwnPropertyDescriptor(
+                    consoleRef,
+                    method
+                );
+                if (
+                    descriptor &&
+                    descriptor.configurable === false &&
+                    descriptor.writable === false
+                ) {
+                    continue;
+                }
+
+                const filteredMethod = (...args) => {
                     if (levels[severity] < selectedLevel) return;
                     originals[method](
                         "[" + new Date().toISOString() + "]",
@@ -100,6 +113,17 @@
                         ...args
                     );
                 };
+
+                try {
+                    Object.defineProperty(consoleRef, method, {
+                        value: filteredMethod,
+                        configurable: true,
+                        writable: true
+                    });
+                } catch {
+                    // Some browsers expose immutable console methods.
+                    // Keep the native method rather than failing settings save.
+                }
             }
         }
 
