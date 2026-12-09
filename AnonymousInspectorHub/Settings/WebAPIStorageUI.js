@@ -8,7 +8,7 @@ class WebAPIStorageUI extends Framework.BaseSettings {
         const saved = await Framework.GM.getValue("aih_data_provider_config", {});
         if (saved && typeof saved === "object") this.config = {
             provider: ["webapi", "websocket"].includes(saved.provider) ? saved.provider : "gm",
-            endpoint: typeof saved.endpoint === "string" ? saved.endpoint : "",
+            endpoint: typeof saved.endpoint === "string" && saved.endpoint.trim() ? saved.endpoint.trim() : "http://127.0.0.1:8787/api/v1",
             token: typeof saved.token === "string" ? saved.token : ""
         };
     }
@@ -49,7 +49,7 @@ class WebAPIStorageUI extends Framework.BaseSettings {
             this.element("option", { value: "webapi", textContent: "WebAPI (HTTP)" }),
             this.element("option", { value: "websocket", textContent: "WebSocket (Persistent connection)" }));
         provider.value = this.config.provider;
-        const endpoint = this.input(this.config.endpoint); endpoint.placeholder = "http://127.0.0.1:8787/api/v1";
+        const endpoint = this.input(this.config.endpoint || "http://127.0.0.1:8787/api/v1"); endpoint.placeholder = "http://127.0.0.1:8787/api/v1";
         const token = this.input("", "password"); token.placeholder = this.config.token ? "Saved Bearer token (leave blank to keep)" : "Enter Bearer token";
         const iterations = this.input("5", "number", "100px"); iterations.min = "1"; iterations.max = "30";
         const concurrency = this.input("2", "number", "100px"); concurrency.min = "1"; concurrency.max = "16";
@@ -62,7 +62,7 @@ class WebAPIStorageUI extends Framework.BaseSettings {
             const stored = saved && typeof saved === "object" ? saved : {};
             const config = {
                 provider: provider.value,
-                endpoint: endpoint.value.trim() || (provider.value !== "gm" && typeof stored.endpoint === "string" ? stored.endpoint.trim() : "") || this.config.endpoint || "",
+                endpoint: endpoint.value.trim() || (typeof stored.endpoint === "string" && stored.endpoint.trim()) || this.config.endpoint || "http://127.0.0.1:8787/api/v1",
                 token: token.value.trim() || (typeof stored.token === "string" && stored.token) || this.config.token || ""
             };
             this.config = { ...config };
