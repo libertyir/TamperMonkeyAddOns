@@ -1130,11 +1130,15 @@
             });
             phaseStartedAt = Date.now();
 
-            // Resolve every descriptor scope once. Scanner and Viewer aliases
-            // often point to the same stored result, so deduplicate by ID+scope.
-            for (const descriptorId of new Set(kernel.allowedModuleIds || [])) {
+            // Resolve descriptor scopes in small parallel groups. The previous
+            // descriptor-by-descriptor loop serialized many independent storage
+            // lookups and dominated refresh time on WebAPI-backed storage.
+            const descriptorIds = [...new Set(kernel.allowedModuleIds || [])];
+            const discoveryConcurrency = 4;
+
+            const resolveDescriptorScopes = async descriptorId => {
                 const descriptor = manager.getDescriptor(descriptorId);
-                if (!descriptor) continue;
+                if (!descriptor) return;
 
                 const descriptorStartedAt = Date.now();
                 const scopesBefore = scopeTasks.size;
@@ -1183,6 +1187,11 @@
                     newScopes: scopeTasks.size - scopesBefore,
                     elapsedMs: Date.now() - descriptorStartedAt
                 });
+            };
+
+            for (let offset = 0; offset < descriptorIds.length; offset += discoveryConcurrency) {
+                const group = descriptorIds.slice(offset, offset + discoveryConcurrency);
+                await Promise.all(group.map(resolveDescriptorScopes));
             }
 
             console.info("[AIH Refresh] Scope discovery completed.", {
@@ -1233,13 +1242,20 @@
             // bounded to avoid overwhelming GM/WebAPI adapters with a burst.
             const globalClears = [
                 kernel.resourceScannerInstance?.clearTemporaryCache(origin),
-                service?.repository?.clear(),
+                (async () => {
+                    const startedAt = Date.now();
+                    const result = await service?.repository?.clear();
+                    console.debug("[AIH Refresh] Resource repository cleared.", {
+                        elapsedMs: Date.now() - startedAt
+                    });
+                    return result;
+                })(),
                 storage.deleteMetadata("web-structure-tree:" + origin),
                 storage.deleteMetadata("sensitive-findings:" + origin)
             ].filter(Boolean);
 
             const tasks = [...scopeTasks.values()];
-            const batchSize = 12;
+            const batchSize = 24;
             console.info("[AIH Refresh] Cleanup plan prepared.", {
                 adapter: adapterName,
                 globalTasks: globalClears.length,

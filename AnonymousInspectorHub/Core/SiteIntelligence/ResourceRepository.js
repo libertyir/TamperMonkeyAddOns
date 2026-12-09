@@ -26,6 +26,7 @@
             this.pendingWrites = 0;
             this.indexDirty = false;
             this.indexSaveTimer = null;
+            this.indexRetryCount = 0;
         }
 
         // --------------------------------------------------
@@ -297,15 +298,31 @@
             return this.recordKeyPrefix + encodeURIComponent(url);
         }
 
-        scheduleIndexSave() {
+        scheduleIndexSave(isRetry = false, delay = 250) {
             this.indexDirty = true;
+            if (!isRetry) this.indexRetryCount = 0;
             if (this.indexSaveTimer) return;
+
             this.indexSaveTimer = setTimeout(() => {
                 this.indexSaveTimer = null;
-                this.flushIndex().catch(error =>
-                    console.error("[ResourceRepository] Index persistence failed:", error)
-                );
-            }, 250);
+                this.flushIndex().catch(error => {
+                    this.indexRetryCount++;
+                    console.error("[ResourceRepository] Index persistence failed:", {
+                        attempt: this.indexRetryCount,
+                        error
+                    });
+
+                    // Keep the index dirty and retry a bounded number of times.
+                    // A later repository mutation will start a fresh retry cycle.
+                    if (this.indexRetryCount <= 3) {
+                        const retryDelay = Math.min(
+                            1000 * (2 ** (this.indexRetryCount - 1)),
+                            8000
+                        );
+                        this.scheduleIndexSave(true, retryDelay);
+                    }
+                });
+            }, delay);
         }
 
         flushIndex() {
@@ -318,6 +335,7 @@
                 if (!this.indexDirty) return;
                 await this.storage.saveMetadata(this.recordIndexKey, [...this.recordIndex]);
                 this.indexDirty = false;
+                this.indexRetryCount = 0;
             };
             const queued = this.writeQueue.then(operation, operation);
             this.writeQueue = queued;
@@ -509,14 +527,15 @@
             if (this.indexSaveTimer) { clearTimeout(this.indexSaveTimer); this.indexSaveTimer = null; }
             await this.writeQueue;
             const keys = [...this.recordIndex];
-            for (let offset = 0; offset < keys.length; offset += 8) {
-                await Promise.all(keys.slice(offset, offset + 8).map(url =>
+            for (let offset = 0; offset < keys.length; offset += 32) {
+                await Promise.all(keys.slice(offset, offset + 32).map(url =>
                     this.storage.deleteMetadata(this.getRecordStorageKey(url))
                 ));
             }
             this.records.clear();
             this.recordIndex.clear();
             this.indexDirty = false;
+            this.indexRetryCount = 0;
             await Promise.all([
                 this.storage.deleteMetadata(this.recordIndexKey),
                 this.storage.deleteMetadata(this.storageKey)
