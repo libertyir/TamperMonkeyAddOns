@@ -7,6 +7,7 @@
     }
 
     const FAILURE_LIMIT = 3;
+    const RECOVERY_LIMIT = 2;
     const HEALTH_CHECK_INTERVAL = 30000;
 
     class WebAPIStorageAdapter extends Base {
@@ -24,6 +25,7 @@
                 "sites", "resources", "scans", "findings", "moduleData"
             ];
             this.consecutiveFailures = 0;
+            this.consecutiveSuccesses = 0;
             this.connectionState = "unknown";
             this.healthTimer = null;
             this.healthCheckRunning = false;
@@ -87,7 +89,7 @@
         }
 
         emitConnectionState(state, error = null) {
-            if (this.connectionState === state && state !== "offline") return;
+            if (this.connectionState === state) return;
             this.connectionState = state;
 
             if (typeof root.dispatchEvent !== "function" ||
@@ -106,17 +108,30 @@
         }
 
         markRequestSuccess() {
-            const wasOffline = this.connectionState === "offline";
             this.consecutiveFailures = 0;
-            this.emitConnectionState("online");
-            if (wasOffline) {
+
+            if (this.connectionState === "offline") {
+                this.consecutiveSuccesses += 1;
+                if (this.consecutiveSuccesses < RECOVERY_LIMIT) return;
+
+                this.consecutiveSuccesses = 0;
+                this.emitConnectionState("online");
                 console.info("[AIH WebAPI] Connection restored.");
+                return;
             }
+
+            this.consecutiveSuccesses = 0;
+            this.emitConnectionState("online");
         }
 
         markRequestFailure(error) {
+            this.consecutiveSuccesses = 0;
             this.consecutiveFailures += 1;
-            if (this.consecutiveFailures >= FAILURE_LIMIT) {
+
+            if (
+                this.consecutiveFailures >= FAILURE_LIMIT &&
+                this.connectionState !== "offline"
+            ) {
                 this.emitConnectionState("offline", error);
                 console.warn(
                     "[AIH WebAPI] Connection unavailable after",

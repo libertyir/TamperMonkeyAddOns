@@ -10,7 +10,22 @@
         };
 
 
-static providerId="Status_Provider";async init(context={}){const result=context&&context.result;this.available=Boolean(result&&this.restoreResult(result,context));}
+static providerId = "Status_Provider";
+
+        async init(context = {}) {
+            const result = context && context.result;
+            if (result && this.restoreResult(result, context)) {
+                this.available = true;
+                return;
+            }
+
+            // A viewer may be opened before a scan exists or when a cached
+            // result is no longer compatible with the current page. Keep the
+            // viewer usable and explain that there is no report to display.
+            this.results = [];
+            this.scannedAt = null;
+            this.available = true;
+        }
         render() {
             const root = Framework.createElement("div", {
                 className: "status-viewer",
@@ -45,6 +60,14 @@ static providerId="Status_Provider";async init(context={}){const result=context&
             root.appendChild(summary);
 
             const resultsSection = this.createSection("Resource Results");
+
+            if (!this.results.length) {
+                resultsSection.appendChild(
+                    Framework.createElement("p", {
+                        textContent: "No saved status scan is available. Run the Status Scanner to generate a report."
+                    })
+                );
+            }
 
             for (const result of this.results) {
                 resultsSection.appendChild(

@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.136",
+    "Version": "1.1.137",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -208,7 +208,7 @@
                 {
                     "id": "Storage_WebAPIStorageAdapter",
                     "path": "Storage/WebAPIStorageAdapter.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": true
                 },
@@ -1457,7 +1457,7 @@
                 {
                     "id": "Modules_StatusModule_Status_Viewer",
                     "path": "Modules/Status/Status_Viewer.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "StatusModule",
