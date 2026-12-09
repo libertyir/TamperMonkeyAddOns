@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import threading
+import time
+from collections import deque
 from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import (
     Column, DateTime, Index, Integer, JSON, MetaData, String, Table, Text,
-    create_engine, delete, func, insert, select, update
+    create_engine, delete, event, func, insert, select, update
 )
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import IntegrityError
@@ -120,6 +124,13 @@ class DatabaseAdapter:
             database_url, future=True, pool_pre_ping=True, connect_args=connect_args
         )
         self.dialect = dialect
+        self._telemetry_lock = threading.Lock()
+        self._sql_counts = {"total": 0, "select": 0, "insert": 0, "update": 0, "delete": 0, "other": 0}
+        self._sql_total_ms = 0.0
+        self._sql_max_ms = 0.0
+        self._sql_samples = deque(maxlen=5000)
+        self._pool_counts = {"connect": 0, "checkout": 0, "checkin": 0, "checkedOut": 0}
+        self._install_telemetry()
         self.metadata = MetaData()
         self.tables: dict[str, Table] = {}
         for store in sorted(ALLOWED_STORES):
@@ -158,6 +169,47 @@ class DatabaseAdapter:
                 cursor.execute("PRAGMA busy_timeout=30000")
                 cursor.close()
 
+    def _install_telemetry(self) -> None:
+        @event.listens_for(self.engine, "before_cursor_execute")
+        def _before_cursor_execute(_conn: Any, _cursor: Any, _statement: str, _parameters: Any, context: Any, _many: bool) -> None:
+            context._aih_started_at = time.perf_counter()
+        @event.listens_for(self.engine, "after_cursor_execute")
+        def _after_cursor_execute(_conn: Any, _cursor: Any, statement: str, _parameters: Any, context: Any, _many: bool) -> None:
+            started = getattr(context, "_aih_started_at", None)
+            if started is None: return
+            elapsed = max(0.0, (time.perf_counter() - started) * 1000)
+            match = re.match(r"\s*(SELECT|INSERT|UPDATE|DELETE)\b", statement, re.I)
+            kind = match.group(1).lower() if match else "other"
+            with self._telemetry_lock:
+                self._sql_counts["total"] += 1; self._sql_counts[kind] += 1
+                self._sql_total_ms += elapsed; self._sql_max_ms = max(self._sql_max_ms, elapsed); self._sql_samples.append(elapsed)
+        @event.listens_for(self.engine.pool, "connect")
+        def _pool_connect(_dbapi_connection: Any, _record: Any) -> None:
+            with self._telemetry_lock: self._pool_counts["connect"] += 1
+        @event.listens_for(self.engine.pool, "checkout")
+        def _pool_checkout(_dbapi_connection: Any, _record: Any, _proxy: Any) -> None:
+            with self._telemetry_lock: self._pool_counts["checkout"] += 1; self._pool_counts["checkedOut"] += 1
+        @event.listens_for(self.engine.pool, "checkin")
+        def _pool_checkin(_dbapi_connection: Any, _record: Any) -> None:
+            with self._telemetry_lock: self._pool_counts["checkin"] += 1; self._pool_counts["checkedOut"] = max(0,self._pool_counts["checkedOut"]-1)
+    def telemetry(self, reset: bool = False) -> dict[str, Any]:
+        with self._telemetry_lock:
+            samples=sorted(self._sql_samples); counts=dict(self._sql_counts); total_ms=self._sql_total_ms; max_ms=self._sql_max_ms; pool_counts=dict(self._pool_counts)
+            if reset:
+                self._sql_counts={"total":0,"select":0,"insert":0,"update":0,"delete":0,"other":0}; self._sql_total_ms=0.0; self._sql_max_ms=0.0; self._sql_samples.clear()
+                self._pool_counts={"connect":0,"checkout":0,"checkin":0,"checkedOut":pool_counts["checkedOut"]}
+        def pct(p: float) -> float:
+            return round(samples[min(len(samples)-1,max(0,int(len(samples)*p+0.999999)-1))],3) if samples else 0.0
+        pool=self.engine.pool
+        try: pool_status=pool.status()
+        except Exception: pool_status=None
+        try: pool_size=pool.size()
+        except Exception: pool_size=None
+        try: checked_out=pool.checkedout()
+        except Exception: checked_out=pool_counts["checkedOut"]
+        try: overflow=pool.overflow()
+        except Exception: overflow=None
+        return {"sql":{"count":counts["total"],"byType":{k:v for k,v in counts.items() if k!="total"},"totalMs":round(total_ms,3),"avgMs":round(total_ms/counts["total"],3) if counts["total"] else 0.0,"maxMs":round(max_ms,3),"p50Ms":pct(.5),"p95Ms":pct(.95),"sampleCount":len(samples)},"pool":{**pool_counts,"size":pool_size,"checkedOutNow":checked_out,"overflow":overflow,"status":pool_status,"waitTimeMeasured":False}}
     def initialize(self) -> None:
         # Legacy data is explicitly disposable in this development stage.
         # Remove the old flat table once, then create the versioned schema.

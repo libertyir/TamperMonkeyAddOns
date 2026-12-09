@@ -227,60 +227,34 @@
                     serverMs: Number.isFinite(serverTimeMs) ? serverTimeMs : null,
                     overheadMs: Number.isFinite(serverTimeMs) ? Number(Math.max(0, elapsedMs - serverTimeMs).toFixed(2)) : null };
                 this.markRequestSuccess();
+                root.AnonymousInspectorDiagnostics?.log("debug", "WebAPIStorageAdapter", "request-completed", { method, path, clientMs: metrics.clientMs, serverMs: metrics.serverMs });
                 return options.captureMetrics ? { payload: result, metrics } : result;
             } catch (error) {
                 if (this.isConnectionFailure(error)) this.markRequestFailure(error);
                 else this.markRequestSuccess();
+                root.AnonymousInspectorDiagnostics?.log("error", "WebAPIStorageAdapter", "request-failed", { method, path, status: error?.status || null, message: error?.message });
                 throw error;
             }
         }
 
         async runBenchmark(options = {}) {
-            const iterations = Math.max(1, Math.min(30, Number(options.iterations) || 5));
-            const concurrency = Math.max(1, Math.min(16, Number(options.concurrency) || 2));
-            const samples = { health: [], database: [], put: [], get: [], delete: [] };
-            const errors = [];
-            const run = async (label, path, method = "GET", body) => {
-                const response = await this.request(path, { method, ...(body !== undefined ? { body } : {}), captureMetrics: true });
-                samples[label].push(response.metrics);
-                return response.payload;
-            };
-            const health = await run("health", "/health");
-            let database = null;
-            try { database = await run("database", "/database/info"); }
-            catch (error) { errors.push("Database info: " + error.message); }
-            const runWorker = async worker => {
-                for (let index = 0; index < iterations; index++) {
-                    const key = "__aih_api_benchmark__:" + Date.now().toString(36) + ":" + worker + ":" + index + ":" + Math.random().toString(36).slice(2, 8);
-                    try {
-                        const value = { marker: "aih-api-benchmark", worker, index, payload: "x".repeat(256) };
-                        await run("put", "/stores/metadata/" + encodeURIComponent(key), "PUT", { value });
-                        const loaded = await run("get", "/stores/metadata/" + encodeURIComponent(key));
-                        if (!loaded || loaded.value?.marker !== value.marker) throw new Error("Read-after-write verification failed.");
-                    } catch (error) { errors.push("Worker " + worker + ", iteration " + (index + 1) + ": " + error.message); }
-                    finally {
-                        try { await run("delete", "/stores/metadata/" + encodeURIComponent(key), "DELETE"); }
-                        catch (error) { errors.push("Cleanup " + key + ": " + error.message); }
-                    }
-                }
-            };
-            await Promise.all(Array.from({ length: concurrency }, (_, index) => runWorker(index + 1)));
-            const summarize = list => {
-                if (!list.length) return { count: 0 };
-                const values = list.map(item => item.clientMs).sort((x, y) => x - y);
-                const percentile = p => values[Math.min(values.length - 1, Math.ceil(values.length * p) - 1)];
-                const server = list.map(item => item.serverMs).filter(Number.isFinite);
-                const overhead = list.map(item => item.overheadMs).filter(Number.isFinite);
-                const avg = items => items.length ? Number((items.reduce((sum, value) => sum + value, 0) / items.length).toFixed(2)) : null;
-                return { count: values.length, avgMs: avg(values), minMs: Number(values[0].toFixed(2)),
-                    p50Ms: Number(percentile(0.5).toFixed(2)), p95Ms: Number(percentile(0.95).toFixed(2)),
-                    maxMs: Number(values[values.length - 1].toFixed(2)), avgServerMs: avg(server), avgOverheadMs: avg(overhead) };
-            };
-            return { health, database, configuration: { iterationsPerWorker: iterations, concurrency, totalCrudCycles: iterations * concurrency },
-                metrics: Object.fromEntries(Object.entries(samples).map(([name, list]) => [name, summarize(list)])), errors,
-                note: "Client time is end-to-end HTTP round-trip. Server time is Agent processing time from middleware; overhead approximates client-side/network/protocol remainder." };
+            const iterations=Math.max(1,Math.min(30,Number(options.iterations)||5)), concurrency=Math.max(1,Math.min(16,Number(options.concurrency)||2));
+            const stores=[...new Set((Array.isArray(options.stores)?options.stores:["metadata","resources","scans","findings","moduleData"]).filter(x=>this.storeNames.includes(x)))];
+            const payloadSizes=[...new Set((Array.isArray(options.payloadSizes)?options.payloadSizes:[256,1024,10240,102400]).map(Number).filter(x=>Number.isInteger(x)&&x>=0&&x<=102400))];
+            if(!stores.length||!payloadSizes.length) throw new Error("Benchmark requires supported stores and payload sizes (0–102400 bytes).");
+            const samples={health:[],database:[],put:[],get:[],delete:[]},errors=[];
+            const run=async(label,path,method="GET",body)=>{const r=await this.request(path,{method,...(body!==undefined?{body}:{}),captureMetrics:true});samples[label].push(r.metrics);return r.payload;};
+            const summarize=list=>{if(!list.length)return{count:0};const v=list.map(x=>x.clientMs).sort((a,b)=>a-b),p=q=>v[Math.min(v.length-1,Math.ceil(v.length*q)-1)],avg=a=>a.length?Number((a.reduce((s,x)=>s+x,0)/a.length).toFixed(2)):null,s=list.map(x=>x.serverMs).filter(Number.isFinite),o=list.map(x=>x.overheadMs).filter(Number.isFinite);return{count:v.length,avgMs:avg(v),minMs:Number(v[0].toFixed(2)),p50Ms:Number(p(.5).toFixed(2)),p95Ms:Number(p(.95).toFixed(2)),maxMs:Number(v[v.length-1].toFixed(2)),avgServerMs:avg(s),avgOverheadMs:avg(o)};};
+            const health=await run("health","/health"),before=await run("database","/database/info");let telemetryAvailable=true;
+            try{await this.request("/database/telemetry/reset",{method:"POST"});}catch(e){telemetryAvailable=false;errors.push("SQL telemetry reset unavailable: "+e.message);}
+            const started=root.performance?.now?.()??Date.now();
+            const worker=async id=>{for(let i=0;i<iterations;i++){const store=stores[(id+i-1)%stores.length],size=payloadSizes[(id+i-1)%payloadSizes.length],key="__aih_benchmark__:"+Date.now().toString(36)+":"+id+":"+i+":"+Math.random().toString(36).slice(2,8),value={marker:"aih-benchmark-v2",worker:id,index:i,store,payloadSize:size,payload:"x".repeat(size)};try{await run("put","/stores/"+encodeURIComponent(store)+"/"+encodeURIComponent(key),"PUT",{value});const loaded=await run("get","/stores/"+encodeURIComponent(store)+"/"+encodeURIComponent(key));if(!loaded||loaded.value?.marker!==value.marker||loaded.value?.payloadSize!==size)throw new Error("Read-after-write verification failed.");}catch(e){errors.push("Worker "+id+", "+store+", "+size+"B, iteration "+(i+1)+": "+e.message);}finally{try{await run("delete","/stores/"+encodeURIComponent(store)+"/"+encodeURIComponent(key),"DELETE");}catch(e){errors.push("Cleanup failed for "+store+": "+e.message);}}}};
+            await Promise.all(Array.from({length:concurrency},(_,i)=>worker(i+1)));const elapsed=Math.max(.01,(root.performance?.now?.()??Date.now())-started);let sqlTelemetry=null,after=null;
+            if(telemetryAvailable){try{sqlTelemetry=await this.request("/database/telemetry");}catch(e){errors.push("SQL telemetry read failed: "+e.message);}}
+            try{after=await this.request("/database/info");}catch(e){errors.push("Post-test database info failed: "+e.message);}
+            const requestCount=samples.put.length+samples.get.length+samples.delete.length,beforeCounts=before?.recordCounts||{},afterCounts=after?.recordCounts||{},cleanupStatus=Object.fromEntries(stores.map(s=>[s,beforeCounts[s]===afterCounts[s]]));
+            return{health,database:after||before,configuration:{iterationsPerWorker:iterations,concurrency,stores,payloadSizes,totalCrudCycles:iterations*concurrency,requestedOperationsPerCycle:3},metrics:Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,summarize(v)])),sqlTelemetry,durationMs:Number(elapsed.toFixed(2)),throughput:{httpRequestsPerSecond:Number((requestCount/(elapsed/1000)).toFixed(2)),crudCyclesPerSecond:Number((iterations*concurrency/(elapsed/1000)).toFixed(2))},recordCounts:{before:beforeCounts,after:afterCounts,cleanupStatus},errors,note:"SQL timing measures DBAPI cursor execution, not connection acquisition or pure server CPU. Pool checkout counters are reported; pool wait time is not measured. HTTP overhead is the client round-trip remainder and is not network-only."};
         }
-
         testConnection() {
             return this.request("/health");
         }

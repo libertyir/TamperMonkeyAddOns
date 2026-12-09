@@ -288,6 +288,7 @@
                     throw new Error("Component asset is not cached: " + assetId);
                 }
                 this.executeSource(source, "asset://" + assetId, id);
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleManager", "module-loaded", { moduleId: id, assetId });
                 const registered = component.type === "module"
                     ? this.modules.has(component.runtimeId)
                     : this.providers.has(component.runtimeId);
@@ -1136,6 +1137,7 @@
 
         async load(id) {
             this.validateId(id);
+            root.AnonymousInspectorDiagnostics?.log("debug", "ModuleManager", "load-request", { moduleId: id });
             if (this.modules.has(id)) return this.modules.get(id);
             if (this.providers.has(id)) return this.providers.get(id);
             if (this.loadingPromises.has(id)) return this.loadingPromises.get(id);
@@ -1462,6 +1464,7 @@
                     });
                 }
 
+                root.AnonymousInspectorDiagnostics?.log("error", "ModuleManager", "module-initialization-failed", { moduleId: id, message: error?.message });
                 this.onError(id, error);
 
                 return null;

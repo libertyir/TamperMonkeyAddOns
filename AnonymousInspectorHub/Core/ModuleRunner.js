@@ -32,6 +32,7 @@
         async run(moduleIds = [], options = {}) {
             const kernel = this.kernel;
             const manager = kernel.moduleManager;
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "run-started", { requestedModules: moduleIds.length, loadOnly: options.loadOnly === true });
 
             if (!manager || !kernel.uiManager) {
                 throw new Error(
@@ -88,6 +89,7 @@
                         error: result.reason
                     });
 
+                    root.AnonymousInspectorDiagnostics?.log("error", "ModuleRunner", "module-load-failed", { moduleId: ids[index], message: result.reason?.message || String(result.reason) });
                     console.error(
                         "[Anonymous Inspector] Module load failed:",
                         ids[index],
@@ -96,6 +98,7 @@
                 }
             }
 
+            root.AnonymousInspectorDiagnostics?.log(failedLoads.length ? "warn" : "info", "ModuleRunner", "module-load-summary", { requested: ids.length, loaded: loadedIds.length, failed: failedLoads.length });
             const descriptorIds = loadedIds.filter(
                 id => manager.isDescriptor(id)
             );

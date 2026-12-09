@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.140",
+    "Version": "1.1.141",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -58,7 +58,7 @@
                 {
                     "id": "Core_Framework",
                     "path": "Core/Framework.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": true
                 },
@@ -86,14 +86,14 @@
                 {
                     "id": "Core_ModuleManager",
                     "path": "Core/ModuleManager.js",
-                    "version": "1.0.4",
+                    "version": "1.0.5",
                     "type": "javascript",
                     "required": true
                 },
                 {
                     "id": "Core_ModuleRunner",
                     "path": "Core/ModuleRunner.js",
-                    "version": "1.0.12",
+                    "version": "1.0.13",
                     "type": "javascript",
                     "required": true
                 },
@@ -163,7 +163,7 @@
                 {
                     "id": "Core_DataManager",
                     "path": "Core/DataManager.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": true
                 }
@@ -208,7 +208,7 @@
                 {
                     "id": "Storage_WebAPIStorageAdapter",
                     "path": "Storage/WebAPIStorageAdapter.js",
-                    "version": "1.0.3",
+                    "version": "1.0.4",
                     "type": "javascript",
                     "required": true
                 },
@@ -726,7 +726,7 @@
                 {
                     "id": "Modules_DebugModeInspector_Entry",
                     "path": "Modules/DebugModeInspector.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",

@@ -629,6 +629,8 @@
         // ==================================================
 
         async runInspection() {
+            Framework.Diagnostics?.setEnabled(true);
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "inspection-started", { origin: location.origin });
             this.scanStartedAt = Date.now();
 
             this.scannedAt = new Date().toISOString();
@@ -944,6 +946,8 @@
             this.initialized = true;
             this.available = true;
             this.error = null;
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "inspection-completed", { durationMs: this.scanDuration, platformCount: this.detectedPlatforms.length, resultCount: this.results.length });
+            this.report.diagnosticLog = Framework.Diagnostics?.snapshot?.() || [];
 
             return this.report;
         }
@@ -963,6 +967,7 @@
             } catch (error) {
                 this.available = false;
                 this.error = error.message;
+                Framework.Diagnostics?.log("error", "DebugModeInspector", "initialization-failed", { message: error?.message });
 
                 console.error(
                     "[DebugModeInspector] Initialization failed:",
@@ -998,6 +1003,8 @@
 
                 vulnerabilityReport:
                     this.vulnerabilityReport,
+
+                diagnosticLog: Framework.Diagnostics?.snapshot?.() || [],
 
                 dependencyErrors:
                     this.dependencyErrors

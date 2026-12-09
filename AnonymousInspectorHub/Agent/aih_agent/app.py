@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from typing import Any
+import os
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -45,7 +46,7 @@ if settings.allowed_origins:
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),
         allow_credentials=False,
-        allow_methods=["GET", "PUT", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Accept"],
         expose_headers=["X-Process-Time-ms"],
         max_age=600,
@@ -65,7 +66,11 @@ async def origin_guard(request: Request, call_next):
     import time
     started = time.perf_counter()
     response = await call_next(request)
-    response.headers["X-Process-Time-ms"] = f"{(time.perf_counter() - started) * 1000:.2f}"
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    response.headers["X-Process-Time-ms"] = f"{elapsed_ms:.2f}"
+    if os.getenv("AIH_AGENT_DEBUG", "false").lower() in {"1", "true", "yes", "on"}:
+        route = "/api/v1/stores/{store}/{key}" if request.url.path.startswith("/api/v1/stores/") else request.url.path
+        print(f"[AIH Agent][DEBUG] {request.method} {route} -> {response.status_code} ({elapsed_ms:.2f} ms)")
     return response
 
 
@@ -87,6 +92,16 @@ def health(_: None = Depends(authorized)):
 @app.get("/api/v1/database/info")
 def database_info(_: None = Depends(authorized)):
     return database.info()
+
+
+@app.get("/api/v1/database/telemetry")
+def database_telemetry(_: None = Depends(authorized)):
+    return database.telemetry()
+
+
+@app.post("/api/v1/database/telemetry/reset")
+def reset_database_telemetry(_: None = Depends(authorized)):
+    return {"reset": True, "telemetry": database.telemetry(reset=True)}
 
 
 @app.get("/api/v1/stores/{store}")
