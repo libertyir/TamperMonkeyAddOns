@@ -55,36 +55,56 @@ class WebAPIStorageUI extends Framework.BaseSettings {
         const concurrency = this.input("2", "number", "100px"); concurrency.min = "1"; concurrency.max = "16";
         const output = this.element("pre", { textContent: "Ready. Benchmark records are temporary and cleaned up automatically.",
             style: "white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin-top:16px;border:1px solid #444;border-radius:5px;color:#bbb;font-size:12px;line-height:1.6;max-height:520px;overflow:auto;" });
-        const getConfig = () => ({ provider: provider.value, endpoint: endpoint.value.trim(), token: token.value.trim() || this.config.token });
+        const getConfig = async () => {
+            // Always read the persisted value: the settings panel can be rendered again
+            // without reusing the instance that originally ran init().
+            const saved = await Framework.GM.getValue("aih_data_provider_config", {});
+            const stored = saved && typeof saved === "object" ? saved : {};
+            const config = {
+                provider: provider.value,
+                endpoint: endpoint.value.trim(),
+                token: token.value.trim() || (typeof stored.token === "string" && stored.token) || this.config.token || ""
+            };
+            this.config = { ...config };
+            return config;
+        };
         const saveConfig = async () => {
-            const config = getConfig();
-            if (config.provider !== "gm" && (!config.endpoint || !config.token)) throw new Error("Endpoint and Bearer token are required for remote storage.");
-            await Framework.GM.setValue("aih_data_provider_config", config); this.config = config; token.value = "";
-            token.placeholder = config.token ? "Saved Bearer token (leave blank to keep)" : "Enter Bearer token"; return config;
+            const config = await getConfig();
+            if (config.provider !== "gm" && !config.endpoint) throw new Error("Agent endpoint is missing.");
+            if (config.provider !== "gm" && !config.token) throw new Error("Bearer token is missing. Enter it once and save; the saved token will be reused.");
+            await Framework.GM.setValue("aih_data_provider_config", config);
+            const persisted = await Framework.GM.getValue("aih_data_provider_config", null);
+            if (!persisted || persisted.provider !== config.provider || persisted.endpoint !== config.endpoint || persisted.token !== config.token) {
+                throw new Error("Provider settings could not be verified in GM storage.");
+            }
+            this.config = config;
+            token.value = "";
+            token.placeholder = config.token ? "Saved Bearer token (leave blank to keep)" : "Enter Bearer token";
+            return config;
         };
         const save = this.button("Save Provider", async () => {
             try { const config = await saveConfig(); output.textContent = "Saved in GM. Reload the page to activate " + config.provider.toUpperCase() + ". Existing data is not moved, copied or deleted."; }
             catch (error) { output.textContent = "Unable to save: " + error.message; }
         });
         const testHTTP = this.button("Test WebAPI", async () => {
-            try { const config = getConfig(); if (!config.endpoint || !config.token) throw new Error("Endpoint and Bearer token are required."); const result = await Framework.Data.testWebAPI(config); output.textContent = "WebAPI connection successful.\n" + JSON.stringify(result, null, 2); }
+            try { const config = await getConfig(); if (!config.endpoint) throw new Error("Agent endpoint is missing."); if (!config.token) throw new Error("Bearer token is missing from the input and saved GM settings."); const result = await Framework.Data.testWebAPI(config); output.textContent = "WebAPI connection successful.\n" + JSON.stringify(result, null, 2); }
             catch (error) { output.textContent = "WebAPI connection failed: " + error.message; }
         });
         const testWS = this.button("Test WebSocket", async () => {
-            try { const config = getConfig(); if (!config.endpoint || !config.token) throw new Error("Endpoint and Bearer token are required."); const result = await this.testWebSocket(config); output.textContent = "WebSocket authenticated successfully.\n" + JSON.stringify(result, null, 2); }
+            try { const config = await getConfig(); if (!config.endpoint) throw new Error("Agent endpoint is missing."); if (!config.token) throw new Error("Bearer token is missing from the input and saved GM settings."); const result = await this.testWebSocket(config); output.textContent = "WebSocket authenticated successfully.\n" + JSON.stringify(result, null, 2); }
             catch (error) { output.textContent = "WebSocket connection failed: " + error.message; }
         });
         const stressHTTP = this.button("Run WebAPI Stress Test", async () => {
             if (this.running) return; this.running = true; stressHTTP.disabled = true;
             output.textContent = "Running WebAPI benchmark…";
-            try { const config = getConfig(); if (!config.endpoint || !config.token) throw new Error("Endpoint and Bearer token are required."); const result = await Framework.Data.testWebAPI(config, { benchmark: true, iterations: Number(iterations.value), concurrency: Number(concurrency.value) }); output.textContent = JSON.stringify(result, null, 2); }
+            try { const config = await getConfig(); if (!config.endpoint) throw new Error("Agent endpoint is missing."); if (!config.token) throw new Error("Bearer token is missing from the input and saved GM settings."); const result = await Framework.Data.testWebAPI(config, { benchmark: true, iterations: Number(iterations.value), concurrency: Number(concurrency.value) }); output.textContent = JSON.stringify(result, null, 2); }
             catch (error) { output.textContent = "WebAPI benchmark failed: " + error.message; }
             finally { this.running = false; stressHTTP.disabled = false; }
         });
         const stressWS = this.button("Run WebSocket Stress Test", async () => {
             if (this.running) return; this.running = true; stressWS.disabled = true;
             output.textContent = "Running WebSocket benchmark…";
-            try { const config = getConfig(); if (!config.endpoint || !config.token) throw new Error("Endpoint and Bearer token are required."); const result = await this.runWebSocketBenchmark(config, { iterations: Number(iterations.value), concurrency: Number(concurrency.value) }); output.textContent = JSON.stringify(result, null, 2); }
+            try { const config = await getConfig(); if (!config.endpoint) throw new Error("Agent endpoint is missing."); if (!config.token) throw new Error("Bearer token is missing from the input and saved GM settings."); const result = await this.runWebSocketBenchmark(config, { iterations: Number(iterations.value), concurrency: Number(concurrency.value) }); output.textContent = JSON.stringify(result, null, 2); }
             catch (error) { output.textContent = "WebSocket benchmark failed: " + error.message; }
             finally { this.running = false; stressWS.disabled = false; }
         });
