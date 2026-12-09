@@ -245,10 +245,10 @@
                 };
             }
 
-            const service = Framework.SiteIntelligence;
+            const service = Framework.ResourceScanner;
 
             if (!service || typeof service.scan !== "function") {
-                throw new Error("Central Site Intelligence service is unavailable.");
+                throw new Error("Central ResourceScanner service is unavailable.");
             }
 
             const result = await service.scan(url.href, {
@@ -298,11 +298,11 @@
 
             const central = result.record;
             if (!central) {
-                return {
-                    url: url.href,
-                    status: result.status,
-                    record: null
-                };
+                throw new Error(
+                    "ResourceScanner returned no resource record (HTTP " +
+                    String(result.status ?? "unknown") + ", " +
+                    String(result.semanticStatus || "unknown") + ")."
+                );
             }
 
             // A candidate is not a valid file merely because a record
@@ -316,6 +316,9 @@
                 return {
                     url: url.href,
                     status: result.status,
+                    semanticStatus: result.semanticStatus || central.semanticStatus || "unknown",
+                    failed: true,
+                    reason: "Resource did not pass central HTTP validation.",
                     record: null
                 };
             }
@@ -356,6 +359,8 @@
         async inspectCandidates(candidates, mode) {
             const results = [];
             const missing = [];
+            const failed = [];
+            let skipped = 0;
 
             for (
                 let i = 0;
@@ -368,30 +373,63 @@
                 );
 
                 const batchResults = await Promise.all(
-                    batch.map(url =>
-                        this.inspectFile(url, mode).catch(() => null)
-                    )
+                    batch.map(async url => {
+                        try {
+                            return await this.inspectFile(url, mode);
+                        } catch (error) {
+                            const failure = {
+                                url: url.href,
+                                status: 0,
+                                error: error?.message || String(error)
+                            };
+                            root.AnonymousInspectorDiagnostics?.log(
+                                "debug",
+                                "WebStructureInspector.SensitiveScanner",
+                                "candidate-failed",
+                                {
+                                    path: url.pathname,
+                                    message: failure.error
+                                }
+                            );
+                            return {
+                                ...failure,
+                                failed: true
+                            };
+                        }
+                    })
                 );
 
                 for (const result of batchResults) {
-                    if (!result || result.skipped) continue;
+                    if (!result || result.skipped) {
+                        skipped++;
+                        continue;
+                    }
 
                     if (
                         result.status === 404 ||
-                        (result.status !== 200 && !result.record)
+                        ["not-found", "soft-404"].includes(result.semanticStatus)
                     ) {
-                        // Remove stale "verified" entries after any definitive
-                        // non-200 result, not only 404.
                         missing.push(result.url);
                     } else if (result.record) {
                         results.push(result.record);
+                    } else if (result.failed) {
+                        failed.push({
+                            url: result.url,
+                            status: result.status,
+                            semanticStatus: result.semanticStatus || "unknown",
+                            error: result.reason || result.error || "Candidate validation failed."
+                        });
+                    } else {
+                        skipped++;
                     }
                 }
             }
 
             return {
                 results,
-                missing
+                missing,
+                failed,
+                skipped
             };
         }
 
@@ -568,30 +606,78 @@
                 );
             }
 
-            const inspected = await this.inspectCandidates(
-                candidateList,
-                mode
-            );
+            const resourceScanner = Framework.ResourceScanner;
+            if (!resourceScanner || typeof resourceScanner.scan !== "function") {
+                throw new Error("Central ResourceScanner service is unavailable.");
+            }
 
-            console.info(
-                "[WebStructureInspector] Sensitive Search completed:",
-                { checked: candidateList.length, accepted: inspected.results.length, missing: inspected.missing.length }
-            );
+            const wasPaused = resourceScanner.getStatus?.()?.paused === true;
+            if (wasPaused) {
+                await resourceScanner.resume();
+            }
 
-            const removed = await this.module.store.removeMany(
-                inspected.missing
-            );
+            try {
+                const inspected = await this.inspectCandidates(
+                    candidateList,
+                    mode
+                );
 
-            await this.module.store.replaceMany(
-                inspected.results
-            );
+                console.info(
+                    "[WebStructureInspector] Sensitive Search completed:",
+                    {
+                        checked: candidateList.length,
+                        accepted: inspected.results.length,
+                        missing: inspected.missing.length,
+                        skipped: inspected.skipped,
+                        failed: inspected.failed.length
+                    }
+                );
 
-            return {
-                candidatesChecked: candidateList.length,
-                sensitiveFound: this.module.store.getSensitive().length,
-                removed,
-                scannedAt: new Date().toISOString()
-            };
+                if (inspected.failed.length) {
+                    root.AnonymousInspectorDiagnostics?.log(
+                        "warn",
+                        "WebStructureInspector.SensitiveScanner",
+                        "scan-partial-failure",
+                        {
+                            checked: candidateList.length,
+                            failed: inspected.failed.length,
+                            examples: inspected.failed.slice(0, 10).map(item => ({
+                                path: (() => {
+                                    try { return new URL(item.url).pathname; }
+                                    catch { return ""; }
+                                })(),
+                                status: item.status,
+                                semanticStatus: item.semanticStatus,
+                                error: item.error
+                            }))
+                        }
+                    );
+                }
+
+                const removed = await this.module.store.removeMany(
+                    inspected.missing
+                );
+
+                await this.module.store.replaceMany(
+                    inspected.results
+                );
+
+                return {
+                    candidatesChecked: candidateList.length,
+                    accepted: inspected.results.length,
+                    missing: inspected.missing.length,
+                    skipped: inspected.skipped,
+                    failed: inspected.failed.length,
+                    failures: inspected.failed.slice(0, 20),
+                    sensitiveFound: this.module.store.getSensitive().length,
+                    removed,
+                    scannedAt: new Date().toISOString()
+                };
+            } finally {
+                if (wasPaused && resourceScanner.getStatus?.()?.paused !== true) {
+                    await resourceScanner.pause();
+                }
+            }
         }
     }
 

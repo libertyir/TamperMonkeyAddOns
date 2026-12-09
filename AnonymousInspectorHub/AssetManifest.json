@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.153",
+    "Version": "1.1.154",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1584,7 +1584,7 @@
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector.SensitiveScanner",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.SensitiveScanner.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "component",
