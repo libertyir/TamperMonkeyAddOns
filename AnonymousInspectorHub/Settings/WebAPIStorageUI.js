@@ -62,7 +62,7 @@ class WebAPIStorageUI extends Framework.BaseSettings {
             const stored = saved && typeof saved === "object" ? saved : {};
             const config = {
                 provider: provider.value,
-                endpoint: endpoint.value.trim(),
+                endpoint: endpoint.value.trim() || (provider.value !== "gm" && typeof stored.endpoint === "string" ? stored.endpoint.trim() : "") || this.config.endpoint || "",
                 token: token.value.trim() || (typeof stored.token === "string" && stored.token) || this.config.token || ""
             };
             this.config = { ...config };
