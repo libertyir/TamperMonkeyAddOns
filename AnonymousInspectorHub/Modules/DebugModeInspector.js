@@ -629,7 +629,7 @@
         // ==================================================
 
         async runInspection() {
-            Framework.Diagnostics?.setEnabled(true);
+            Framework.Diagnostics?.setLevel("debug");
             Framework.Diagnostics?.log("info", "DebugModeInspector", "inspection-started", { origin: location.origin });
             this.scanStartedAt = Date.now();
 

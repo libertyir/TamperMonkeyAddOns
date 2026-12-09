@@ -10,6 +10,8 @@
             this.current = null;
         }
         async open(id, context = {}) {
+            const startedAt = Date.now();
+            root.AnonymousInspectorDiagnostics?.log("info", "ViewerHost", "viewer-open-started", { viewerId: id, hasProvidedResult: Boolean(context.result) });
             if (this.current) await this.close();
             const viewer = this.registry.get(id);
             if (!viewer) throw new Error("Viewer is not available: " + id);
@@ -37,6 +39,7 @@
                     throw new Error("Viewer initialization failed: " + id);
                 }
                 this.current = { id, instance, context, managed };
+                root.AnonymousInspectorDiagnostics?.log("info", "ViewerHost", "viewer-opened", { viewerId: id, durationMs: Date.now() - startedAt, managed, available: instance.available !== false });
                 return {
                     id,
                     metadata: {
@@ -49,6 +52,7 @@
                     content: typeof instance.render === "function" ? instance.render() : null
                 };
             } catch (error) {
+                root.AnonymousInspectorDiagnostics?.log("error", "ViewerHost", "viewer-open-failed", { viewerId: id, durationMs: Date.now() - startedAt, message: error?.message || String(error) });
                 if (instance && typeof instance.destroy === "function") {
                     try { await instance.destroy(); } catch { }
                 }
@@ -59,6 +63,7 @@
             const current = this.current;
             this.current = null;
             if (!current) return false;
+            root.AnonymousInspectorDiagnostics?.log("info", "ViewerHost", "viewer-closed", { viewerId: current.id });
             if (!current.managed && current.instance &&
                 typeof current.instance.destroy === "function") {
                 await current.instance.destroy();

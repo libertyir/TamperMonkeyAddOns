@@ -2,16 +2,33 @@
 (function (root) {
     "use strict";
 
-    const diagnosticState = root.__AIH_DIAGNOSTIC_STATE__ || (root.__AIH_DIAGNOSTIC_STATE__ = { enabled: false, entries: [], maxEntries: 1200 });
+    const diagnosticState = root.__AIH_DIAGNOSTIC_STATE__ || (root.__AIH_DIAGNOSTIC_STATE__ = { level: "info", entries: [], maxEntries: 4000 });
+    const diagnosticLevels = { off: 0, error: 1, warn: 2, info: 3, debug: 4 };
+    diagnosticState.level = diagnosticLevels[diagnosticState.level] === undefined ? "info" : diagnosticState.level;
     const redactDiagnostic = value => {
-        if(typeof value==="string") return value.replace(/(authorization\s*[:=]\s*bearer\s+)[^\s,;]+/gi,"$1[REDACTED]").replace(/(password|passwd|token|secret|api[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi,"$1$2[REDACTED]").slice(0,2000);
-        if(Array.isArray(value)) return value.slice(0,30).map(redactDiagnostic);
-        if(value&&typeof value==="object"){const safe={};for(const [k,v] of Object.entries(value).slice(0,40))safe[k]=/token|password|secret|authorization|api.?key/i.test(k)?"[REDACTED]":redactDiagnostic(v);return safe;}return value;
+        if (typeof value === "string") return value.replace(/(authorization\s*[:=]\s*bearer\s+)[^\s,;]+/gi, "$1[REDACTED]").replace(/(password|passwd|token|secret|api[_-]?key)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]").replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@").replace(/([?&](?:access_token|token|api[_-]?key|password|secret|authorization|session|code)=)[^&#\s]*/gi, "$1[REDACTED]").slice(0, 2000);
+        if (Array.isArray(value)) return value.slice(0, 30).map(redactDiagnostic);
+        if (value && typeof value === "object") { const safe = {}; for (const [key, item] of Object.entries(value).slice(0, 40)) safe[key] = /token|password|secret|authorization|api.?key/i.test(key) ? "[REDACTED]" : redactDiagnostic(item); return safe; }
+        return value;
     };
-    const diagnostics=root.AnonymousInspectorDiagnostics||(root.AnonymousInspectorDiagnostics={
-        setEnabled(value){diagnosticState.enabled=value===true;return diagnosticState.enabled;},isEnabled(){return diagnosticState.enabled;},
-        log(level,scope,eventName,details={}){const severity=["debug","info","warn","error"].includes(level)?level:"info";if(!diagnosticState.enabled&&severity!=="error"&&severity!=="warn")return null;const entry=Object.freeze({timestamp:new Date().toISOString(),level:severity,scope:String(scope||"core").slice(0,80),event:String(eventName||"event").slice(0,120),details:redactDiagnostic(details)});diagnosticState.entries.push(entry);if(diagnosticState.entries.length>diagnosticState.maxEntries)diagnosticState.entries.splice(0,diagnosticState.entries.length-diagnosticState.maxEntries);try{root.dispatchEvent(new CustomEvent("aih:diagnostic",{detail:entry}));}catch(_){}const m=severity==="error"?"error":severity==="warn"?"warn":"debug";if(typeof console!=="undefined"&&console[m])console[m]("[AIH]["+entry.scope+"] "+entry.event,entry.details);return entry;},
-        snapshot(filter={}){return diagnosticState.entries.filter(x=>(!filter.scope||x.scope===filter.scope)&&(!filter.level||x.level===filter.level)).slice();},clear(){diagnosticState.entries.length=0;}
+    const diagnostics = root.AnonymousInspectorDiagnostics || (root.AnonymousInspectorDiagnostics = {
+        setLevel(level) { if (!Object.prototype.hasOwnProperty.call(diagnosticLevels, level)) throw new Error("Invalid diagnostic level: " + level); diagnosticState.level = level; return level; },
+        getLevel() { return diagnosticState.level; },
+        setEnabled(value) { return this.setLevel(value === true ? "debug" : "off"); },
+        isEnabled() { return diagnosticState.level !== "off"; },
+        log(level, scope, eventName, details = {}) {
+            const severity = Object.prototype.hasOwnProperty.call(diagnosticLevels, level) ? level : "info";
+            if (severity === "off" || diagnosticLevels[severity] > diagnosticLevels[diagnosticState.level]) return null;
+            const entry = Object.freeze({ timestamp: new Date().toISOString(), level: severity, scope: String(scope || "core").slice(0, 80), event: String(eventName || "event").slice(0, 120), details: redactDiagnostic(details) });
+            diagnosticState.entries.push(entry);
+            if (diagnosticState.entries.length > diagnosticState.maxEntries) diagnosticState.entries.splice(0, diagnosticState.entries.length - diagnosticState.maxEntries);
+            try { root.dispatchEvent(new CustomEvent("aih:diagnostic", { detail: entry })); } catch (_) {}
+            const method = severity === "error" ? "error" : severity === "warn" ? "warn" : severity === "info" ? "info" : "debug";
+            if (typeof console !== "undefined" && typeof console[method] === "function") console[method]("[AIH][" + entry.scope + "] " + entry.event, entry.details);
+            return entry;
+        },
+        snapshot(filter = {}) { return diagnosticState.entries.filter(item => (!filter.scope || item.scope === filter.scope) && (!filter.level || item.level === filter.level)).slice(); },
+        clear() { diagnosticState.entries.length = 0; }
     });
     class FrameworkFactory {
         constructor(options = {}) {
@@ -656,7 +673,7 @@
             const createDataCollection=name=>Object.freeze({get:key=>factory.invoke("dataGet",[name,key]),save:(record,key)=>factory.invoke("dataSave",[name,record,key]),upsert:(record,key)=>factory.invoke("dataSave",[name,record,key]),delete:key=>factory.invoke("dataDelete",[name,key]),getAll:()=>factory.invoke("dataGetAll",[name]),query:(filters={})=>factory.invoke("dataQuery",[name,filters])});
             const api = {
                 version: this.version,
-                Diagnostics: Object.freeze({setEnabled:v=>diagnostics.setEnabled(v),isEnabled:()=>diagnostics.isEnabled(),log:(l,s,e,d)=>diagnostics.log(l,s,e,d),snapshot:f=>diagnostics.snapshot(f),clear:()=>diagnostics.clear()}),
+                Diagnostics: Object.freeze({setEnabled:v=>diagnostics.setEnabled(v),setLevel:l=>diagnostics.setLevel(l),getLevel:()=>diagnostics.getLevel(),isEnabled:()=>diagnostics.isEnabled(),log:(l,s,e,d)=>diagnostics.log(l,s,e,d),snapshot:f=>diagnostics.snapshot(f),clear:()=>diagnostics.clear()}),
 
                 GM: Object.freeze({
                     getValue(key, fallback) {

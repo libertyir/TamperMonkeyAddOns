@@ -1028,11 +1028,15 @@
         }
 
         setScanState(state = {}) {
+            const status = state.status || "idle";
+            if (this.lastDiagnosticScanStatus !== status) {
+                root.AnonymousInspectorDiagnostics?.log("info", "UIManager", "scan-state-changed", { previous: this.lastDiagnosticScanStatus || "unknown", status });
+                this.lastDiagnosticScanStatus = status;
+            }
             if (!this.mainButton) {
                 return;
             }
 
-            const status = state.status || "idle";
             const scanning = [
                 "running",
                 "refreshing"
@@ -1090,6 +1094,7 @@
                     : "";
 
             const phase = progress.phase || "";
+            if (phase) root.AnonymousInspectorDiagnostics?.log("debug", "UIManager", "scan-progress", { total, completed, failed, moduleId: currentModule, phase, percent });
 
             let message =
                 "Scanning modules: " +

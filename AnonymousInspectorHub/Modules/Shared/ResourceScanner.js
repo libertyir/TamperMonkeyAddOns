@@ -2,6 +2,8 @@
 (function (root) {
     "use strict";
 
+    const diagnosticLog = (level, event, details = {}) => root.AnonymousInspectorDiagnostics?.log(level, "ResourceScanner", event, details);
+
     class ModuleResourceScanner {
         constructor(options = {}) {
             if (!options.repository) {
@@ -359,6 +361,8 @@
         // --------------------------------------------------
 
         async scan(url, options = {}) {
+            const scanStartedAt = Date.now();
+            diagnosticLog("debug", "resource-scan-requested", { url: String(url || "").slice(0, 500), source: options.source || null, force: options.force === true, needContent: options.needContent === true, validateContent: options.validateContent === true });
             this.ensureInitialized();
 
             if (this.paused) {
@@ -371,6 +375,7 @@
             const existing = this.inFlight.get(normalizedUrl);
 
             if (existing) {
+                diagnosticLog("debug", "resource-scan-joined-inflight", { url: normalizedUrl });
                 const result = await existing.promise;
 
                 if (
@@ -417,7 +422,11 @@
             try {
                 const result = await promise;
                 this.publishScanResult(result, options.source);
+                diagnosticLog("debug", "resource-scan-completed", { url: normalizedUrl, source: settings.source, durationMs: Date.now() - scanStartedAt, status: result?.status, semanticStatus: result?.semanticStatus, contentAvailable: result?.contentAvailable === true, contentLength: result?.content?.length || 0 });
                 return result;
+            } catch (error) {
+                diagnosticLog("error", "resource-scan-failed", { url: normalizedUrl, source: settings.source, durationMs: Date.now() - scanStartedAt, message: error?.message || String(error) });
+                throw error;
             } finally {
                 const current = this.inFlight.get(normalizedUrl);
 

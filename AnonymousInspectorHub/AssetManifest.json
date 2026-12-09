@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.141",
+    "Version": "1.1.142",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -58,7 +58,7 @@
                 {
                     "id": "Core_Framework",
                     "path": "Core/Framework.js",
-                    "version": "1.0.3",
+                    "version": "1.0.4",
                     "type": "javascript",
                     "required": true
                 },
@@ -86,14 +86,14 @@
                 {
                     "id": "Core_ModuleManager",
                     "path": "Core/ModuleManager.js",
-                    "version": "1.0.5",
+                    "version": "1.0.6",
                     "type": "javascript",
                     "required": true
                 },
                 {
                     "id": "Core_ModuleRunner",
                     "path": "Core/ModuleRunner.js",
-                    "version": "1.0.13",
+                    "version": "1.0.14",
                     "type": "javascript",
                     "required": true
                 },
@@ -142,14 +142,14 @@
                 {
                     "id": "Core_UIManager",
                     "path": "Core/UIManager.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": true
                 },
                 {
                     "id": "Core_ViewerHost",
                     "path": "Core/ViewerHost.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": true
                 },
@@ -262,7 +262,7 @@
                 {
                     "id": "Settings_RequestLogsUI",
                     "path": "Settings/RequestLogsUI.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false
                 },
@@ -726,7 +726,7 @@
                 {
                     "id": "Modules_DebugModeInspector_Entry",
                     "path": "Modules/DebugModeInspector.js",
-                    "version": "1.0.3",
+                    "version": "1.0.4",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",
@@ -1421,7 +1421,7 @@
                 {
                     "id": "Modules_File_Modules_Shared_ResourceScanner",
                     "path": "Modules/Shared/ResourceScanner.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "external"

@@ -77,9 +77,44 @@
             return this.componentOwners.get(String(runtimeId || "")) || null;
         }
 
+        instrumentModuleClass(id, ModuleClass) {
+            const prototype = ModuleClass.prototype;
+            if (!prototype || prototype.__aihDiagnosticsInstrumented) return ModuleClass;
+            const methodPattern = /^(init|scan|scan[A-Z_]|run[A-Z_]|collect|analy[sz]|detect|probe|fetch|load|build|persist|save|restore|notify|publish|process|parse|validate|render|refresh|open|close|start|stop|clear|reset|getResult|destroy)/i;
+            for (const methodName of Object.getOwnPropertyNames(prototype)) {
+                if (methodName === "constructor" || !methodPattern.test(methodName)) continue;
+                const descriptor = Object.getOwnPropertyDescriptor(prototype, methodName);
+                if (!descriptor || typeof descriptor.value !== "function" || descriptor.writable !== true) continue;
+                const original = descriptor.value;
+                if (original.__aihDiagnosticWrapper) continue;
+                const wrapped = function(...args) {
+                    const logger = root.AnonymousInspectorDiagnostics;
+                    const moduleId = this.constructor.id || id;
+                    const detailed = methodName !== "scan" && methodName !== "init" && methodName !== "destroy";
+                    const level = detailed ? "debug" : "info";
+                    const started = (root.performance?.now?.() ?? Date.now());
+                    const argSummary = args.map(value => value === null ? "null" : Array.isArray(value) ? { type: "array", length: value.length } : typeof value === "object" ? { type: "object", keys: Object.keys(value).slice(0, 12) } : typeof value);
+                    const summarize = value => value === null || value === undefined ? value : Array.isArray(value) ? { type: "array", length: value.length } : typeof value === "object" ? { type: "object", keys: Object.keys(value).slice(0, 20), available: value.available, count: value.count, findings: Array.isArray(value.findings) ? value.findings.length : undefined, results: Array.isArray(value.results) ? value.results.length : undefined } : typeof value === "string" ? { type: "string", length: value.length } : value;
+                    logger?.log(level, moduleId, methodName + ":started", { args: argSummary });
+                    const finish = (status, value) => logger?.log(status === "failed" ? "error" : level, moduleId, methodName + ":" + status, { durationMs: Number(((root.performance?.now?.() ?? Date.now()) - started).toFixed(2)), result: status === "failed" ? undefined : summarize(value), error: status === "failed" ? (value?.message || String(value)) : undefined });
+                    try {
+                        const result = original.apply(this, args);
+                        if (result && typeof result.then === "function") return result.then(value => { finish("completed", value); return value; }, error => { finish("failed", error); throw error; });
+                        finish("completed", result);
+                        return result;
+                    } catch (error) { finish("failed", error); throw error; }
+                };
+                Object.defineProperty(wrapped, "__aihDiagnosticWrapper", { value: true });
+                Object.defineProperty(prototype, methodName, { ...descriptor, value: wrapped });
+            }
+            Object.defineProperty(prototype, "__aihDiagnosticsInstrumented", { value: true, configurable: true });
+            return ModuleClass;
+        }
+
         register(id, ModuleClass) {
             this.validateId(id);
             this.validateModuleClass(ModuleClass);
+            this.instrumentModuleClass(id, ModuleClass);
             const ownerId = this.currentRegistrationOwner;
             const key = ownerId && ownerId !== id
                 ? this.getComponentRuntimeId(ownerId, id)
@@ -297,6 +332,8 @@
         }
 
         async startScanner(id, context = {}) {
+            const scanStartedAt = Date.now();
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleManager", "scanner-started", { moduleId: id, scope: context.scope || context.directoryUrl || null, forced: context.force === true });
             const ModuleClass = await this.load(id);
             if (typeof ModuleClass.prototype.scan !== "function") {
                 throw new Error("Scanner does not implement scan(): " + id);
@@ -326,6 +363,7 @@
                     force: false
                 });
                 if (!shouldScan) {
+                    root.AnonymousInspectorDiagnostics?.log("info", "ModuleManager", "scanner-cache-hit", { moduleId: id, scope, ttl });
                     if (ownerId && localId !== id && cachedRecord) {
                         const providerKey = [
                             "module-result",
@@ -356,7 +394,7 @@
             this.scannerInstances.set(id, state);
             try {
                 const result = await instance.scan(context);
-                if (state.status === "stopped") return null;
+                if (state.status === "stopped") { root.AnonymousInspectorDiagnostics?.log("warn", "ModuleManager", "scanner-stopped", { moduleId: id, durationMs: Date.now() - scanStartedAt }); return null; }
                 state.status = "completed";
                 state.completedAt = new Date().toISOString();
                 const scope = this.normalizeScope(
@@ -390,12 +428,14 @@
                         });
                     }
                 }
+                root.AnonymousInspectorDiagnostics?.log("info", "ModuleManager", "scanner-completed", { moduleId: id, durationMs: Date.now() - scanStartedAt, available: result?.available !== false, resultKeys: result && typeof result === "object" ? Object.keys(result).slice(0, 24) : [] });
                 return result;
             } catch (error) {
                 if (state.status === "stopped") return null;
                 state.status = "failed";
                 state.error = error.message || String(error);
                 state.completedAt = new Date().toISOString();
+                root.AnonymousInspectorDiagnostics?.log("error", "ModuleManager", "scanner-failed", { moduleId: id, durationMs: Date.now() - scanStartedAt, message: state.error });
                 throw error;
             } finally {
                 // Scanner results are persisted before this point. Release the
@@ -408,6 +448,7 @@
                     this.scannerInstances.get(id) === state
                 ) {
                     this.scannerInstances.delete(id);
+                    root.AnonymousInspectorDiagnostics?.log("debug", "ModuleManager", "scanner-instance-released", { moduleId: id });
                     await this.destroyInstance(instance);
                 }
             }

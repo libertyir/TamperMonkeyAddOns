@@ -51,6 +51,9 @@
             // Exclude disabled modules before inspecting, loading, restoring,
             // or resolving any of their Viewer/Provider components.
             const ids = configuredIds.filter(id => !disabled.has(id));
+            const debugModeEnabled = ids.some(id => /debugmodeinspector/i.test(id));
+            root.AnonymousInspectorDiagnostics?.setLevel(debugModeEnabled ? "debug" : "info");
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "module-selection-complete", { configured: configuredIds.length, enabled: ids.length, disabled: configuredIds.length - ids.length, debugModeEnabled });
             manager.setAllowedModuleIds?.(ids);
 
             this.activeDescriptorIds = [];
@@ -228,6 +231,7 @@
 
             if (!options.loadOnly) {
                 await this.buildScannerQueue([...descriptorIds]);
+                root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scanner-queue-ready", { total: this.scannerQueue.length, scanners: this.scannerQueue.map(item => item.id) });
             }
             await this.refreshMenuEntries([...descriptorIds]);
 
@@ -237,6 +241,7 @@
                 status: "idle"
             });
 
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "module-startup-completed", { loaded: loadedIds.length, failed: failedLoads.length, scanners: this.scannerQueue.length, availableModules: availableModules.length });
             return {
                 loaded: loadedIds.length,
                 failed: failedLoads.length,
@@ -523,6 +528,8 @@
             }
 
             const currentPromise = (async () => {
+                const scanStartedAt = Date.now();
+                root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scan-started", { queuedScanners: this.scannerQueue.length, origin: location.origin });
                 try {
                     this.scanPaused = false;
                     this.scanStatus = "preparing";
@@ -572,6 +579,7 @@
 
                     if (!this.scannerQueue.length) {
                         this.scanStatus = "completed";
+                        root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scan-completed", { durationMs: Date.now() - scanStartedAt, completed: 0, failed: 0, total: 0, reason: "empty-queue" });
                         this.kernel.uiManager.setScanState({
                             status: "completed"
                         });
@@ -591,8 +599,13 @@
                         status: "running"
                     });
 
-                    return await this.processScannerQueue();
+                    const result = await this.processScannerQueue();
+                    root.AnonymousInspectorDiagnostics?.log(result.status === "completed" ? "info" : "warn", "ModuleRunner", "scan-finished", { ...result, durationMs: Date.now() - scanStartedAt });
+                    return result;
 
+                } catch (error) {
+                    root.AnonymousInspectorDiagnostics?.log("error", "ModuleRunner", "scan-failed", { durationMs: Date.now() - scanStartedAt, message: error?.message || String(error) });
+                    throw error;
                 } finally {
                     if (this.scanPromise === currentPromise) {
                         this.scanPromise = null;
@@ -901,11 +914,13 @@
             return this.menuEntries;
         }
 
-        async initializeViewerForScanner() {
+        async initializeViewerForScanner(item = null) {
             // Scanner completion only changes menu eligibility. The Viewer
             // is instantiated lazily when the user clicks its menu entry.
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scanner-result-publishing", { moduleId: item?.id || null });
             await this.refreshMenuEntries();
             this.kernel.uiManager.refreshMenu();
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scanner-result-published", { moduleId: item?.id || null, viewerEntries: this.menuEntries.length });
         }
 
         async processScannerQueue() {
@@ -930,6 +945,8 @@
 
                 this.activeScannerId = item.id;
 
+                const scannerStartedAt = Date.now();
+                root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scanner-queue-item-started", { moduleId: item.id, index: this.nextScannerIndex + 1, total });
                 ui.setProgress({
                     total,
                     completed: this.completedScanners,
@@ -943,6 +960,7 @@
                         item.id,
                         item.context
                     );
+                    root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scanner-result-ready", { moduleId: item.id, durationMs: Date.now() - scannerStartedAt, available: scanResult?.available !== false, resultKeys: scanResult && typeof scanResult === "object" ? Object.keys(scanResult).slice(0, 24) : [] });
 
                     if (
                         !this.scanPaused &&
@@ -951,6 +969,7 @@
                         await this.initializeViewerForScanner(item);
                     }
                 } catch (error) {
+                    root.AnonymousInspectorDiagnostics?.log("error", "ModuleRunner", "scanner-queue-item-failed", { moduleId: item.id, durationMs: Date.now() - scannerStartedAt, message: error?.message || String(error) });
                     if (!this.scanPaused) {
                         this.failedScanners++;
 
@@ -970,6 +989,7 @@
 
                 this.nextScannerIndex++;
                 this.completedScanners++;
+                root.AnonymousInspectorDiagnostics?.log("debug", "ModuleRunner", "scanner-queue-progress", { completed: this.completedScanners, failed: this.failedScanners, total, moduleId: item.id });
 
                 ui.setProgress({
                     total,
@@ -1010,6 +1030,7 @@
 
             ui.hideProgress();
             this.kernel.resourceScannerInstance?.pause?.();
+            root.AnonymousInspectorDiagnostics?.log("info", "ModuleRunner", "scanner-queue-completed", { completed: this.completedScanners, failed: this.failedScanners, total });
 
             return {
                 status: "completed",
