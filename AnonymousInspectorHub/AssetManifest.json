@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.128",
+    "Version": "1.1.129",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -724,12 +724,13 @@
                     "role": "component"
                 },
                 {
-                    "id": "Modules_File_Modules_DebugModeInspector",
+                    "id": "Modules_DebugModeInspector_Entry",
                     "path": "Modules/DebugModeInspector.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "moduleId": "DebugModeInspector",
+                    "role": "entry"
                 },
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_CVE_GitHub",
