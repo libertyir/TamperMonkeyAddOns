@@ -44,13 +44,47 @@
             // STORAGE
             // --------------------------------------------------
 
-            const GMAdapterClass=root.AnonymousInspectorGMStorageAdapter,WebAPIAdapterClass=root.AnonymousInspectorWebAPIStorageAdapter,WebSocketAdapterClass=root.AnonymousInspectorWebSocketStorageAdapter;
-            if(typeof GMAdapterClass!=="function"||typeof WebAPIAdapterClass!=="function")throw new Error("GM and WebAPI storage adapters are required.");
-            kernel.gmStorageAdapter=new GMAdapterClass({gm:kernel.gm});kernel.webAPIStorageAdapter=new WebAPIAdapterClass({gm:kernel.gm});
-            kernel.storageAdapter=kernel.gmStorageAdapter;kernel.storageManager=new root.AnonymousInspectorStorageManager({defaultAdapter:"gm"});
-            kernel.storageManager.registerAdapter("gm",kernel.gmStorageAdapter);kernel.storageManager.registerAdapter("webapi",kernel.webAPIStorageAdapter);
-            kernel.webSocketStorageAdapter=typeof WebSocketAdapterClass==="function"?new WebSocketAdapterClass({gm:kernel.gm}):null;
-            if(kernel.webSocketStorageAdapter)kernel.storageManager.registerAdapter("websocket",kernel.webSocketStorageAdapter);
+            const GMAdapterClass = root.AnonymousInspectorGMStorageAdapter;
+            const WebAPIAdapterClass = root.AnonymousInspectorWebAPIStorageAdapter;
+            let WebSocketAdapterClass = root.AnonymousInspectorWebSocketStorageAdapter;
+
+            if (typeof GMAdapterClass !== "function" || typeof WebAPIAdapterClass !== "function") {
+                throw new Error("GM and WebAPI storage adapters are required.");
+            }
+
+            // Optional assets are cached by AssetManager but are not evaluated
+            // automatically. Load the WebSocket adapter explicitly before use.
+            if (typeof WebSocketAdapterClass !== "function") {
+                const assetId = "Storage_WebSocketStorageAdapter";
+                const source = kernel.assetManager?.getTextById(assetId);
+                if (typeof source === "string" && source.trim()) {
+                    try {
+                        new Function(source + "\n//# sourceURL=asset://" + assetId)();
+                        WebSocketAdapterClass = root.AnonymousInspectorWebSocketStorageAdapter;
+                    } catch (error) {
+                        root.AnonymousInspectorDiagnostics?.log(
+                            "warn",
+                            "ServiceFactory",
+                            "websocket-adapter-load-failed",
+                            { message: error?.message || String(error) }
+                        );
+                    }
+                }
+            }
+
+            kernel.gmStorageAdapter = new GMAdapterClass({ gm: kernel.gm });
+            kernel.webAPIStorageAdapter = new WebAPIAdapterClass({ gm: kernel.gm });
+            kernel.storageAdapter = kernel.gmStorageAdapter;
+            kernel.storageManager = new root.AnonymousInspectorStorageManager({ defaultAdapter: "gm" });
+            kernel.storageManager.registerAdapter("gm", kernel.gmStorageAdapter);
+            kernel.storageManager.registerAdapter("webapi", kernel.webAPIStorageAdapter);
+
+            kernel.webSocketStorageAdapter = typeof WebSocketAdapterClass === "function"
+                ? new WebSocketAdapterClass({ gm: kernel.gm })
+                : null;
+            if (kernel.webSocketStorageAdapter) {
+                kernel.storageManager.registerAdapter("websocket", kernel.webSocketStorageAdapter);
+            }
             if(typeof root.AnonymousInspectorDataManager!=="function")throw new Error("DataManager is unavailable.");
             kernel.dataManager=new root.AnonymousInspectorDataManager(kernel.storageManager);
             if(typeof root.AnonymousInspectorGMUsageMonitor!=="function")throw new Error("GMUsageMonitor is unavailable.");
