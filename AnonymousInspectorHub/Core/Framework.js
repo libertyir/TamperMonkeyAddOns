@@ -839,7 +839,7 @@
                 Crypto: factory.createCryptoAPI(),
 
                 Storage:factory.createStorageAPI(),
-                Data:Object.freeze({Sites:createDataCollection("sites"),Resources:createDataCollection("resources"),Scans:createDataCollection("scans"),Findings:createDataCollection("findings"),Modules:createDataCollection("moduleData"),getStatus:()=>factory.invoke("dataGetStatus",[]),testWebAPI:config=>factory.invoke("dataTestWebAPI",[config])}),
+                Data:Object.freeze({Sites:createDataCollection("sites"),Resources:createDataCollection("resources"),Scans:createDataCollection("scans"),Findings:createDataCollection("findings"),Modules:createDataCollection("moduleData"),getStatus:()=>factory.invoke("dataGetStatus",[]),testWebAPI:(config,options={})=>factory.invoke("dataTestWebAPI",[config,options])}),
 
                 // Site Intelligence owns only the central resource repository.
                 SiteIntelligence: factory.createSiteIntelligenceAPI(),
