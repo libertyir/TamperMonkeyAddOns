@@ -10,6 +10,7 @@
             this.origin = new URL(origin).origin;
             this.storageKey = "web-structure-tree:" + this.origin;
             this.service = Framework.SiteIntelligence;
+            this.recordsCache = null;
             if (!this.service || typeof this.service.getResourceReference !== "function") {
                 throw new Error("Core Resource service is unavailable.");
             }
@@ -91,12 +92,20 @@
         }
 
         getAll() {
-            return this.service.getAllResourceReferences()
+            if (this.recordsCache) return this.recordsCache;
+
+            this.recordsCache = this.service.getAllResourceReferences()
                 .filter(record => {
                     try { return new URL(record.url).origin === this.origin && this.isVisible(record); } catch { return false; }
                 })
                 .map(record => this.toView(record))
                 .filter(Boolean);
+
+            return this.recordsCache;
+        }
+
+        invalidateCache() {
+            this.recordsCache = null;
         }
 
         getByPath(path) {
@@ -128,6 +137,7 @@
                 }
             };
             const record = await this.service.upsertResource(url, updates);
+            this.invalidateCache();
             return this.toView(record);
         }
 

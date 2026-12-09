@@ -12,6 +12,10 @@
             this.expanded = new Set(["/"]);
             this.currentDirectory = module.currentDirectory;
             this.lastRoot = null;
+            this.treeRecords = null;
+            this.treeCache = null;
+            this.sensitiveCache = new WeakMap();
+            this.rootVisibleLimit = 200;
             this.busy = false;
             this.activeViewer = null;
         }
@@ -69,17 +73,22 @@
         }
 
         containsSensitive(node) {
-            if (this.hasSensitive(node)) return true;
-
-            const children = node.children instanceof Map
-                ? node.children.values()
-                : [];
-
-            for (const child of children) {
-                if (this.containsSensitive(child)) return true;
+            if (this.sensitiveCache.has(node)) {
+                return this.sensitiveCache.get(node);
             }
 
-            return false;
+            let found = this.hasSensitive(node);
+            if (!found && node.children instanceof Map) {
+                for (const child of node.children.values()) {
+                    if (this.containsSensitive(child)) {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+
+            this.sensitiveCache.set(node, found);
+            return found;
         }
 
         shouldRenderNode(node) {
@@ -596,7 +605,12 @@
                 );
             }
 
-            const tree = this.module.treeBuilder.build(records);
+            if (this.treeRecords !== records || !this.treeCache) {
+                this.treeRecords = records;
+                this.treeCache = this.module.treeBuilder.build(records);
+                this.sensitiveCache = new WeakMap();
+            }
+            const tree = this.treeCache;
 
             this.expanded.add("/");
 
@@ -604,7 +618,13 @@
                 className: "wsi-tree"
             });
 
-            for (const child of tree.children.values()) {
+            const rootChildren = [...tree.children.values()];
+            let renderedRootChildren = 0;
+            const visibleRootChildren = this.search
+                ? rootChildren
+                : rootChildren.slice(0, this.rootVisibleLimit);
+
+            for (const child of visibleRootChildren) {
                 if (
                     this.filter === "sensitive" &&
                     !this.containsSensitive(child)
@@ -620,7 +640,21 @@
                 }
 
                 const childNode = this.renderNode(child, 0);
-                if (childNode) treeContainer.appendChild(childNode);
+                if (childNode) {
+                    treeContainer.appendChild(childNode);
+                    renderedRootChildren++;
+                }
+            }
+
+            if (!this.search && rootChildren.length > this.rootVisibleLimit) {
+                treeContainer.appendChild(this.button(
+                    "Show more (" + (rootChildren.length - this.rootVisibleLimit) + " remaining)",
+                    () => {
+                        this.rootVisibleLimit += 200;
+                        this.refresh();
+                    },
+                    "wsi-small"
+                ));
             }
 
             rootElement.appendChild(treeContainer);

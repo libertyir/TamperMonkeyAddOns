@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.132",
+    "Version": "1.1.133",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1567,7 +1567,7 @@
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceStore",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceStore.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "component",
@@ -1597,7 +1597,7 @@
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "component",
@@ -1607,7 +1607,7 @@
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "WebStructureInspectorModule",

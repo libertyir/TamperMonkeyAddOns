@@ -84,18 +84,7 @@
         }
 
         async loadDependencies() {
-            for (const assetId of WebStructureInspector.dependencies) {
-                await this.loadDependency(assetId);
-            }
-
-            const ns = globalThis.AnonymousInspectorWebStructure;
-
-            if (!ns) {
-                throw new Error("Web Structure namespace is unavailable.");
-            }
-
-            this.namespace = ns;
-
+            let ns = globalThis.AnonymousInspectorWebStructure;
             const required = [
                 "ResourceStore",
                 "ResourceAnalyzer",
@@ -106,6 +95,22 @@
                 "TreeBuilder",
                 "UIManager"
             ];
+
+            const dependenciesReady = ns &&
+                required.every(name => typeof ns[name] === "function");
+
+            if (!dependenciesReady) {
+                for (const assetId of WebStructureInspector.dependencies) {
+                    await this.loadDependency(assetId);
+                }
+                ns = globalThis.AnonymousInspectorWebStructure;
+            }
+
+            if (!ns) {
+                throw new Error("Web Structure namespace is unavailable.");
+            }
+
+            this.namespace = ns;
 
             for (const name of required) {
                 if (typeof ns[name] !== "function") {
