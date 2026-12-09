@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 import os
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict
 
@@ -143,10 +143,9 @@ def delete_record(store: str, key: str, _: None = Depends(authorized)):
 
 
 @app.websocket("/api/v1/ws")
-async def websocket_storage(websocket):
+async def websocket_storage(websocket: WebSocket):
     import asyncio
     import hmac
-    from fastapi import WebSocket, WebSocketDisconnect
     from starlette.concurrency import run_in_threadpool
 
     # WebSocket handshakes do not use the HTTP middleware, so enforce the
