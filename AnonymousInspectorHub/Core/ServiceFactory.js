@@ -153,7 +153,7 @@
                 kernel.resourceScannerReady = (async () => {
                     const service = await kernel.initializeSiteIntelligenceService();
                     const ScannerClass = loadAssetComponent(
-                        "Modules_Shared_ResourceScanner",
+                        "Modules_File_Modules_Shared_ResourceScanner",
                         "AnonymousInspectorModuleResourceScanner"
                     );
                     const scanner = new ScannerClass({
@@ -162,7 +162,7 @@
                     });
                     scanner.initialize();
                     const DialogClass = loadAssetComponent(
-                        "Modules_Shared_ResourceScannerDialog",
+                        "Modules_File_Modules_Shared_ResourceScannerDialog",
                         "AnonymousInspectorResourceScannerDialog"
                     );
                     kernel.resourceScannerDialog = new DialogClass();

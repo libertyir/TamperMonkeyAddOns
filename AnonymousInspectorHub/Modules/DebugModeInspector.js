@@ -49,35 +49,35 @@
 
         // Dependencies are Manifest asset IDs; filenames and paths stay in AssetManifest.
         static sharedDependencies = [
-            "Modules_DebugModeInspector_DebugModeInspector.PlatformDetector",
-            "Modules_DebugModeInspector_DebugModeInspector.RequestManager",
-            "Modules_DebugModeInspector_DebugModeInspector.EvidenceAnalyzer",
-            "Modules_DebugModeInspector_DebugModeInspector.ReportBuilder",
-            "Modules_DebugModeInspector_DebugModeInspector.ResponseBaseline",
-            "Modules_DebugModeInspector_DebugModeInspector.ErrorSignatureAnalyzer",
-            "Modules_DebugModeInspector_DebugModeInspector.ResponseContentAnalyzer",
-            "Modules_DebugModeInspector_DebugModeInspector.ExtensionProber",
-            "Modules_DebugModeInspector_DebugModeInspector.FrameworkFingerprinter",
-            "Modules_DebugModeInspector_DebugModeInspector.FrameworkDiagnostics",
-            "Modules_DebugModeInspector_DebugModeInspector.EvidenceCorrelator",
-            "Modules_DebugModeInspector_DebugModeInspector.CVE.NVD",
-            "Modules_DebugModeInspector_DebugModeInspector.CVE.OSV",
-            "Modules_DebugModeInspector_DebugModeInspector.CVE.GitHub",
-            "Modules_DebugModeInspector_DebugModeInspector.VulnerabilityLookup"
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_PlatformDetector",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_RequestManager",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_EvidenceAnalyzer",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ReportBuilder",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ResponseBaseline",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ErrorSignatureAnalyzer",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ExtensionProber",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_FrameworkFingerprinter",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_FrameworkDiagnostics",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_EvidenceCorrelator",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_CVE_NVD",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_CVE_OSV",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_CVE_GitHub",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_VulnerabilityLookup"
         ];
 
         static platformAssetIds = {
-            DotNet: "Modules_DebugModeInspector_DebugModeInspector.DotNet",
-            Laravel: "Modules_DebugModeInspector_DebugModeInspector.Laravel",
-            Django: "Modules_DebugModeInspector_DebugModeInspector.Django",
-            PHP: "Modules_DebugModeInspector_DebugModeInspector.PHP",
-            WordPress: "Modules_DebugModeInspector_DebugModeInspector.WordPress",
-            Flask: "Modules_DebugModeInspector_DebugModeInspector.Flask",
-            Node: "Modules_DebugModeInspector_DebugModeInspector.Node",
-            Java: "Modules_DebugModeInspector_DebugModeInspector.Java",
-            Rails: "Modules_DebugModeInspector_DebugModeInspector.Rails",
-            Go: "Modules_DebugModeInspector_DebugModeInspector.Go",
-            ThinkPHP: "Modules_DebugModeInspector_DebugModeInspector.ThinkPHP"
+            DotNet: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_DotNet",
+            Laravel: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Laravel",
+            Django: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Django",
+            PHP: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_PHP",
+            WordPress: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_WordPress",
+            Flask: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Flask",
+            Node: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Node",
+            Java: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Java",
+            Rails: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Rails",
+            Go: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Go",
+            ThinkPHP: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ThinkPHP"
         };
 
         // ==================================================
@@ -305,7 +305,7 @@
             this.vulnerabilityLookup = null;
             this.diagnosticsScanner = null;
             try {
-                await this.loadScript("Modules_DebugModeInspector_DebugModeInspector.Diagnostics");
+                await this.loadScript("Modules_File_Modules_DebugModeInspector_DebugModeInspector_Diagnostics");
                 if (typeof namespace.DiagnosticsScanner === "function") {
                     this.diagnosticsScanner = new namespace.DiagnosticsScanner();
                 }

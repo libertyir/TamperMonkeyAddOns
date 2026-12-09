@@ -14,6 +14,7 @@
             this.failedScanners = 0;
             this.activeScannerId = null;
             this.scanPromise = null;
+            this.refreshPromise = null;
             this.scanPaused = false;
             this.scanStatus = "idle";
             this.menuEntries = [];
@@ -879,8 +880,22 @@
                 });
             }
 
-            this.menuEntries = entries;
-            return entries;
+            const uniqueEntries = new Map();
+            for (const entry of entries) {
+                let metadata = null;
+                try {
+                    metadata = entry.getMetadata?.() || null;
+                } catch {
+                    // Ignore malformed optional metadata and fall back to entry ID.
+                }
+                const key = String(metadata?.id || entry.id || "").trim();
+                if (key && !uniqueEntries.has(key)) {
+                    uniqueEntries.set(key, entry);
+                }
+            }
+
+            this.menuEntries = [...uniqueEntries.values()];
+            return this.menuEntries;
         }
 
         async initializeViewerForScanner() {
@@ -1039,36 +1054,44 @@
         }
 
         async refreshScan() {
-            await this.stopScan();
+            if (this.refreshPromise) return this.refreshPromise;
 
-            this.scanStatus = "refreshing";
-            this.scanPaused = true;
+            this.refreshPromise = (async () => {
+                await this.stopScan();
 
-            this.kernel.uiManager.setScanState({
-                status: "refreshing"
-            });
-            this.kernel.uiManager.showProgress(
-                "Clearing all stored data for this website..."
-            );
+                this.scanStatus = "refreshing";
+                this.scanPaused = true;
 
-            // Clear first. Starting modules before this point can restore
-            // stale module results and sensitive findings into memory.
-            await this.clearWebsiteCache();
+                this.kernel.uiManager.setScanState({
+                    status: "refreshing"
+                });
+                this.kernel.uiManager.showProgress(
+                    "Clearing all stored data for this website..."
+                );
 
-            if (!this.kernel.modulesStarted) {
-                await this.kernel.startModules();
+                await this.clearWebsiteCache();
+
+                if (!this.kernel.modulesStarted) {
+                    await this.kernel.startModules();
+                }
+
+                await this.buildScannerQueue(
+                    this.kernel.allowedModuleIds || [],
+                    { force: true }
+                );
+
+                this.scanPaused = false;
+                this.scanStatus = "idle";
+                this.kernel.resourceScannerInstance?.resume?.();
+
+                return this.playScan();
+            })();
+
+            try {
+                return await this.refreshPromise;
+            } finally {
+                this.refreshPromise = null;
             }
-
-            await this.buildScannerQueue(
-                this.kernel.allowedModuleIds || [],
-                { force: true }
-            );
-
-            this.scanPaused = false;
-            this.scanStatus = "idle";
-            this.kernel.resourceScannerInstance?.resume?.();
-
-            return this.playScan();
         }
 
         async clearWebsiteCache() {
@@ -1077,102 +1100,120 @@
             const service = kernel.siteIntelligenceServiceInstance;
             const storage = kernel.Framework.Storage;
             const origin = location.origin;
-            const cleared = new Set();
+            const scopeTasks = new Map();
 
-            const clearModuleScope = async (moduleId, scope) => {
+            const addScope = (moduleId, scope) => {
+                if (!moduleId || !scope) return;
                 const normalizedScope = manager.normalizeScope(scope);
-                const moduleKey = [
-                    "module-result",
-                    moduleId,
-                    encodeURIComponent(normalizedScope)
-                ].join(":");
-                const scanKey = manager.createScanMetadataKey(
-                    moduleId,
-                    normalizedScope
-                );
-                const scanRecord = await manager.getScanRecord(
-                    moduleId,
-                    normalizedScope
-                );
-
-                if (scanRecord?.resultGuid) {
-                    await storage.deleteResult(scanRecord.resultGuid);
-                }
-                if (scanRecord?.executionGuid) {
-                    await storage.deleteExecution(scanRecord.executionGuid);
-                }
-
-                await storage.deleteMetadata(moduleKey);
-                await storage.deleteMetadata(scanKey);
-                cleared.add(moduleId + "::" + normalizedScope);
+                const key = moduleId + "::" + normalizedScope;
+                if (scopeTasks.has(key)) return;
+                scopeTasks.set(key, { moduleId, scope: normalizedScope });
             };
 
-            // Remove temporary response bodies and the central resource index.
-            if (kernel.resourceScannerInstance) {
-                await kernel.resourceScannerInstance.clearTemporaryCache(origin);
-            }
-            if (service?.repository) {
-                await service.repository.clear();
-            }
+            // Stop every scanner before deleting its persisted data.
+            await Promise.all(
+                [...manager.scannerInstances.keys()].map(id =>
+                    manager.stopScanner(id)
+                )
+            );
 
-            // Clear every scanner scope declared by the loaded descriptors,
-            // not only the entries left in the previous run queue.
-            for (const descriptorId of kernel.allowedModuleIds || []) {
+            // Resolve every descriptor scope once. Scanner and Viewer aliases
+            // often point to the same stored result, so deduplicate by ID+scope.
+            for (const descriptorId of new Set(kernel.allowedModuleIds || [])) {
                 const descriptor = manager.getDescriptor(descriptorId);
                 if (!descriptor) continue;
 
-                for (const component of descriptor.components || []) {
-                    if (component.type !== "module") continue;
-                    const ModuleClass = manager.get(component.runtimeId);
-                    if (!ModuleClass) continue;
+                const components = (descriptor.components || []).filter(
+                    component => component.type === "module"
+                );
 
-                    let scopes = [];
-                    try {
-                        scopes = await manager.getModuleScopes(
+                const scopeResults = await Promise.allSettled(
+                    components.map(async component => {
+                        const ModuleClass = manager.get(component.runtimeId);
+                        if (!ModuleClass) return;
+
+                        const scopes = await manager.getModuleScopes(
                             component.runtimeId,
                             ModuleClass
                         );
-                    } catch (error) {
+
+                        for (const item of scopes || []) {
+                            addScope(component.runtimeId, item.scope);
+
+                            if (component.id.endsWith("_Scanner")) {
+                                const viewerId = manager.getComponentRuntimeId(
+                                    descriptorId,
+                                    component.id.replace(/_Scanner$/, "_Viewer")
+                                );
+                                if (viewerId && viewerId !== component.runtimeId) {
+                                    addScope(viewerId, item.scope);
+                                }
+                            }
+                        }
+                    })
+                );
+
+                for (const result of scopeResults) {
+                    if (result.status === "rejected") {
                         console.warn(
                             "[Anonymous Inspector] Could not resolve refresh scopes:",
-                            component.id,
-                            error
+                            result.reason
                         );
-                    }
-
-                    const legacyId = manager.getComponentRuntimeId(
-                        descriptorId,
-                        component.id.replace(/_Scanner$/, "_Viewer")
-                    );
-
-                    for (const item of scopes) {
-                        await clearModuleScope(component.runtimeId, item.scope);
-                        if (legacyId !== component.runtimeId) {
-                            await clearModuleScope(legacyId, item.scope);
-                        }
                     }
                 }
             }
 
-            // Stop and dispose completed scanner instances too; some modules
-            // retain their ResourceStore and findings in memory after a scan.
-            for (const id of [...manager.scannerInstances.keys()]) {
-                await manager.stopScanner(id);
+            const clearScope = async ({ moduleId, scope }) => {
+                const moduleKey = [
+                    "module-result",
+                    moduleId,
+                    encodeURIComponent(scope)
+                ].join(":");
+                const scanKey = manager.createScanMetadataKey(moduleId, scope);
+                const scanRecord = await manager.getScanRecord(moduleId, scope);
+
+                const deletes = [
+                    storage.deleteMetadata(moduleKey),
+                    storage.deleteMetadata(scanKey)
+                ];
+
+                if (scanRecord?.resultGuid) {
+                    deletes.push(storage.deleteResult(scanRecord.resultGuid));
+                }
+                if (scanRecord?.executionGuid) {
+                    deletes.push(storage.deleteExecution(scanRecord.executionGuid));
+                }
+
+                await Promise.all(deletes);
+            };
+
+            // Clear independent storage areas concurrently. Scope deletion is
+            // bounded to avoid overwhelming GM/WebAPI adapters with a burst.
+            const globalClears = [
+                kernel.resourceScannerInstance?.clearTemporaryCache(origin),
+                service?.repository?.clear(),
+                storage.deleteMetadata("web-structure-tree:" + origin),
+                storage.deleteMetadata("sensitive-findings:" + origin)
+            ].filter(Boolean);
+
+            const tasks = [...scopeTasks.values()];
+            const batchSize = 12;
+
+            for (let index = 0; index < tasks.length; index += batchSize) {
+                const batch = tasks.slice(index, index + batchSize);
+                await Promise.all([
+                    Promise.all(batch.map(clearScope)),
+                    ...(index === 0 ? [Promise.all(globalClears)] : [])
+                ]);
             }
 
-            // Clear WebStructureInspector's persistent and in-memory tree.
-            const treeKey = "web-structure-tree:" + origin;
-            await storage.deleteMetadata(treeKey);
+            if (!tasks.length) {
+                await Promise.all(globalClears);
+            }
 
             const webNamespace = globalThis.AnonymousInspectorWebStructure;
             const sharedStore = webNamespace?.stores?.get(origin);
-            if (sharedStore) sharedStore.clear();
-
-            // Delete the old encrypted findings before the active inspector
-            // performs its fresh DOM scan and persists newly discovered values.
-            await storage.deleteMetadata(
-                "sensitive-findings:" + origin
-            );
+            await sharedStore?.clear?.();
 
             for (const instance of manager.getActiveInstances()) {
                 if (instance?.constructor?.id === "WebStructureInspector") {
@@ -1199,8 +1240,6 @@
                 }
             }
 
-
-
             this.scannerQueue = [];
             this.nextScannerIndex = 0;
             this.completedScanners = 0;
@@ -1209,7 +1248,7 @@
 
             return {
                 origin,
-                moduleScopesCleared: cleared.size
+                moduleScopesCleared: scopeTasks.size
             };
         }
 
