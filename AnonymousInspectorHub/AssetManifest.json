@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.129",
+    "Version": "1.1.130",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1525,68 +1525,84 @@
                     "role": "component"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_Collector",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.Collector",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.Collector.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_Collector"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_DirectoryScanner",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.DirectoryScanner",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.DirectoryScanner.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_DirectoryScanner"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_Grabber",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.Grabber",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.Grabber.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_Grabber"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_ResourceAnalyzer",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceAnalyzer",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceAnalyzer.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_ResourceAnalyzer"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_ResourceStore",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceStore",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.ResourceStore.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_ResourceStore"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_SensitiveScanner",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.SensitiveScanner",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.SensitiveScanner.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_SensitiveScanner"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_TreeBuilder",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.TreeBuilder",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.TreeBuilder.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_TreeBuilder"
                 },
                 {
-                    "id": "Modules_File_Modules_WebStructureInspector_WebStructureInspector_UIManager",
+                    "id": "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
                     "version": "1.0.0",
                     "type": "javascript",
                     "required": false,
-                    "role": "external"
+                    "role": "component",
+                    "moduleId": "WebStructureInspectorModule",
+                    "componentId": "WebStructureInspector_UIManager"
                 },
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector",
