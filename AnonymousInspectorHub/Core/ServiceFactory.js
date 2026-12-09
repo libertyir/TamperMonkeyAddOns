@@ -402,7 +402,7 @@
                 dataGet:(c,k)=>kernel.dataManager.get(c,k),dataSave:(c,r,k)=>kernel.dataManager.save(c,r,k),
                 dataDelete:(c,k)=>kernel.dataManager.delete(c,k),dataGetAll:c=>kernel.dataManager.getAll(c),
                 dataQuery:(c,f)=>kernel.dataManager.query(c,f),dataGetStatus:()=>kernel.dataManager.getStatus(),
-                dataTestWebAPI:async config=>{const adapter=new root.AnonymousInspectorWebAPIStorageAdapter({gm:kernel.gm});try{await adapter.initialize(config);return await adapter.testConnection();}finally{await adapter.destroy();}},
+                dataTestWebAPI:async(config,options={})=>{const adapter=new root.AnonymousInspectorWebAPIStorageAdapter({gm:kernel.gm});try{await adapter.initialize(config);return options.benchmark?await adapter.runBenchmark(options):await adapter.testConnection();}finally{await adapter.destroy();}},
 
                 // CONFIGURATION
 

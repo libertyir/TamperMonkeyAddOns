@@ -186,35 +186,23 @@
 
         async request(path, options = {}) {
             this.ensureInitialized();
-
             const method = options.method || "GET";
-            const headers = {
-                Accept: "application/json",
-                Authorization: "Bearer " + this.token,
-                ...(options.body !== undefined ? { "Content-Type": "application/json" } : {})
-            };
+            const headers = { Accept: "application/json", Authorization: "Bearer " + this.token,
+                ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}) };
             const body = options.body !== undefined ? JSON.stringify(options.body) : undefined;
-
+            const startedAt = root.performance?.now?.() ?? Date.now();
+            let serverTimeMs = null;
             try {
                 let result;
                 if (this.xmlHttpRequest) {
                     result = await new Promise((resolve, reject) => {
-                        this.xmlHttpRequest({
-                            method,
-                            url: this.endpoint + path,
-                            headers,
-                            data: body,
-                            timeout: this.timeout,
+                        this.xmlHttpRequest({ method, url: this.endpoint + path, headers, data: body, timeout: this.timeout,
                             onload: response => {
-                                if (response.status === 204) {
-                                    resolve(null);
-                                    return;
-                                }
-                                try {
-                                    resolve(this.parse(response.status, response.responseText || ""));
-                                } catch (error) {
-                                    reject(error);
-                                }
+                                const match = String(response.responseHeaders || "").match(/^x-process-time-ms:\\s*([0-9.]+)/im);
+                                if (match) serverTimeMs = Number(match[1]);
+                                if (response.status === 204) { resolve(null); return; }
+                                try { resolve(this.parse(response.status, response.responseText || "")); }
+                                catch (error) { reject(error); }
                             },
                             onerror: () => reject(new Error("WebAPI network request failed.")),
                             ontimeout: () => reject(new Error("WebAPI request timed out.")),
@@ -222,43 +210,75 @@
                         });
                     });
                 } else {
-                    const controller = typeof AbortController === "function"
-                        ? new AbortController()
-                        : null;
-                    const timeout = controller
-                        ? root.setTimeout(() => controller.abort(), this.timeout)
-                        : null;
+                    const controller = typeof AbortController === "function" ? new AbortController() : null;
+                    const timeout = controller ? root.setTimeout(() => controller.abort(), this.timeout) : null;
                     try {
-                        const response = await root.fetch(this.endpoint + path, {
-                            method,
-                            headers,
-                            body,
-                            signal: controller?.signal
-                        });
-                        result = response.status === 204
-                            ? null
-                            : this.parse(response.status, await response.text());
+                        const response = await root.fetch(this.endpoint + path, { method, headers, body, signal: controller?.signal });
+                        const headerValue = response.headers?.get?.("X-Process-Time-ms");
+                        if (headerValue !== null && headerValue !== undefined) serverTimeMs = Number(headerValue);
+                        result = response.status === 204 ? null : this.parse(response.status, await response.text());
                     } catch (error) {
-                        if (error?.name === "AbortError") {
-                            throw new Error("WebAPI request timed out.");
-                        }
+                        if (error?.name === "AbortError") throw new Error("WebAPI request timed out.");
                         throw error;
-                    } finally {
-                        if (timeout !== null) root.clearTimeout(timeout);
-                    }
+                    } finally { if (timeout !== null) root.clearTimeout(timeout); }
                 }
-
+                const elapsedMs = (root.performance?.now?.() ?? Date.now()) - startedAt;
+                const metrics = { method, path, clientMs: Number(elapsedMs.toFixed(2)),
+                    serverMs: Number.isFinite(serverTimeMs) ? serverTimeMs : null,
+                    overheadMs: Number.isFinite(serverTimeMs) ? Number(Math.max(0, elapsedMs - serverTimeMs).toFixed(2)) : null };
                 this.markRequestSuccess();
-                return result;
+                return options.captureMetrics ? { payload: result, metrics } : result;
             } catch (error) {
-                if (this.isConnectionFailure(error)) {
-                    this.markRequestFailure(error);
-                } else {
-                    // A valid HTTP response confirms that the API is reachable.
-                    this.markRequestSuccess();
-                }
+                if (this.isConnectionFailure(error)) this.markRequestFailure(error);
+                else this.markRequestSuccess();
                 throw error;
             }
+        }
+
+        async runBenchmark(options = {}) {
+            const iterations = Math.max(1, Math.min(30, Number(options.iterations) || 5));
+            const concurrency = Math.max(1, Math.min(16, Number(options.concurrency) || 2));
+            const samples = { health: [], database: [], put: [], get: [], delete: [] };
+            const errors = [];
+            const run = async (label, path, method = "GET", body) => {
+                const response = await this.request(path, { method, ...(body !== undefined ? { body } : {}), captureMetrics: true });
+                samples[label].push(response.metrics);
+                return response.payload;
+            };
+            const health = await run("health", "/health");
+            let database = null;
+            try { database = await run("database", "/database/info"); }
+            catch (error) { errors.push("Database info: " + error.message); }
+            const runWorker = async worker => {
+                for (let index = 0; index < iterations; index++) {
+                    const key = "__aih_api_benchmark__:" + Date.now().toString(36) + ":" + worker + ":" + index + ":" + Math.random().toString(36).slice(2, 8);
+                    try {
+                        const value = { marker: "aih-api-benchmark", worker, index, payload: "x".repeat(256) };
+                        await run("put", "/stores/metadata/" + encodeURIComponent(key), "PUT", { value });
+                        const loaded = await run("get", "/stores/metadata/" + encodeURIComponent(key));
+                        if (!loaded || loaded.value?.marker !== value.marker) throw new Error("Read-after-write verification failed.");
+                    } catch (error) { errors.push("Worker " + worker + ", iteration " + (index + 1) + ": " + error.message); }
+                    finally {
+                        try { await run("delete", "/stores/metadata/" + encodeURIComponent(key), "DELETE"); }
+                        catch (error) { errors.push("Cleanup " + key + ": " + error.message); }
+                    }
+                }
+            };
+            await Promise.all(Array.from({ length: concurrency }, (_, index) => runWorker(index + 1)));
+            const summarize = list => {
+                if (!list.length) return { count: 0 };
+                const values = list.map(item => item.clientMs).sort((x, y) => x - y);
+                const percentile = p => values[Math.min(values.length - 1, Math.ceil(values.length * p) - 1)];
+                const server = list.map(item => item.serverMs).filter(Number.isFinite);
+                const overhead = list.map(item => item.overheadMs).filter(Number.isFinite);
+                const avg = items => items.length ? Number((items.reduce((sum, value) => sum + value, 0) / items.length).toFixed(2)) : null;
+                return { count: values.length, avgMs: avg(values), minMs: Number(values[0].toFixed(2)),
+                    p50Ms: Number(percentile(0.5).toFixed(2)), p95Ms: Number(percentile(0.95).toFixed(2)),
+                    maxMs: Number(values[values.length - 1].toFixed(2)), avgServerMs: avg(server), avgOverheadMs: avg(overhead) };
+            };
+            return { health, database, configuration: { iterationsPerWorker: iterations, concurrency, totalCrudCycles: iterations * concurrency },
+                metrics: Object.fromEntries(Object.entries(samples).map(([name, list]) => [name, summarize(list)])), errors,
+                note: "Client time is end-to-end HTTP round-trip. Server time is Agent processing time from middleware; overhead approximates client-side/network/protocol remainder." };
         }
 
         testConnection() {

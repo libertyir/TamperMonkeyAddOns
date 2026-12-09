@@ -47,6 +47,7 @@ if settings.allowed_origins:
         allow_credentials=False,
         allow_methods=["GET", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Accept"],
+        expose_headers=["X-Process-Time-ms"],
         max_age=600,
     )
 
@@ -61,7 +62,11 @@ async def origin_guard(request: Request, call_next):
             status_code=exc.status_code,
             media_type="application/json",
         )
-    return await call_next(request)
+    import time
+    started = time.perf_counter()
+    response = await call_next(request)
+    response.headers["X-Process-Time-ms"] = f"{(time.perf_counter() - started) * 1000:.2f}"
+    return response
 
 
 def authorized(request: Request) -> None:
