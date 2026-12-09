@@ -4,7 +4,8 @@ The Local Agent exposes the AIH WebAPI for operational data. AIH base settings, 
 
 ## Features
 
-- Local-first HTTP API with Bearer authentication.
+- Local-first HTTP API and persistent WebSocket API with token authentication.
+- WebSocket multiplexing, heartbeat, bounded batch operations and reconnect handling.
 - SQLite by default; optional MySQL and Microsoft SQL Server drivers.
 - Shared SQLAlchemy storage implementation and schema.
 - Collections: `websites`, `results`, `metadata`, `executions`, `sites`, `resources`, `scans`, `findings`, `moduleData`.
@@ -39,7 +40,7 @@ cp .env.example .env
 python run.py
 ```
 
-The Agent binds to `127.0.0.1:8787` by default. On first run it generates a random Bearer token, stores it in `.agent-token`, and prints it once. Keep this file private. Enter the token and endpoint `http://127.0.0.1:8787/api/v1` in AIH WebAPI settings.
+The Agent binds to `127.0.0.1:8787` by default. On first run it generates a random Bearer token, stores it in `.agent-token`, and prints it once. Keep this file private. Enter the token and endpoint `http://127.0.0.1:8787/api/v1` in AIH Data Provider settings. Select WebAPI for HTTP or WebSocket for a persistent connection; the WebSocket adapter derives `ws://` or `wss://` and connects to `/ws`.
 
 The Agent loads the `.env` file automatically from its working directory using `python-dotenv`. Copy `.env.example` to `.env` and edit the required settings before starting.
 
@@ -90,6 +91,8 @@ All endpoints require `Authorization: Bearer <token>`.
 
 Base URL: `http://127.0.0.1:8787/api/v1`
 
+- WebSocket: `/api/v1/ws` (send an initial JSON `{\"type\":\"auth\",\"token\":\"...\"}` frame, then use request frames with an ID, operation and payload).
+- Supported WebSocket operations: `health`, `database.info`, `store.get`, `store.put`, `store.delete`, `store.getAll`, `store.clear`, and batches of up to 100 operations.
 - `GET /health`
 - `GET /database/info`
 - `GET /stores/{store}` → `{ "items": [{ "key": "...", "value": {} }] }`

@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.145",
+    "Version": "1.1.146",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -100,7 +100,7 @@
                 {
                     "id": "Core_ServiceFactory",
                     "path": "Core/ServiceFactory.js",
-                    "version": "1.0.7",
+                    "version": "1.0.8",
                     "type": "javascript",
                     "required": true
                 },
@@ -142,7 +142,7 @@
                 {
                     "id": "Core_UIManager",
                     "path": "Core/UIManager.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": true
                 },
@@ -224,7 +224,7 @@
                     "path": "Storage/WebSocketStorageAdapter.js",
                     "version": "1.0.0",
                     "type": "javascript",
-                    "required": true
+                    "required": false
                 }
             ]
         },

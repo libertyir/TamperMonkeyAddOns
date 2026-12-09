@@ -45,10 +45,12 @@
             // --------------------------------------------------
 
             const GMAdapterClass=root.AnonymousInspectorGMStorageAdapter,WebAPIAdapterClass=root.AnonymousInspectorWebAPIStorageAdapter,WebSocketAdapterClass=root.AnonymousInspectorWebSocketStorageAdapter;
-            if(typeof GMAdapterClass!=="function"||typeof WebAPIAdapterClass!=="function"||typeof WebSocketAdapterClass!=="function")throw new Error("GM, WebAPI and WebSocket storage adapters are required.");
-            kernel.gmStorageAdapter=new GMAdapterClass({gm:kernel.gm});kernel.webAPIStorageAdapter=new WebAPIAdapterClass({gm:kernel.gm});kernel.webSocketStorageAdapter=new WebSocketAdapterClass({gm:kernel.gm});
+            if(typeof GMAdapterClass!=="function"||typeof WebAPIAdapterClass!=="function")throw new Error("GM and WebAPI storage adapters are required.");
+            kernel.gmStorageAdapter=new GMAdapterClass({gm:kernel.gm});kernel.webAPIStorageAdapter=new WebAPIAdapterClass({gm:kernel.gm});
             kernel.storageAdapter=kernel.gmStorageAdapter;kernel.storageManager=new root.AnonymousInspectorStorageManager({defaultAdapter:"gm"});
-            kernel.storageManager.registerAdapter("gm",kernel.gmStorageAdapter);kernel.storageManager.registerAdapter("webapi",kernel.webAPIStorageAdapter);kernel.storageManager.registerAdapter("websocket",kernel.webSocketStorageAdapter);
+            kernel.storageManager.registerAdapter("gm",kernel.gmStorageAdapter);kernel.storageManager.registerAdapter("webapi",kernel.webAPIStorageAdapter);
+            kernel.webSocketStorageAdapter=typeof WebSocketAdapterClass==="function"?new WebSocketAdapterClass({gm:kernel.gm}):null;
+            if(kernel.webSocketStorageAdapter)kernel.storageManager.registerAdapter("websocket",kernel.webSocketStorageAdapter);
             if(typeof root.AnonymousInspectorDataManager!=="function")throw new Error("DataManager is unavailable.");
             kernel.dataManager=new root.AnonymousInspectorDataManager(kernel.storageManager);
             if(typeof root.AnonymousInspectorGMUsageMonitor!=="function")throw new Error("GMUsageMonitor is unavailable.");

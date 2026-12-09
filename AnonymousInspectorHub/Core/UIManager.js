@@ -42,6 +42,7 @@
             this.progressBar = null;
             this.mainButton = null;
             this.webAPIConnectionState = "unknown";
+            this.webAPIConnectionProvider = "webapi";
             this.webAPIConnectionDetail = null;
             this.boundStorageConnectionState = this.handleStorageConnectionState.bind(this);
 
@@ -1000,20 +1001,22 @@
 
         handleStorageConnectionState(event) {
             const detail = event?.detail || {};
-            if (detail.provider !== "webapi") return;
+            if (!["webapi", "websocket"].includes(detail.provider)) return;
 
+            this.webAPIConnectionProvider = detail.provider;
             this.webAPIConnectionState = detail.state || "unknown";
             this.webAPIConnectionDetail = detail;
 
-            const offline = this.webAPIConnectionState === "offline";
+            const providerLabel = detail.provider === "websocket" ? "WebSocket" : "WebAPI";
+            const offline = this.webAPIConnectionState === "offline" || this.webAPIConnectionState === "disconnected";
             if (this.mainButton) {
                 this.mainButton.classList.toggle("aih-storage-offline", offline);
                 this.mainButton.title = offline
-                    ? "WebAPI connection lost - operational storage unavailable"
+                    ? providerLabel + " connection lost - operational storage unavailable"
                     : "Anonymous Inspector";
                 this.mainButton.setAttribute(
                     "aria-label",
-                    offline ? "Warning: WebAPI connection lost" : "Open menu"
+                    offline ? "Warning: " + providerLabel + " connection lost" : "Open menu"
                 );
             }
 
@@ -1023,7 +1026,7 @@
             }
 
             if (!offline && detail.state === "online" && detail.failures === 0) {
-                console.info("[Anonymous Inspector] WebAPI connection is available.");
+                console.info("[Anonymous Inspector] " + providerLabel + " connection is available.");
             }
         }
 
@@ -1049,7 +1052,7 @@
 
             const storageOffline = this.webAPIConnectionState === "offline";
             this.mainButton.title = storageOffline
-                ? "WebAPI connection lost - operational storage unavailable"
+                ? (this.webAPIConnectionProvider === "websocket" ? "WebSocket connection lost - operational storage unavailable" : "WebAPI connection lost - operational storage unavailable")
                 : scanning
                     ? "Website scanning in progress"
                     : "Anonymous Inspector";
