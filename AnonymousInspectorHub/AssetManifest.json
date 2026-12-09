@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.143",
+    "Version": "1.1.144",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -686,7 +686,7 @@
                 {
                     "id": "Modules_DS_StoreModule_DS_Store_Crawler",
                     "path": "Modules/DS_Store/DS_Store_Crawler.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DS_StoreModule",

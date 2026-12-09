@@ -133,14 +133,14 @@
         }
 
         async discoverPath(url, type, tags = [], source = "ds-store-crawler") {
-            const service = Framework.ResourceScanner;
+            const service = Framework.SiteIntelligence;
             const rawUrl = url.href || String(url);
             const metadata = {
                 resourceType: type,
                 contentInspected: false,
                 crawlerMode: this.stats.mode
             };
-            await service.discoverMany([{
+            await service.registerMany([{
                 url: rawUrl,
                 source,
                 tags: ["ds-store-crawler", ...tags],
