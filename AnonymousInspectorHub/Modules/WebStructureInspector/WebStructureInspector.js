@@ -554,11 +554,64 @@
             }
         }
 
+        async discoverDSStoreDirectories(rawDirectoryUrl) {
+            const directory = new URL(
+                rawDirectoryUrl || location.origin + "/",
+                location.href
+            );
+            if (directory.origin !== location.origin) {
+                throw new Error("DS_Store discovery is restricted to the current origin.");
+            }
+            directory.search = "";
+            directory.hash = "";
+            if (!directory.pathname.endsWith("/")) {
+                directory.pathname += "/";
+            }
+
+            try {
+                const result = await Framework.Scanners.start(
+                    "DS_Store_Crawler",
+                    {
+                        force: true,
+                        mode: "discover",
+                        rootDirectoryUrl: directory.href,
+                        directoryUrl: directory.href
+                    },
+                    "DS_StoreModule"
+                );
+
+                if (result) {
+                    console.info(
+                        "[WebStructureInspector] DS_Store folder analysis completed:",
+                        {
+                            rootDirectory: directory.href,
+                            directoriesVisited: result.directoriesVisited,
+                            directoriesWithStore: result.directoriesWithStore,
+                            directoriesWithoutStore: result.directoriesWithoutStore,
+                            entriesFound: result.entriesFound,
+                            pathsAdded: result.pathsAdded,
+                            cancelled: result.cancelled
+                        }
+                    );
+                }
+                return result;
+            } catch (error) {
+                // DS_Store is independently configurable. A disabled module
+                // must not make normal WebStructure directory discovery fail.
+                console.info(
+                    "[WebStructureInspector] DS_Store discovery skipped:",
+                    error?.message || String(error)
+                );
+                return null;
+            }
+        }
+
         async scanDirectory(rawUrl) {
             return this.executeOperation(
                 "directory",
                 async () => {
                     await this.directoryScanner.scan(rawUrl);
+                    await this.discoverDSStoreDirectories(rawUrl);
                 }
             );
         }
@@ -624,11 +677,22 @@
                         }
                     }
 
+                    const dsStore = await this.discoverDSStoreDirectories(
+                        location.origin + "/"
+                    );
+
                     this.lastDirectoryScanSummary = {
                         total: targets.length,
                         scanned,
                         failed: failures.length,
-                        failures
+                        failures,
+                        dsStore: dsStore ? {
+                            directoriesVisited: dsStore.directoriesVisited,
+                            directoriesWithStore: dsStore.directoriesWithStore,
+                            directoriesWithoutStore: dsStore.directoriesWithoutStore,
+                            entriesFound: dsStore.entriesFound,
+                            pathsAdded: dsStore.pathsAdded
+                        } : null
                     };
 
                     if (!scanned && failures.length) {
