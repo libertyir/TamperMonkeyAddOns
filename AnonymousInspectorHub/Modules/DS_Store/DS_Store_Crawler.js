@@ -290,13 +290,22 @@
                 // returns the previously parsed DS_Store for this directory.
                 // The scanner target is always <directory>/.DS_Store;
                 // the directory URL itself is never requested.
-                return await Framework.Scanners.start("DS_Store_Scanner", {
+                const result = await Framework.Scanners.start("DS_Store_Scanner", {
                     force: false,
                     directoryUrl: normalized,
                     fileUrl: new URL(".DS_Store", normalized).href
                 }, "DS_StoreModule");
-            } catch {
-                this.stats.directoriesWithoutStore++;
+
+                return result &&
+                    result.available !== false &&
+                    Array.isArray(result.records)
+                    ? result
+                    : null;
+            } catch (error) {
+                console.debug("[DS_Store_Crawler] Directory has no usable DS_Store:", {
+                    directory: normalized,
+                    reason: error?.message || String(error)
+                });
                 return null;
             }
         }
@@ -328,38 +337,63 @@
                 url.search = "";
                 url.hash = "";
 
-                const isDirectory = record.type === "directory";
                 let childPath = url.pathname;
+                const isDirectory = record.type === "directory" ||
+                    childPath.endsWith("/");
                 if (isDirectory && !childPath.endsWith("/")) {
                     childPath += "/";
                 }
 
                 if (!childPath.startsWith(parentPath)) continue;
 
-                let relative = childPath.slice(parentPath.length);
-                if (!relative || relative.includes("/")) continue;
-                if (relative.endsWith("/")) relative = relative.slice(0, -1);
-                if (!relative) continue;
+                const relative = childPath.slice(parentPath.length);
+                const segments = relative.split("/").filter(Boolean);
+                if (!segments.length) continue;
 
-                let name = relative;
-                try { name = decodeURIComponent(relative); } catch { }
+                // Older WebStructure trees may contain only leaf resources,
+                // without explicit parent-directory records. Reconstruct the
+                // next path segment so every previously known folder is
+                // visited and its own .DS_Store is analyzed.
+                const firstSegment = segments[0];
+                const name = (() => {
+                    try { return decodeURIComponent(firstSegment); }
+                    catch { return firstSegment; }
+                })();
 
-                const entry = {
+                if (segments.length > 1 || isDirectory) {
+                    const folderUrl = new URL(
+                        encodeURIComponent(name) + "/",
+                        parent
+                    );
+                    result.directories.set(folderUrl.pathname, {
+                        name,
+                        url: folderUrl,
+                        record: {
+                            type: "directory",
+                            status: record.status || "observed",
+                            httpStatus: record.httpStatus ?? null,
+                            metadata: {
+                                inferredFromWebStructure: segments.length > 1
+                            }
+                        }
+                    });
+                    continue;
+                }
+
+                if (["endpoint", "web-address", "route"].includes(record.type)) {
+                    continue;
+                }
+
+                const entryUrl = new URL(encodeURIComponent(name), parent);
+                result.files.set(entryUrl.pathname, {
                     name,
-                    url: new URL(encodeURIComponent(name), parent),
+                    url: entryUrl,
                     record: {
                         type: record.type || null,
                         status: record.status || null,
                         httpStatus: record.httpStatus ?? null
                     }
-                };
-
-                const key = entry.url.pathname;
-                if (isDirectory) {
-                    result.directories.set(key, entry);
-                } else if (!["endpoint", "web-address", "route"].includes(record.type)) {
-                    result.files.set(key, entry);
-                }
+                });
             }
 
             return result;
@@ -491,17 +525,26 @@
                         current.seedResult || null
                     );
 
-                    if (!parsed || !Array.isArray(parsed.records)) {
+                    // Existing WebStructure records are an independent source
+                    // of folder candidates. A directory without a DS_Store
+                    // must still be traversed so older discovered subfolders
+                    // are migrated into the current DS_Store analysis flow.
+                    const hasParsedStore = Boolean(
+                        parsed &&
+                        parsed.available !== false &&
+                        Array.isArray(parsed.records)
+                    );
+
+                    if (hasParsedStore) {
+                        this.stats.directoriesWithStore++;
+                        if (parsed === current.seedResult) {
+                            this.stats.cachedStoresUsed++;
+                        }
+                        await this.registerDsStoreFile(directory, parsed);
+                    } else {
                         this.stats.directoriesWithoutStore++;
-                        continue;
+                        parsed = null;
                     }
-
-                    this.stats.directoriesWithStore++;
-                    if (parsed === current.seedResult) {
-                        this.stats.cachedStoresUsed++;
-                    }
-
-                    await this.registerDsStoreFile(directory, parsed);
 
                     const webChildren = this.getWebStructureChildren(directory);
                     const childDirectories = new Map(webChildren.directories);
@@ -509,7 +552,7 @@
 
                     // Merge DS_Store entries with paths already classified by
                     // WebStructure. Unknown names with extensions remain files.
-                    for (const item of parsed.records) {
+                    for (const item of parsed?.records || []) {
                         const name = String(item.name || "").trim();
                         const url = this.makeEntryUrl(directory, name);
                         if (!url) continue;

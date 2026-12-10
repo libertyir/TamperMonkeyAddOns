@@ -81,15 +81,17 @@
             // Viewer open instead of advertising a Viewer that cannot load.
             let pending = this.pendingScans.get(currentDirectory);
             if (!pending) {
-                pending = Framework.Scanners.start(
-                    "DS_Store_Scanner",
-                    {
-                        url: currentUrl,
-                        fileUrl,
-                        directoryUrl: currentDirectory,
-                        force: true
-                    },
-                    "DS_StoreModule"
+                pending = Framework.ResourceScanner.withActive(() =>
+                    Framework.Scanners.start(
+                        "DS_Store_Scanner",
+                        {
+                            url: currentUrl,
+                            fileUrl,
+                            directoryUrl: currentDirectory,
+                            force: true
+                        },
+                        "DS_StoreModule"
+                    )
                 );
                 this.pendingScans.set(currentDirectory, pending);
             }

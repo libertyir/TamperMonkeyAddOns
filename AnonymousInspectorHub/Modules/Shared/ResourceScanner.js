@@ -36,6 +36,8 @@
             this.inFlight = new Map();
             this.requestControllers = new Set();
             this.paused = false;
+            this.activeOperationLeases = 0;
+            this.restorePauseAfterOperations = false;
 
             // Read-only processing state for independent UI consumers.
             this.activeTasks = new Map();
@@ -623,6 +625,42 @@
                             this.notifyStateChange("idle");
                         }
                     });
+            }
+        }
+
+        async withActive(callback) {
+            if (typeof callback !== "function") {
+                throw new Error("ResourceScanner.withActive requires a callback.");
+            }
+
+            // Explicit user operations may run after the automatic module
+            // queue has paused the shared request engine. Temporarily resume
+            // it and restore the prior state after the last overlapping
+            // operation completes.
+            if (this.activeOperationLeases === 0) {
+                this.restorePauseAfterOperations = this.paused;
+            }
+
+            this.activeOperationLeases++;
+            if (this.paused) {
+                this.resume();
+            }
+
+            try {
+                return await callback();
+            } finally {
+                this.activeOperationLeases = Math.max(
+                    0,
+                    this.activeOperationLeases - 1
+                );
+
+                if (this.activeOperationLeases === 0) {
+                    const shouldRestorePause = this.restorePauseAfterOperations;
+                    this.restorePauseAfterOperations = false;
+                    if (shouldRestorePause && !this.paused) {
+                        this.pause();
+                    }
+                }
             }
         }
 

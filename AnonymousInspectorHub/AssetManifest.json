@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.155",
+    "Version": "1.1.156",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -58,7 +58,7 @@
                 {
                     "id": "Core_Framework",
                     "path": "Core/Framework.js",
-                    "version": "1.0.5",
+                    "version": "1.0.6",
                     "type": "javascript",
                     "required": true
                 },
@@ -100,7 +100,7 @@
                 {
                     "id": "Core_ServiceFactory",
                     "path": "Core/ServiceFactory.js",
-                    "version": "1.0.10",
+                    "version": "1.0.11",
                     "type": "javascript",
                     "required": true
                 },
@@ -693,7 +693,7 @@
                 {
                     "id": "Modules_DS_StoreModule_DS_Store_Crawler",
                     "path": "Modules/DS_Store/DS_Store_Crawler.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DS_StoreModule",
@@ -703,7 +703,7 @@
                 {
                     "id": "Modules_DS_StoreModule_DS_Store_Provider",
                     "path": "Modules/DS_Store/DS_Store_Provider.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DS_StoreModule",
@@ -1428,7 +1428,7 @@
                 {
                     "id": "Modules_File_Modules_Shared_ResourceScanner",
                     "path": "Modules/Shared/ResourceScanner.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
@@ -1604,7 +1604,7 @@
                 {
                     "id": "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager",
                     "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "role": "component",

@@ -52,7 +52,12 @@
             this.refresh();
 
             try {
-                await callback();
+                const resourceScanner = Framework.ResourceScanner;
+                if (typeof resourceScanner.withActive === "function") {
+                    await resourceScanner.withActive(callback);
+                } else {
+                    await callback();
+                }
             } catch (error) {
                 this.module.lastError =
                     error && error.message

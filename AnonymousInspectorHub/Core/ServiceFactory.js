@@ -528,6 +528,8 @@
                     kernel.ensureResourceScanner().then(scanner => scanner.requestRaw(url, options)),
                 resourceScannerPublishContent: (url, content, metadata) =>
                     kernel.ensureResourceScanner().then(scanner => scanner.publishContent(url, content, metadata)),
+                resourceScannerWithActive: callback =>
+                    kernel.ensureResourceScanner().then(scanner => scanner.withActive(callback)),
                 resourceScannerPause: () =>
                     kernel.resourceScannerInstance?.pause() || false,
                 resourceScannerResume: () =>

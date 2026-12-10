@@ -550,6 +550,9 @@
                 publishContent(url, content, metadata = {}) {
                     return factory.invoke("resourceScannerPublishContent", [url, content, metadata]);
                 },
+                withActive(callback) {
+                    return factory.invoke("resourceScannerWithActive", [callback]);
+                },
                 pause() { return factory.invoke("resourceScannerPause", []); },
                 resume() { return factory.invoke("resourceScannerResume", []); },
                 getStatus() { return factory.invoke("resourceScannerGetStatus", []); },
