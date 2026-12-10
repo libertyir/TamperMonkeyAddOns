@@ -1,143 +1,331 @@
-(function(Framework){"use strict";const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.instances=ns.instances||new Map();class SensitiveData_Scanner extends Framework.BaseModule{static id="SensitiveData_Scanner";static showInMenu=false;static title="Sensitive Data Scanner";static autoInitialize=true;static keepAliveAfterScan=true;static scanPolicy={scope:"origin-root",defaultTTL:"always"};render(){return null;}onNavigation=()=>this.scheduleScan();        constructor() {
+(function (Framework) {
+    "use strict";
+
+    const ns = globalThis.AnonymousInspectorSensitiveData =
+        globalThis.AnonymousInspectorSensitiveData || {};
+    ns.instances = ns.instances || new Map();
+
+    class SensitiveData_Scanner extends Framework.BaseModule {
+        static id = "SensitiveData_Scanner";
+        static showInMenu = false;
+        static title = "Sensitive Data Scanner";
+        static autoInitialize = true;
+        static keepAliveAfterScan = true;
+        static scanPolicy = { scope: "origin-root", defaultTTL: "always" };
+
+        constructor() {
             super();
             this.findingsByPage = new Map();
-            this.observer = null;
-            this.scanTimer = null;
-            this.running = false;
-            this.maxFindings = 500;
-            this.maxTextLength = 2 * 1024 * 1024;
+            this.maxFindings = 2000;
+            this.maxTextLength = 4 * 1024 * 1024;
             this.unsubscribeContent = null;
             this.persistPromise = Promise.resolve();
+            this.running = false;
             this.storageKey = "sensitive-findings:" + location.origin;
+            this.resourceEvents = 0;
+            this.analyzedCharacters = 0;
         }
+
+        render() { return null; }
 
         async init() {
-            this.available = true;
             await this.restoreFindings();
-
-            this.unsubscribeContent = await Framework.ResourceScanner?.on?.(
-                "resource:content",
-                event => {
-                    if (!this.running) return;
-                    const data = event?.data || {};
-                    this.inspectResourceContent(data);
-                }
-            ) || null;
-
-            this.running = true;
-            this.scanPage();
-            this.observer = new MutationObserver(records => {
-                const pageChanged = records.some(record => {
-                    if (record.type === "characterData") {
-                        return !record.target.parentElement?.closest(
-                            "#aih-sensitive-inspector"
-                        );
-                    }
-                    return [...record.addedNodes, ...record.removedNodes].some(node =>
-                        !(node.nodeType === Node.ELEMENT_NODE &&
-                            (node.matches("#aih-sensitive-inspector") ||
-                                node.querySelector("#aih-sensitive-inspector")))
-                    );
-                });
-                if (pageChanged) {
-                    this.scheduleScan();
-                }
-            });
-            this.observer.observe(document.documentElement, {
-                subtree: true,
-                childList: true,
-                characterData: true
-            });
-            window.addEventListener("popstate", this.onNavigation);
-            window.addEventListener("hashchange", this.onNavigation);
+            this.startMonitoring();
+            this.available = true;
         }
 
-        scheduleScan() {
-            if (!this.running) return;
-            clearTimeout(this.scanTimer);
-            this.scanTimer = setTimeout(() => this.scanPage(), 700);
-        }
-
-        scanPage() {
-            if (!this.running || !document.documentElement) return;
-            const pageUrl = location.href;
-            let pageFindings = this.findingsByPage.get(pageUrl);
-            if (!pageFindings) {
-                pageFindings = new Map();
-                this.findingsByPage.set(pageUrl, pageFindings);
+        startMonitoring() {
+            if (this.running) return true;
+            const resourceScanner = Framework.ResourceScanner;
+            if (!resourceScanner || typeof resourceScanner.on !== "function") {
+                console.warn("[SensitiveDataInspector] Internal ResourceScanner content channel is unavailable.");
+                this.available = false;
+                return false;
             }
 
-            const walker = document.createTreeWalker(
-                document.documentElement,
-                NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT
+            this.unsubscribeContent = resourceScanner.on(
+                "resource:content",
+                event => this.inspectResourceContent(event?.data || {})
             );
-            let node;
-            let scanned = 0;
-            while ((node = walker.nextNode()) && scanned < this.maxTextLength) {
-                if (node.parentElement?.closest("#aih-sensitive-inspector")) continue;
-                const content = String(node.nodeValue || "");
-                if (!content.trim()) continue;
-                scanned += content.length;
-                const source = node.nodeType === Node.COMMENT_NODE
-                    ? "HTML comment"
-                    : node.parentElement?.tagName === "SCRIPT"
-                        ? "Inline script"
-                        : node.parentElement?.tagName === "STYLE"
-                            ? "Inline style"
-                            : "Page text";
-                if (this.inspectText(content, source, pageFindings)) {
-                    this.persistFindings();
-                }
-                if (pageFindings.size >= this.maxFindings) break;
+            this.running = true;
+            this.notifyViewer();
+            return true;
+        }
+
+        stopMonitoring() {
+            this.running = false;
+            if (typeof this.unsubscribeContent === "function") {
+                this.unsubscribeContent();
+                this.unsubscribeContent = null;
             }
             this.notifyViewer();
+        }
+
+        onNavigation() {
+            // Findings are keyed by the actual resource URL, not by the
+            // currently displayed document. The passive listener stays active.
+        }
+
+        isTextContent(contentType, url, content) {
+            const type = String(contentType || "").toLowerCase();
+            const path = String(url || "").split(/[?#]/, 1)[0].toLowerCase();
+
+            if (/(?:text\/css|image\/|audio\/|video\/|font\/|application\/octet-stream)/i.test(type)) {
+                return false;
+            }
+            if (/\.(?:png|jpe?g|gif|webp|ico|woff2?|ttf|otf|eot|mp[34]|pdf|zip|gz|wasm)$/i.test(path)) {
+                return false;
+            }
+            if (type && !/(?:text\/|json|javascript|ecmascript|xml|html|x-www-form-urlencoded|graphql)/i.test(type)) {
+                return false;
+            }
+            if (!type && /[\u0000-\u0008\u000E-\u001F]/.test(content.slice(0, 2048))) {
+                return false;
+            }
+            return true;
+        }
+
+        getRules() {
+            return [
+                {
+                    type: "PEM Private Key",
+                    category: "Cryptographic Keys",
+                    confidence: "critical",
+                    regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[\s\S]{20,16384}?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/g
+                },
+                {
+                    type: "PEM Public Key",
+                    category: "Cryptographic Keys",
+                    confidence: "high",
+                    regex: /-----BEGIN PUBLIC KEY-----[\s\S]{20,8192}?-----END PUBLIC KEY-----/g
+                },
+                {
+                    type: "PEM Certificate",
+                    category: "Certificates",
+                    confidence: "high",
+                    regex: /-----BEGIN CERTIFICATE-----[\s\S]{20,16384}?-----END CERTIFICATE-----/g
+                },
+                {
+                    type: "SSH Public Key",
+                    category: "Cryptographic Keys",
+                    confidence: "high",
+                    regex: /\b(?:ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp(?:256|384|521))\s+[A-Za-z0-9+/]{40,}={0,3}(?:\s+[^\r\n]{0,120})?/g
+                },
+                {
+                    type: "MongoDB Connection String",
+                    category: "Connection Strings",
+                    confidence: "high",
+                    regex: /\bmongodb(?:\+srv)?:\/\/[^\s"'<>]{12,}/gi
+                },
+                {
+                    type: "Database Connection URI",
+                    category: "Connection Strings",
+                    confidence: "high",
+                    regex: /\b(?:postgres(?:ql)?|mysql|mariadb|redis|mssql|sqlserver):\/\/[^\s"'<>]{12,}/gi
+                },
+                {
+                    type: "Database Connection String",
+                    category: "Connection Strings",
+                    confidence: "high",
+                    regex: /\b(?:Server|Data Source|Initial Catalog|Database|Host)\s*=\s*[^;\r\n]{1,160}(?:;[^\r\n]{1,500})?/gi
+                },
+                {
+                    type: "Azure Storage Connection String",
+                    category: "Cloud Credentials",
+                    confidence: "critical",
+                    regex: /DefaultEndpointsProtocol=https?;\s*AccountName=[^;\s]+;\s*AccountKey=[A-Za-z0-9+/=]{40,}(?:;[^\r\n"'<>]*)?/gi
+                },
+                {
+                    type: "GitHub Token",
+                    category: "API Tokens",
+                    confidence: "critical",
+                    regex: /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g
+                },
+                {
+                    type: "AWS Access Key",
+                    category: "Cloud Credentials",
+                    confidence: "high",
+                    regex: /\bAKIA[0-9A-Z]{16}\b/g
+                },
+                {
+                    type: "Google API Key",
+                    category: "Cloud Credentials",
+                    confidence: "high",
+                    regex: /\bAIza[0-9A-Za-z_-]{30,}\b/g
+                },
+                {
+                    type: "Slack Token",
+                    category: "API Tokens",
+                    confidence: "critical",
+                    regex: /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/g
+                },
+                {
+                    type: "Stripe Secret Key",
+                    category: "API Tokens",
+                    confidence: "critical",
+                    regex: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g
+                },
+                {
+                    type: "JWT",
+                    category: "Access Tokens",
+                    confidence: "high",
+                    regex: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g
+                },
+                {
+                    type: "Credential / Secret Assignment",
+                    category: "Credentials",
+                    confidence: "medium",
+                    group: 1,
+                    regex: /\b(?:password|passwd|pwd|secret|client_secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer|authorization|private[_-]?key|webhook[_-]?secret)\b\s*[:=]\s*(?:"([^"\r\n]{6,2048})"|'([^'\r\n]{6,2048})'|([^\s,;<>]{8,2048}))/gi,
+                    valueGroup(match) { return match[1] || match[2] || match[3] || ""; }
+                },
+                {
+                    type: "Ethereum Private Key",
+                    category: "Crypto Project Secrets",
+                    confidence: "high",
+                    group: 1,
+                    regex: /\b(?:private[_ -]?key|secret[_ -]?key|ethereum[_ -]?key|wallet[_ -]?key)\b\s*[:=]\s*["']?(0x[a-f0-9]{64}|[a-f0-9]{64})\b/gi
+                },
+                {
+                    type: "Crypto Recovery Phrase",
+                    category: "Crypto Project Secrets",
+                    confidence: "medium",
+                    group: 1,
+                    regex: /\b(?:mnemonic|seed\s*phrase|recovery\s*phrase|secret\s*phrase)\b\s*[:=]\s*["']?([a-z]{3,12}(?:\s+[a-z]{3,12}){11,23})["']?/gi
+                }
+            ];
+        }
+
+        isPlaceholder(value) {
+            const text = String(value || "").trim();
+            return !text ||
+                /^(?:true|false|null|undefined|none|example|sample|changeme|change_me|placeholder|your[_ -].*|<.*>|[*]{2,}|x+)$/i.test(text) ||
+                /^(?:password|secret|token|api[_ -]?key)$/i.test(text);
+        }
+
+        getLocation(content, offset) {
+            const before = content.slice(0, Math.max(0, offset));
+            const line = (before.match(/\n/g) || []).length + 1;
+            const lastBreak = before.lastIndexOf("\n");
+            return { line, column: offset - lastBreak };
+        }
+
+        addFinding(resourceUrl, findingMap, finding) {
+            const key = finding.type + "\0" + finding.value;
+            if (findingMap.has(key)) return false;
+            findingMap.set(key, finding);
+            while (this.getFindingCount() > this.maxFindings) {
+                const firstPage = this.findingsByPage.keys().next().value;
+                if (!firstPage) break;
+                const firstMap = this.findingsByPage.get(firstPage);
+                const firstKey = firstMap?.keys().next().value;
+                if (firstKey !== undefined) firstMap.delete(firstKey);
+                if (!firstMap?.size) this.findingsByPage.delete(firstPage);
+            }
+            return true;
+        }
+
+        getFindingCount() {
+            let count = 0;
+            for (const records of this.findingsByPage.values()) count += records.size;
+            return count;
+        }
+
+        inspectResourceContent(data) {
+            if (!this.running || typeof data?.url !== "string" || typeof data.content !== "string") return false;
+
+            let resourceUrl;
+            try {
+                const parsed = new URL(data.url, location.href);
+                if (!["http:", "https:"].includes(parsed.protocol)) return false;
+                parsed.hash = "";
+                resourceUrl = parsed.href;
+            } catch {
+                return false;
+            }
+
+            const rawContent = data.content;
+            if (!rawContent || !this.isTextContent(data.contentType, resourceUrl, rawContent)) return false;
+
+            const content = rawContent.slice(0, this.maxTextLength);
+            const source = String(data.source || "Internal ResourceScanner fetch");
+            const contentType = String(data.contentType || "");
+            let findings = this.findingsByPage.get(resourceUrl);
+            if (!findings) {
+                findings = new Map();
+                this.findingsByPage.set(resourceUrl, findings);
+            }
+
+            this.resourceEvents++;
+            this.analyzedCharacters += content.length;
+            let changed = false;
+
+            for (const rule of this.getRules()) {
+                rule.regex.lastIndex = 0;
+                let match;
+                while ((match = rule.regex.exec(content)) !== null) {
+                    const value = rule.valueGroup
+                        ? rule.valueGroup(match)
+                        : match[rule.group || 0];
+                    if (!value || value.length < 6 || value.length > 16384 || this.isPlaceholder(value)) {
+                        if (!match[0].length) rule.regex.lastIndex++;
+                        continue;
+                    }
+
+                    const offset = match.index;
+                    const position = this.getLocation(content, offset);
+                    const contextStart = Math.max(0, offset - 100);
+                    const contextEnd = Math.min(content.length, offset + match[0].length + 100);
+                    const excerpt = content.slice(contextStart, contextEnd)
+                        .replace(value, "[SENSITIVE VALUE]")
+                        .replace(/\s+/g, " ")
+                        .trim();
+
+                    const finding = {
+                        type: rule.category + " / " + rule.type,
+                        category: rule.category,
+                        confidence: rule.confidence,
+                        source,
+                        resourceUrl,
+                        contentType,
+                        value,
+                        excerpt,
+                        line: position.line,
+                        column: position.column,
+                        offset,
+                        truncated: rawContent.length > content.length,
+                        foundAt: new Date().toISOString()
+                    };
+
+                    changed = this.addFinding(resourceUrl, findings, finding) || changed;
+                    if (!match[0].length) rule.regex.lastIndex++;
+                }
+            }
+
+            if (changed) {
+                this.persistFindings();
+                this.notifyViewer();
+            }
+            return changed;
         }
 
         async restoreFindings() {
             try {
                 const stored = await Framework.Storage.getMetadata(this.storageKey);
                 if (!stored?.encrypted) return;
-
                 const data = await Framework.Crypto.decrypt(stored.encrypted);
-                if (
-                    !data ||
-                    data.version !== 1 ||
-                    data.origin !== location.origin ||
-                    !Array.isArray(data.pages)
-                ) return;
+                if (!data || data.version !== 1 || data.origin !== location.origin || !Array.isArray(data.pages)) return;
 
                 this.findingsByPage.clear();
-                let removedLegacyFalsePositives = false;
                 for (const page of data.pages) {
-                    if (
-                        typeof page?.url !== "string" ||
-                        !Array.isArray(page.findings)
-                    ) continue;
-
-                    const findings = new Map();
+                    if (typeof page?.url !== "string" || !Array.isArray(page.findings)) continue;
+                    const records = new Map();
                     for (const item of page.findings.slice(0, this.maxFindings)) {
-                        if (
-                            !item ||
-                            typeof item.value !== "string" ||
-                            typeof item.type !== "string"
-                        ) continue;
-                        // Purge legacy false-positive credential fragments
-                        // when restoring previously persisted findings.
-                        if (
-                            item.type === "Credential assignment" &&
-                            !this.isPlausibleCredentialValue(item.value)
-                        ) {
-                            removedLegacyFalsePositives = true;
-                            continue;
-                        }
-                        findings.set(item.type + "\0" + item.value, item);
+                        if (!item || typeof item.type !== "string" || typeof item.value !== "string") continue;
+                        records.set(item.type + "\0" + item.value, item);
                     }
-                    if (findings.size) this.findingsByPage.set(page.url, findings);
+                    if (records.size) this.findingsByPage.set(page.url, records);
                 }
-
-                // Persist the cleaned snapshot so rejected legacy entries do
-                // not reappear on the next page load.
-                if (removedLegacyFalsePositives) await this.persistFindings();
             } catch (error) {
                 console.warn("[SensitiveDataInspector] Stored findings could not be restored:", error);
             }
@@ -153,7 +341,6 @@
                     findings: [...records.values()]
                 }))
             };
-
             this.persistPromise = this.persistPromise
                 .catch(() => {})
                 .then(async () => {
@@ -164,161 +351,82 @@
                         updatedAt: snapshot.updatedAt
                     });
                 })
-                .catch(error => {
-                    console.error("[SensitiveDataInspector] Finding persistence failed:", error);
-                });
-
+                .catch(error => console.error("[SensitiveDataInspector] Finding persistence failed:", error));
             return this.persistPromise;
         }
 
-        inspectResourceContent(data) {
-            if (
-                !this.running ||
-                typeof data?.url !== "string" ||
-                typeof data.content !== "string"
-            ) return;
-
-            const contentType = String(data.contentType || "").toLowerCase();
-            let resourcePath = "";
-            try {
-                resourcePath = new URL(data.url).pathname.toLowerCase();
-            } catch {
-                return;
-            }
-
-            // Stylesheets contain ordinary declarations such as
-            // ::before { content: "..."; } and are not credential stores.
-            if (
-                /(?:text\/css|stylesheet)/i.test(contentType) ||
-                /\.css$/i.test(resourcePath)
-            ) return;
-
-            if (
-                contentType &&
-                !/(?:text\/|json|javascript|xml|html|x-www-form-urlencoded)/i.test(contentType)
-            ) return;
-
-            const url = data.url;
-            let findings = this.findingsByPage.get(url);
-            if (!findings) {
-                findings = new Map();
-                this.findingsByPage.set(url, findings);
-            }
-
-            const content = data.content.slice(0, this.maxTextLength);
-            if (this.inspectText(content, data.source || "Managed resource", findings)) {
-                this.persistFindings();
-                this.notifyViewer();
-            }
-        }
-
-        isPlausibleCredentialValue(value) {
-            if (typeof value !== "string") return false;
-            const candidate = value.trim();
-
-            // Reject CSS/JS fragments, markup, URLs, placeholders and
-            // low-information words that are not usable credentials.
-            if (
-                candidate.length < 12 ||
-                candidate.length > 512 ||
-                /[{}<>()[\]\\;:,]/.test(candidate) ||
-                /^(?:true|false|null|undefined|none|content|inherit|initial|unset|auto|before|after|example|changeme|placeholder|password|secret)$/i.test(candidate) ||
-                /^(?:https?:|data:|var\(|url\()/i.test(candidate)
-            ) return false;
-
-            const hasLetter = /[A-Za-z]/.test(candidate);
-            const hasDigit = /\d/.test(candidate);
-            return hasLetter && hasDigit;
-        }
-
-        inspectText(text, source, findings) {
-            let changed = false;
-            const rules = [
-                { type: "Private key", regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----[\s\S]{20,4096}?-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g },
-                { type: "GitHub token", regex: /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g },
-                { type: "AWS access key", regex: /\bAKIA[0-9A-Z]{16}\b/g },
-                { type: "Slack token", regex: /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/g },
-                { type: "Stripe secret key", regex: /\b(?:sk_live|rk_live)_[A-Za-z0-9]{16,}\b/g },
-                { type: "JWT", regex: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
-                { type: "Credential assignment", regex: /\b(?:password|passwd|secret|client_secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["']?([^\s"'<>;,]{8,})/gi, group: 1 }
-            ];
-
-            for (const rule of rules) {
-                rule.regex.lastIndex = 0;
-                let match;
-                while ((match = rule.regex.exec(text)) !== null) {
-                    const value = match[rule.group || 0];
-                    if (!value || value.length < 8 || value.length > 8192) continue;
-
-                    if (
-                        rule.type === "Credential assignment" &&
-                        !this.isPlausibleCredentialValue(value)
-                    ) continue;
-
-                    const key = rule.type + "\0" + value;
-                    if (!findings.has(key)) {
-                        findings.set(key, {
-                            type: rule.type,
-                            source,
-                            value,
-                            foundAt: new Date().toISOString()
-                        });
-                        changed = true;
-                    }
-                    if (!match[0].length) rule.regex.lastIndex++;
+        notifyViewer() {
+            window.dispatchEvent(new CustomEvent("aih:sensitive-findings-change", {
+                detail: {
+                    origin: location.origin,
+                    running: this.running,
+                    resourceEvents: this.resourceEvents,
+                    findingCount: this.getFindingCount()
                 }
-            }
+            }));
+        }
 
-            return changed;
+        getResult(context = {}) {
+            return {
+                directoryUrl: context.directoryUrl || context.scope || location.origin + "/",
+                page: location.href,
+                scannedAt: new Date().toISOString(),
+                monitoring: this.running,
+                resourceEvents: this.resourceEvents,
+                analyzedCharacters: this.analyzedCharacters,
+                pages: [...this.findingsByPage.entries()].map(([url, records]) => ({
+                    url,
+                    findings: [...records.values()]
+                }))
+            };
+        }
+
+        async scan(context = {}) {
+            // This method intentionally does not issue requests or scan the DOM.
+            // It only returns findings collected from ResourceScanner's internal
+            // resource:content channel.
+            if (!this.running) this.startMonitoring();
+            await this.persistPromise.catch(() => {});
+            const result = this.getResult(context);
+            this.available = result.pages.some(page => page.findings.length > 0);
+            return result;
         }
 
         async resetForRefresh() {
-            // Drain pending writes first so an older snapshot cannot be
-            // recreated after its metadata key has been deleted.
             await this.persistPromise.catch(() => {});
             this.findingsByPage.clear();
+            this.resourceEvents = 0;
+            this.analyzedCharacters = 0;
             await Framework.Storage.deleteMetadata(this.storageKey);
-
-            if (this.running) {
-                this.scanPage();
-            } else {
-                this.notifyViewer();
-            }
-
-            await this.persistPromise.catch(() => {});
+            this.notifyViewer();
             return true;
         }
 
-        startMonitoring() {
-            if (this.running) return;
-            this.running = true;
-            this.scanPage();
-            this.observer?.observe(document.documentElement, {
-                subtree: true,
-                childList: true,
-                characterData: true
-            });
-        }
-
-        stopMonitoring() {
-            this.running = false;
-            clearTimeout(this.scanTimer);
-            this.observer?.disconnect();
+        async clearFindings() {
+            await this.resetForRefresh();
+            return true;
         }
 
         destroy() {
             this.stopMonitoring();
-            if (typeof this.unsubscribeContent === "function") {
-                this.unsubscribeContent();
-                this.unsubscribeContent = null;
-            }
             this.persistFindings();
-            window.removeEventListener("popstate", this.onNavigation);
-            window.removeEventListener("hashchange", this.onNavigation);
             this.findingsByPage.clear();
         }
-notifyViewer(){window.dispatchEvent(new CustomEvent("aih:sensitive-findings-change",{detail:{origin:location.origin}}));}
-getResult(context={}){return{directoryUrl:context.directoryUrl||context.scope||location.origin+"/",page:location.href,scannedAt:new Date().toISOString(),pages:[...this.findingsByPage.entries()].map(([url,records])=>({url,findings:[...records.values()]}))};}
-async scan(context={}){if(!this.running)await this.init();this.scanPage();await this.persistPromise.catch(()=>{});const result=this.getResult(context);this.available=result.pages.some(p=>p.findings.length>0);return result;}
-async clearFindings(){await this.persistPromise.catch(()=>{});this.findingsByPage.clear();await Framework.Storage.deleteMetadata(this.storageKey);this.notifyViewer();}}
-const init=SensitiveData_Scanner.prototype.init;SensitiveData_Scanner.prototype.init=async function(...a){ns.instances.set(location.origin,this);return init.apply(this,a);};const destroy=SensitiveData_Scanner.prototype.destroy;SensitiveData_Scanner.prototype.destroy=function(...a){const r=destroy.apply(this,a);if(ns.instances.get(location.origin)===this)ns.instances.delete(location.origin);return r;};ns.Scanner=SensitiveData_Scanner;Framework.register(SensitiveData_Scanner.id,SensitiveData_Scanner);})(Framework);
+    }
+
+    const originalInit = SensitiveData_Scanner.prototype.init;
+    SensitiveData_Scanner.prototype.init = async function (...args) {
+        ns.instances.set(location.origin, this);
+        return originalInit.apply(this, args);
+    };
+
+    const originalDestroy = SensitiveData_Scanner.prototype.destroy;
+    SensitiveData_Scanner.prototype.destroy = function (...args) {
+        const result = originalDestroy.apply(this, args);
+        if (ns.instances.get(location.origin) === this) ns.instances.delete(location.origin);
+        return result;
+    };
+
+    ns.Scanner = SensitiveData_Scanner;
+    Framework.register(SensitiveData_Scanner.id, SensitiveData_Scanner);
+})(Framework);
