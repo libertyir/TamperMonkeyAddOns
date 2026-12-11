@@ -105,7 +105,8 @@
                 url: normalizedUrl,
                 content,
                 contentType: metadata.contentType || null,
-                source: metadata.source || "ModuleResourceManager"
+                source: metadata.source || "ModuleResourceManager",
+                truncated: metadata.truncated === true
             });
             return true;
         }
@@ -407,6 +408,14 @@
                         ...options,
                         force: true
                     });
+                }
+
+                // A concurrent request may have been started by another
+                // module before Grabber joined it. The original request publishes
+                // only under its own source; publish again for this observer so
+                // passive consumers never miss joined response content.
+                if (settings.needContent) {
+                    this.publishScanResult(result, options.source);
                 }
 
                 return result;
