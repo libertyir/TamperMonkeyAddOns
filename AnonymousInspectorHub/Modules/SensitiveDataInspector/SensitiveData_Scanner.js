@@ -62,13 +62,18 @@
                     event => {
                         const data = event?.data || {};
                         this.resourceEvents++;
+                        const before = this.getFindingCount();
                         const changed = this.inspectResourceContent(data);
-                        if (!changed && this.resourceEvents % 25 === 0) {
-                            console.debug("[SensitiveDataInspector] Resource content observed.", {
+                        if (this.resourceEvents <= 10 || this.resourceEvents % 25 === 0 || changed) {
+                            console.info("[SensitiveDataInspector] Resource content received.", {
                                 resourceEvents: this.resourceEvents,
                                 url: data.url,
+                                source: data.source || null,
                                 contentType: data.contentType || null,
-                                contentLength: data.content?.length || 0
+                                contentLength: data.content?.length || 0,
+                                truncated: data.truncated === true,
+                                acceptedAsText: this.analyzedCharacters > 0,
+                                newFindings: this.getFindingCount() - before
                             });
                         }
                     }
@@ -218,7 +223,7 @@
                     type: category + " / " + type,
                     category, confidence, source, resourceUrl, contentType, value, excerpt,
                     line: position.line, column: position.column, offset,
-                    truncated: rawContent.length > content.length,
+                    truncated: data.truncated === true || rawContent.length > content.length,
                     foundAt: new Date().toISOString()
                 };
                 changed = this.addFinding(resourceUrl, findings, finding) || changed;
