@@ -111,10 +111,14 @@
         }
 
         publishScanResult(result, source) {
-            if (result?.contentAvailable && typeof result.content === "string") {
+            // A size-limited response still contains useful leading content.
+            // Publish that partial text and mark it, rather than dropping the
+            // entire response merely because the body exceeded the read limit.
+            if (typeof result?.content === "string" && result.content.length > 0) {
                 this.publishContent(result.url, result.content, {
                     contentType: result.contentType || result.record?.contentType || null,
-                    source: source || "ResourceScanner"
+                    source: source || "ResourceScanner",
+                    truncated: result.contentAvailable !== true
                 });
             }
         }
@@ -179,8 +183,20 @@
             }
 
             const ttl = options.ttl || "7d";
+            const source = options.source || null;
 
             this.repository.parseTTL(ttl);
+
+            // Grabber is the shared GET producer for passive content observers.
+            // Its legacy 64 KB request hint was too small for minified bundles,
+            // so honor a 2 MB inspection window without changing Grabber itself.
+            const grabberSource = source === "WebStructureInspector.Grabber";
+            const requestedSize = Number.isInteger(options.maxContentSize)
+                ? Math.max(1024, options.maxContentSize)
+                : this.maxContentSize;
+            const maxContentSize = grabberSource
+                ? Math.min(Math.max(requestedSize, 2 * 1024 * 1024), 2 * 1024 * 1024)
+                : Math.min(requestedSize, this.maxContentSize);
 
             return {
                 force: options.force === true,
@@ -188,19 +204,9 @@
                 validateContent: options.validateContent === true,
                 allowErrorContent: options.allowErrorContent === true,
                 ttl,
-                source: options.source || null,
+                source,
                 expectedFormat: ["ds-store", "git-config"].includes(options.expectedFormat) ? options.expectedFormat : null,
-
-                maxContentSize:
-                    Number.isInteger(options.maxContentSize)
-                        ? Math.max(
-                            1024,
-                            Math.min(
-                                options.maxContentSize,
-                                this.maxContentSize
-                            )
-                        )
-                        : this.maxContentSize
+                maxContentSize
             };
         }
 
