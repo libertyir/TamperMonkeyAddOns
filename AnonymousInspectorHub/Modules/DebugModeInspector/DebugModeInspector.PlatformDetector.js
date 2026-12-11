@@ -38,6 +38,24 @@
                     /Kestrel/i
                 ],
 
+                strongPatterns: [
+                    {
+                        id: "aspnet-detailed-error-page",
+                        pattern: /Server Error in ['"]\/['"] Application/i,
+                        weight: 0.90
+                    },
+                    {
+                        id: "dotnet-framework-version",
+                        pattern: /\.NET Framework Version\s*:\s*\d+(?:\.\d+){1,3}/i,
+                        weight: 0.95
+                    },
+                    {
+                        id: "aspnet-runtime-version",
+                        pattern: /ASP\.NET Version\s*:\s*\d+(?:\.\d+){1,3}/i,
+                        weight: 0.95
+                    }
+                ],
+
                 paths: [
                     /\/_framework\//i,
                     /\/aspnet_client\//i
@@ -433,6 +451,20 @@
             return matches;
         }
 
+        matchStrongPatterns(text, patterns) {
+            const matches = [];
+            for (const signature of patterns || []) {
+                if (signature?.pattern instanceof RegExp && signature.pattern.test(text)) {
+                    matches.push({
+                        type: "strong-pattern",
+                        weight: Number.isFinite(signature.weight) ? signature.weight : 0.85,
+                        value: signature.id || signature.pattern.source
+                    });
+                }
+            }
+            return matches;
+        }
+
         matchPaths(paths, patterns) {
             const matches = [];
 
@@ -593,6 +625,13 @@
                 ...this.matchPatterns(
                     context.text,
                     signature.patterns || []
+                )
+            );
+
+            evidence.push(
+                ...this.matchStrongPatterns(
+                    context.text,
+                    signature.strongPatterns || []
                 )
             );
 
