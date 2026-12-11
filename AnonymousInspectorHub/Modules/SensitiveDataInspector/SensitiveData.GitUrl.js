@@ -2,31 +2,59 @@
     "use strict";
     const ns = globalThis.AnonymousInspectorSensitiveData = globalThis.AnonymousInspectorSensitiveData || {};
     ns.detectors = ns.detectors || new Map();
-    const URL_PATTERN = /(?:git\+https?:\/\/[^\s"'<>]+|ssh:\/\/git@[^\s"'<>]+|git@(?:github\.com|gitlab\.com|bitbucket\.org):[^\s"'<>]+|https?:\/\/(?:github\.com|gitlab\.com|bitbucket\.org)\/[^\s"'<>]+|https?:\/\/[^\s"'<>]+?\.git)(?:\?[^\s"'<>]*)?/gi;
-    const CONFIG_CONTEXT = /(?:["']?(?:url|git_url|clone_url|repository|remote|submodule|git|origin|homepage)["']?\s*[:=]\s*(?:["']?[^ \n]{0,180})?)$/i;
-    function normalize(value) {
-        return String(value || "").replace(/[),;}\]]+$/g, "").replace(/[."' \t]+$/g, "");
+
+    const REMOTE_SECTION = /^\\s*\\[\\s*remote\\s+"([^"]+)"\\s*\\]\\s*(?:[#;].*)?$/i;
+    const URL_SETTING = /^\\s*url\\s*=\\s*(.*?)\\s*$/i;
+
+    function parseRemoteUrl(raw) {
+        let value = String(raw || "").trim();
+        value = value.replace(/^["']|["']$/g, "");
+        value = value.replace(/\\s+(?:#|;).*$/, "").trim();
+        if (!value || value.length < 8 || value.length > 2048) return "";
+        if (/^https?:\\/\\/[^\\s/@]+(?::[^\\s/@]*)?@?[^\\s/]+\\/.+/i.test(value)) return value;
+        if (/^https?:\\/\\/[^\\s/]+\\/.+/i.test(value)) return value;
+        if (/^(?:ssh|git):\\/\\/[^\\s/]+\\/.+/i.test(value)) return value;
+        if (/^git@[^:\\s]+:.+$/i.test(value)) return value;
+        return "";
     }
+
     class Detector {
         detect(content, emit, context = {}) {
             if (typeof content !== "string" || !content) return;
-            let match;
-            URL_PATTERN.lastIndex = 0;
-            while ((match = URL_PATTERN.exec(content))) {
-                const value = normalize(match[0]);
-                if (!value || value.length < 12 || value.length > 2048) continue;
-                const before = content.slice(Math.max(0, match.index - 180), match.index);
-                const after = content.slice(match.index + match[0].length, match.index + match[0].length + 80);
-                const lineContext = before.slice(Math.max(0, before.lastIndexOf("\n") + 1)) + after;
-                let sourcePath = location.pathname;
-                try { sourcePath = new URL(context.url || location.href, location.href).pathname; } catch {}
-                const configFile = /\.(?:gitmodules|ya?ml|json|toml|ini|cfg|conf)(?:$|[?#])/i.test(sourcePath);
-                if (!CONFIG_CONTEXT.test(before) && !configFile && !/\b(?:repository|remote|submodule|git)\b/i.test(lineContext)) continue;
-                if (/^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(value)) continue;
-                emit("GitUrl", "Git Repositories", "medium", value, match.index, match[0].length);
+
+            let inRemoteSection = false;
+            let remoteName = "";
+            let offset = 0;
+            const lines = content.split(/\\r?\\n/);
+
+            for (const line of lines) {
+                const section = line.match(/^\\s*\\[([^\\]]+)\\]\\s*(?:[#;].*)?$/);
+                if (section) {
+                    const remote = section[1].match(/^\\s*remote\\s+"([^"]+)"\\s*$/i);
+                    inRemoteSection = Boolean(remote);
+                    remoteName = remote ? remote[1] : "";
+                    offset += line.length + 1;
+                    continue;
+                }
+
+                if (inRemoteSection) {
+                    const setting = line.match(URL_SETTING);
+                    if (setting) {
+                        const value = parseRemoteUrl(setting[1]);
+                        if (value) {
+                            const valueOffset = offset + line.indexOf(setting[1]);
+                            emit("GitUrl", "Git Repositories", "high", value, valueOffset, value.length, {
+                                remote: remoteName,
+                                configType: "git-config"
+                            });
+                        }
+                    }
+                }
+                offset += line.length + 1;
             }
         }
     }
+
     ns.detectors.set("git-url", new Detector());
     Framework.registerProvider("SensitiveData_GitUrl", Detector);
 })(Framework);
