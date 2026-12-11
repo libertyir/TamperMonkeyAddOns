@@ -27,16 +27,13 @@
                 };
             }
 
-            const detected = new Set(
-                (context.detectedPlatforms || []).map(item => item.id)
-            );
             const findings = [];
             const observations = [];
             const errors = [];
             let probes = 0;
 
             for (const route of this.routes) {
-                if (detected.size && !detected.has(route.platform)) continue;
+                // Mandatory diagnostic routes are checked even without a platform match.
                 const url = new URL(route.path, origin).href;
                 try {
                     const response = await manager.head(url, { fresh: true });
