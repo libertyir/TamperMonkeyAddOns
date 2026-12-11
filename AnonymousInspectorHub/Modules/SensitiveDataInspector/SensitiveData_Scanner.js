@@ -354,12 +354,24 @@
             return changed;
         }
 
-                async restoreFindings() {
+                isCurrentSiteSource(sourceRecord) {
+            const currentSite = String(location.hostname || "").toLowerCase().replace(/\\.$/, "");
+            const recordedSite = String(sourceRecord?.Site || "").trim().toLowerCase().replace(/\\.$/, "");
+            if (recordedSite) return recordedSite === currentSite;
+            try {
+                return new URL(sourceRecord?.Url).hostname.toLowerCase().replace(/\\.$/, "") === currentSite;
+            } catch {
+                return false;
+            }
+        }
+
+        async restoreFindings() {
             try {
                 const [dataRows, sourceRows] = await Promise.all([Framework.Data.SensitiveData.getAll(), Framework.Data.SensitiveDataSources.getAll()]);
                 const dataById = new Map((dataRows || []).map(item => [item.Id, item]));
                 this.findingsByPage.clear();
                 for (const sourceRecord of sourceRows || []) {
+                    if (!this.isCurrentSiteSource(sourceRecord)) continue;
                     const stored = dataById.get(sourceRecord.SensitiveDataId);
                     if (!stored || typeof stored.Value !== "string" || typeof stored.Key !== "string") continue;
                     const url = sourceRecord.Url || "unknown://source";
@@ -377,7 +389,7 @@
         persistFinding(finding) {
             const createId = () => globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : "aih-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
             const sourceId = createId();
-            const hostname = (() => { try { return new URL(finding.resourceUrl).hostname; } catch { return location.hostname; } })();
+            const hostname = String(location.hostname || "").toLowerCase().replace(/\\.$/, "");
             this.persistPromise = this.persistPromise.catch(() => {}).then(async () => {
                 const existing = await Framework.Data.SensitiveData.getAll();
                 let dataRecord = (existing || []).find(item => item.Key === finding.Key && item.Value === finding.value);
@@ -452,9 +464,18 @@
         async clearFindings() {
             await this.persistPromise.catch(() => {});
             const [dataRows, sourceRows] = await Promise.all([Framework.Data.SensitiveData.getAll(), Framework.Data.SensitiveDataSources.getAll()]);
-            for (const row of sourceRows || []) await Framework.Data.SensitiveDataSources.delete(row.Id);
-            for (const row of dataRows || []) await Framework.Data.SensitiveData.delete(row.Id);
-            this.findingsByPage.clear(); this.notifyViewer(); return true;
+            const currentSources = (sourceRows || []).filter(row => this.isCurrentSiteSource(row));
+            const removedIds = new Set(currentSources.map(row => row.SensitiveDataId).filter(Boolean));
+            for (const row of currentSources) await Framework.Data.SensitiveDataSources.delete(row.Id);
+            const remainingIds = new Set((sourceRows || []).filter(row => !this.isCurrentSiteSource(row)).map(row => row.SensitiveDataId).filter(Boolean));
+            for (const id of removedIds) {
+                if (remainingIds.has(id)) continue;
+                const record = (dataRows || []).find(row => row.Id === id);
+                if (record) await Framework.Data.SensitiveData.delete(record.Id);
+            }
+            this.findingsByPage.clear();
+            this.notifyViewer();
+            return true;
         }
 
         destroy() {
