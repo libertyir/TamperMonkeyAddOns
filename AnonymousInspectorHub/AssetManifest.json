@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.170",
+    "Version": "1.1.171",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1660,7 +1660,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Blockchain",
                     "path": "Modules/SensitiveDataInspector/SensitiveData.Blockchain.js",
-                    "version": "4.0.0",
+                    "version": "4.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1710,7 +1710,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.bitcoin",
                     "path": "Modules/SensitiveDataInspector/Blockchain.bitcoin.js",
-                    "version": "2.0.0",
+                    "version": "2.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1720,7 +1720,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.tron",
                     "path": "Modules/SensitiveDataInspector/Blockchain.tron.js",
-                    "version": "2.0.0",
+                    "version": "2.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1730,7 +1730,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.ton",
                     "path": "Modules/SensitiveDataInspector/Blockchain.ton.js",
-                    "version": "3.0.0",
+                    "version": "3.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1740,7 +1740,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.ripple",
                     "path": "Modules/SensitiveDataInspector/Blockchain.ripple.js",
-                    "version": "2.0.0",
+                    "version": "2.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1750,7 +1750,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.dogecoin",
                     "path": "Modules/SensitiveDataInspector/Blockchain.dogecoin.js",
-                    "version": "2.0.0",
+                    "version": "2.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
