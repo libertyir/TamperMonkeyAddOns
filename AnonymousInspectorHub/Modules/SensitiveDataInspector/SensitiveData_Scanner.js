@@ -19,6 +19,8 @@
             this.maxFindings = 2000;
             this.maxTextLength = 4 * 1024 * 1024;
             this.unsubscribeContent = null;
+            this.monitorStartPromise = null;
+            this.restorePromise = null;
             this.persistPromise = Promise.resolve();
             this.running = false;
             this.storageKey = "sensitive-findings:" + location.origin;
@@ -29,27 +31,68 @@
         render() { return null; }
 
         async init() {
-            await this.restoreFindings();
-            this.startMonitoring();
+            await this.ensureFindingsRestored();
+            await this.startMonitoring();
             this.available = true;
         }
 
-        startMonitoring() {
-            if (this.running) return true;
-            const resourceScanner = Framework.ResourceScanner;
-            if (!resourceScanner || typeof resourceScanner.on !== "function") {
-                console.warn("[SensitiveDataInspector] Internal ResourceScanner content channel is unavailable.");
-                this.available = false;
-                return false;
+        async ensureFindingsRestored() {
+            if (!this.restorePromise) {
+                this.restorePromise = this.restoreFindings();
             }
+            return this.restorePromise;
+        }
 
-            this.unsubscribeContent = resourceScanner.on(
-                "resource:content",
-                event => this.inspectResourceContent(event?.data || {})
-            );
-            this.running = true;
-            this.notifyViewer();
-            return true;
+        async startMonitoring() {
+            if (this.running) return true;
+            if (this.monitorStartPromise) return this.monitorStartPromise;
+
+            this.monitorStartPromise = (async () => {
+                const resourceScanner = Framework.ResourceScanner;
+                if (!resourceScanner || typeof resourceScanner.on !== "function") {
+                    throw new Error("Internal ResourceScanner content channel is unavailable.");
+                }
+
+                // Framework.ResourceScanner.on is asynchronous because the
+                // shared ResourceScanner is created lazily by ServiceFactory.
+                // Do not report scan completion until the listener is attached.
+                const unsubscribe = await resourceScanner.on(
+                    "resource:content",
+                    event => {
+                        const data = event?.data || {};
+                        this.resourceEvents++;
+                        const changed = this.inspectResourceContent(data);
+                        if (!changed && this.resourceEvents % 25 === 0) {
+                            console.debug("[SensitiveDataInspector] Resource content observed.", {
+                                resourceEvents: this.resourceEvents,
+                                url: data.url,
+                                contentType: data.contentType || null,
+                                contentLength: data.content?.length || 0
+                            });
+                        }
+                    }
+                );
+
+                if (typeof unsubscribe !== "function") {
+                    throw new Error("ResourceScanner did not return an unsubscribe function.");
+                }
+
+                this.unsubscribeContent = unsubscribe;
+                this.running = true;
+                console.info("[SensitiveDataInspector] Monitoring attached to ResourceScanner resource:content channel.");
+                this.notifyViewer();
+                return true;
+            })();
+
+            try {
+                return await this.monitorStartPromise;
+            } catch (error) {
+                this.available = false;
+                console.error("[SensitiveDataInspector] Monitoring could not start:", error);
+                throw error;
+            } finally {
+                this.monitorStartPromise = null;
+            }
         }
 
         stopMonitoring() {
@@ -382,13 +425,16 @@
         }
 
         async scan(context = {}) {
-            // This method intentionally does not issue requests or scan the DOM.
-            // It only returns findings collected from ResourceScanner's internal
-            // resource:content channel.
-            if (!this.running) this.startMonitoring();
+            // Passive observer only: wait until the shared fetch-content event
+            // listener is genuinely attached before the scanner queue advances.
+            await this.ensureFindingsRestored();
+            await this.startMonitoring();
             await this.persistPromise.catch(() => {});
             const result = this.getResult(context);
-            this.available = result.pages.some(page => page.findings.length > 0);
+            this.available = true;
+            result.monitoring = this.running;
+            result.monitoringStatus = this.running ? "listening" : "stopped";
+            result.message = "Listening for content published by the shared ResourceScanner. No independent requests are issued.";
             return result;
         }
 
