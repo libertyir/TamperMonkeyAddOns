@@ -661,16 +661,9 @@
                 this.createRequestManager();
 
             // ----------------------------------------------
-            // 3. Load platform modules
-            // ----------------------------------------------
-
+            // 3. Load platform modules. Generic diagnostics must not depend on
+            // successful platform loading or platform fingerprint results.
             await this.loadPlatformModules();
-
-            if (this.loadedPlatforms.size === 0) {
-                throw new Error(
-                    "No platform modules could be loaded."
-                );
-            }
 
             // ----------------------------------------------
             // 4. Inspection context
@@ -680,31 +673,76 @@
                 origin: location.origin,
                 hostname: location.hostname,
                 pathname: location.pathname,
-                url: location.href
+                url: location.href,
+                siteIntelligence: Framework.SiteIntelligence
             };
 
             // ----------------------------------------------
-            // 5. Detect platforms
+            // 5. Generic diagnostics (always first)
+            // SiteIntelligence is consumed read-only by DiagnosticsScanner.
+            // It must never discover, crawl, register, update, or remove URLs.
             // ----------------------------------------------
 
-            this.detectedPlatforms =
-                await this.detectPlatforms(context);
+            if (this.diagnosticsScanner) {
+                try {
+                    const diagnosticResult = await this.diagnosticsScanner.run({
+                        ...context,
+                        requestManager: this.requestManagerInstance
+                    });
+                    this.results.push({
+                        platform: "Generic Diagnostics",
+                        status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
+                        findings: Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [],
+                        metadata: diagnosticResult?.metadata || {},
+                        error: diagnosticResult?.metadata?.error || null
+                    });
+                } catch (error) {
+                    this.dependencyErrors.push({
+                        platform: "Generic Diagnostics",
+                        message: error.message
+                    });
+                }
+            }
 
             // ----------------------------------------------
-            // 6. Select platforms
+            // 6. Mandatory framework diagnostic routes
+            // This phase runs regardless of platform detection.
             // ----------------------------------------------
 
-            const selection =
-                this.selectPlatforms(
-                    this.detectedPlatforms
-                );
+            try {
+                const frameworkResult = await this.frameworkDiagnostics.run({
+                    origin: context.origin,
+                    requestManager: this.requestManagerInstance
+                });
+
+                this.results.push({
+                    platform: "Framework Diagnostics",
+                    status: frameworkResult.metadata?.completed === false ? "Partial" : "Completed",
+                    findings: frameworkResult.findings || [],
+                    metadata: frameworkResult.metadata || {},
+                    error: frameworkResult.metadata?.error || null
+                });
+            } catch (error) {
+                this.dependencyErrors.push({
+                    platform: "Framework Diagnostics",
+                    message: error.message
+                });
+            }
 
             // ----------------------------------------------
-            // 7. Execute selected platforms
+            // 7. Detect platforms after generic diagnostics
             // ----------------------------------------------
 
-            // Passive fingerprints only prioritize execution. They do not
-            // decide which platform inspectors are allowed to run.
+            this.detectedPlatforms = await this.detectPlatforms(context);
+
+            const selection = this.selectPlatforms(this.detectedPlatforms);
+
+            // ----------------------------------------------
+            // 8. Execute platform inspectors
+            // Generic diagnostics and mandatory routes have already run;
+            // platform probes can no longer starve those phases.
+            // ----------------------------------------------
+
             const platformExecutionOrder = [
                 ...selection.platforms,
                 ...[...this.loadedPlatforms.keys()].filter(
@@ -713,10 +751,7 @@
             ];
 
             for (const platformId of platformExecutionOrder) {
-                const result = await this.executePlatform(
-                    platformId,
-                    context
-                );
+                const result = await this.executePlatform(platformId, context);
 
                 result.metadata = {
                     ...(result.metadata || {}),
@@ -744,40 +779,13 @@
                 : "full-platform-sweep";
 
             // ----------------------------------------------
-            // 8. Generic diagnostic endpoints
-            // ----------------------------------------------
-
-            if (this.diagnosticsScanner) {
-                try {
-                    const diagnosticResult = await this.diagnosticsScanner.run({
-                        origin: context.origin,
-                        url: context.url,
-                        requestManager: this.requestManagerInstance
-                    });
-                    this.results.push({
-                        platform: "Generic Diagnostics",
-                        status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
-                        findings: Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [],
-                        metadata: diagnosticResult?.metadata || {},
-                        error: null
-                    });
-                } catch (error) {
-                    this.dependencyErrors.push({
-                        platform: "Generic Diagnostics",
-                        message: error.message
-                    });
-                }
-            }
-
-            // ----------------------------------------------
             // 9. Passive framework fingerprinting
             // ----------------------------------------------
 
-            const fingerprintResult =
-                this.frameworkFingerprinter.run({
-                    detectedPlatforms: this.detectedPlatforms,
-                    context
-                });
+            const fingerprintResult = this.frameworkFingerprinter.run({
+                detectedPlatforms: this.detectedPlatforms,
+                context
+            });
 
             if (fingerprintResult.findings.length) {
                 this.results.push({
@@ -790,7 +798,7 @@
             }
 
             // ----------------------------------------------
-            // 10. Randomized extension behavior probes
+            // 10. Additional randomized extension behavior probes
             // ----------------------------------------------
 
             try {
@@ -801,9 +809,7 @@
 
                 this.results.push({
                     platform: "Extension Prober",
-                    status: extensionResult.metadata?.completed === false
-                        ? "Partial"
-                        : "Completed",
+                    status: extensionResult.metadata?.completed === false ? "Partial" : "Completed",
                     findings: extensionResult.findings || [],
                     metadata: extensionResult.metadata || {},
                     error: extensionResult.metadata?.error || null
@@ -811,33 +817,6 @@
             } catch (error) {
                 this.dependencyErrors.push({
                     platform: "Extension Prober",
-                    message: error.message
-                });
-            }
-
-            // ----------------------------------------------
-            // 11. Framework diagnostic route metadata
-            // ----------------------------------------------
-
-            try {
-                const frameworkResult = await this.frameworkDiagnostics.run({
-                    origin: context.origin,
-                    requestManager: this.requestManagerInstance,
-                    detectedPlatforms: this.detectedPlatforms
-                });
-
-                this.results.push({
-                    platform: "Framework Diagnostics",
-                    status: frameworkResult.metadata?.completed === false
-                        ? "Partial"
-                        : "Completed",
-                    findings: frameworkResult.findings || [],
-                    metadata: frameworkResult.metadata || {},
-                    error: frameworkResult.metadata?.error || null
-                });
-            } catch (error) {
-                this.dependencyErrors.push({
-                    platform: "Framework Diagnostics",
                     message: error.message
                 });
             }
