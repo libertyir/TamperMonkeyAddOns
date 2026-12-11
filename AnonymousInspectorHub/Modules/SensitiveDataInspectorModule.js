@@ -53,6 +53,7 @@
             { id: "SensitiveData_Blockchain_Ripple", type: "provider" },
             { id: "SensitiveData_Blockchain_Dogecoin", type: "provider" },
             { id: "SensitiveData_Blockchain_Ethereum", type: "provider" },
+            { id: "SensitiveData_Blockchain_Solana", type: "provider" },
             { id: "SensitiveData_PEM", type: "provider" },
             { id: "SensitiveData_JWT", type: "provider" },
             { id: "SensitiveData_Credentials", type: "provider" },
