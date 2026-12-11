@@ -27,6 +27,11 @@
             this.storageKey = "sensitive-findings:" + location.origin;
             this.resourceEvents = 0;
             this.analyzedCharacters = 0;
+            this.pageObserver = null;
+            this.pageScanTimer = null;
+            this.lastPageSnapshot = "";
+            this.pageScanCount = 0;
+            this.onPageInput = () => this.scheduleCurrentPageInspection();
         }
 
         render() { return null; }
@@ -49,17 +54,19 @@
             if (this.monitorStartPromise) return this.monitorStartPromise;
 
             this.monitorStartPromise = (async () => {
+                // Current-page inspection is independent of ResourceScanner.
+                this.running = true;
+                this.startCurrentPageMonitoring();
+
                 const resourceScanner = Framework.ResourceScanner;
                 if (!resourceScanner || typeof resourceScanner.on !== "function") {
-                    throw new Error("Internal ResourceScanner content channel is unavailable.");
+                    console.warn("[SensitiveDataInspector] ResourceScanner channel is unavailable; CurrentPage monitoring remains active.");
+                    this.notifyViewer();
+                    return true;
                 }
 
-                // Framework.ResourceScanner.on is asynchronous because the
-                // shared ResourceScanner is created lazily by ServiceFactory.
-                // Do not report scan completion until the listener is attached.
-                const unsubscribe = await resourceScanner.on(
-                    "resource:content",
-                    event => {
+                try {
+                    const unsubscribe = await resourceScanner.on("resource:content", event => {
                         const data = event?.data || {};
                         this.resourceEvents++;
                         const before = this.getFindingCount();
@@ -72,41 +79,124 @@
                                 contentType: data.contentType || null,
                                 contentLength: data.content?.length || 0,
                                 truncated: data.truncated === true,
-                                acceptedAsText: this.analyzedCharacters > 0,
                                 newFindings: this.getFindingCount() - before
                             });
                         }
+                    });
+                    if (typeof unsubscribe === "function") {
+                        this.unsubscribeContent = unsubscribe;
+                        console.info("[SensitiveDataInspector] Attached to ResourceScanner resource:content channel.");
+                    } else {
+                        console.warn("[SensitiveDataInspector] ResourceScanner returned no unsubscribe function.");
                     }
-                );
-
-                if (typeof unsubscribe !== "function") {
-                    throw new Error("ResourceScanner did not return an unsubscribe function.");
+                } catch (error) {
+                    // Failure of the shared resource channel must never stop
+                    // inspection of the currently displayed document.
+                    console.warn("[SensitiveDataInspector] ResourceScanner attachment failed; CurrentPage monitoring remains active.", error);
                 }
 
-                this.unsubscribeContent = unsubscribe;
-                this.running = true;
-                console.info("[SensitiveDataInspector] Monitoring attached to ResourceScanner resource:content channel.");
                 this.notifyViewer();
                 return true;
             })();
 
             try {
                 return await this.monitorStartPromise;
-            } catch (error) {
-                this.available = false;
-                console.error("[SensitiveDataInspector] Monitoring could not start:", error);
-                throw error;
             } finally {
                 this.monitorStartPromise = null;
             }
         }
 
-        stopMonitoring() {
+        startCurrentPageMonitoring() {
+            if (!this.running || this.pageObserver) return;
+            const root = document.documentElement || document.body;
+            if (root && typeof MutationObserver !== "undefined") {
+                this.pageObserver = new MutationObserver(() => this.scheduleCurrentPageInspection());
+                this.pageObserver.observe(root, {
+                    subtree: true,
+                    childList: true,
+                    characterData: true,
+                    attributes: true,
+                    attributeFilter: ["value", "content", "data"]
+                });
+            }
+            document.addEventListener("input", this.onPageInput, true);
+            document.addEventListener("change", this.onPageInput, true);
+            this.inspectCurrentPage();
+            console.info("[SensitiveDataInspector] CurrentPage watcher started.");
+        }
+
+        getCurrentPageContent() {
+            const type = String(document.contentType || "").toLowerCase();
+            const isHtml = /html/i.test(type) || Boolean(document.documentElement?.querySelector);
+            let content = "";
+            if (isHtml) {
+                content = document.documentElement?.outerHTML || document.body?.innerText || "";
+                // Live form values are not necessarily reflected in outerHTML.
+                const liveValues = [];
+                for (const element of document.querySelectorAll("input,textarea,select")) {
+                    const value = String(element.value || "");
+                    if (value) liveValues.push(
+                        "[form-value name=" + (element.name || element.id || element.type || element.tagName) + "] " + value
+                    );
+                }
+                if (liveValues.length) content += "\n" + liveValues.join("\n");
+            } else {
+                content = document.body?.innerText || document.body?.textContent ||
+                    document.documentElement?.innerText || document.documentElement?.textContent || "";
+            }
+            return content.slice(0, this.maxTextLength);
+        }
+
+        inspectCurrentPage() {
+            if (!this.running) return false;
+            const content = this.getCurrentPageContent();
+            if (!content || content === this.lastPageSnapshot) return false;
+            this.lastPageSnapshot = content;
+            this.pageScanCount++;
+            const changed = this.inspectContent({
+                url: location.href,
+                source: "CurrentPage",
+                contentType: document.contentType || "text/html",
+                content,
+                truncated: content.length >= this.maxTextLength
+            });
+            if (this.pageScanCount <= 3 || changed) {
+                console.info("[SensitiveDataInspector] CurrentPage inspected.", {
+                    url: location.href,
+                    contentType: document.contentType || null,
+                    contentLength: content.length,
+                    pageScanCount: this.pageScanCount,
+                    newFindings: changed
+                });
+            }
+            return changed;
+        }
+
+        scheduleCurrentPageInspection() {
+            if (!this.running || this.pageScanTimer !== null) return;
+            this.pageScanTimer = setTimeout(() => {
+                this.pageScanTimer = null;
+                this.inspectCurrentPage();
+            }, 350);
+        }
+
+                stopMonitoring() {
             this.running = false;
             if (typeof this.unsubscribeContent === "function") {
                 this.unsubscribeContent();
                 this.unsubscribeContent = null;
             }
+            if (this.pageObserver) {
+                this.pageObserver.disconnect();
+                this.pageObserver = null;
+            }
+            document.removeEventListener("input", this.onPageInput, true);
+            document.removeEventListener("change", this.onPageInput, true);
+            if (this.pageScanTimer !== null) {
+                clearTimeout(this.pageScanTimer);
+                this.pageScanTimer = null;
+            }
+            this.lastPageSnapshot = "";
             this.notifyViewer();
         }
 
@@ -182,6 +272,10 @@
         }
 
         inspectResourceContent(data) {
+            return this.inspectContent(data);
+        }
+
+        inspectContent(data) {
             if (!this.running || typeof data?.url !== "string" || typeof data.content !== "string") return false;
 
             let resourceUrl;
@@ -198,7 +292,7 @@
             if (!rawContent || !this.isTextContent(data.contentType, resourceUrl, rawContent)) return false;
 
             const content = rawContent.slice(0, this.maxTextLength);
-            const source = String(data.source || "Internal ResourceScanner fetch");
+            const source = String(data.source || "Internal ResourceScanner");
             const contentType = String(data.contentType || "");
             let findings = this.findingsByPage.get(resourceUrl);
             if (!findings) {
@@ -242,7 +336,7 @@
             return changed;
         }
 
-        async restoreFindings() {
+                async restoreFindings() {
             try {
                 const stored = await Framework.Storage.getMetadata(this.storageKey);
                 if (!stored?.encrypted) return;
@@ -294,6 +388,7 @@
                     origin: location.origin,
                     running: this.running,
                     resourceEvents: this.resourceEvents,
+                    pageScanCount: this.pageScanCount,
                     findingCount: this.getFindingCount()
                 }
             }));
@@ -324,7 +419,7 @@
             this.available = true;
             result.monitoring = this.running;
             result.monitoringStatus = this.running ? "listening" : "stopped";
-            result.message = "Listening for content published by the shared ResourceScanner. No independent requests are issued.";
+            result.message = "Monitoring CurrentPage changes and listening to the shared ResourceScanner content channel. No independent network requests are issued.";
             return result;
         }
 
@@ -333,6 +428,7 @@
             this.findingsByPage.clear();
             this.resourceEvents = 0;
             this.analyzedCharacters = 0;
+            this.lastPageSnapshot = "";
             await Framework.Storage.deleteMetadata(this.storageKey);
             this.notifyViewer();
             return true;
