@@ -16,10 +16,10 @@ function detect(s,emit){
  while((m=extended.exec(s))){const priv=/prv$/.test(m[1].slice(0,4))||/prv/.test(m[1].slice(0,4));emit("Bitcoin BIP32 Extended "+(priv?"Private":"Public")+" Key","Bitcoin Keys",priv?"critical":"high",m[1],m.index+m[0].indexOf(m[1]),m[1].length);}
  // SEC public keys, only when source context identifies Bitcoin.
  const pub=/(?<![a-f0-9])((?:02|03)[a-f0-9]{64}|04[a-f0-9]{128})(?![a-f0-9])/gi;
- while((m=pub.exec(s))){const ctx=s.slice(Math.max(0,m.index-180),m.index+40).toLowerCase();if(/bitcoin|btc|secp256k1|public[_ -]?key|pubkey|scriptpubkey|p2pkh|p2wpkh/.test(ctx))emit("Bitcoin SEC Public Key","Bitcoin Keys","high",m[1],m.index+m[0].indexOf(m[1]),m[1].length);}
+ while((m=pub.exec(s))){const ctx=s.slice(Math.max(0,m.index-180),m.index+40).toLowerCase();if(/bitcoin|btc|bip32|scriptpubkey|p2pkh|p2wpkh/.test(ctx))emit("Bitcoin SEC Public Key","Bitcoin Keys","high",m[1],m.index+m[0].indexOf(m[1]),m[1].length);}
  // Raw 32-byte private scalars only with explicit Bitcoin/wallet/private-key context.
  const raw=/(?<![a-f0-9])(?:0x)?([a-f0-9]{64})(?![a-f0-9])/gi;
- while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/bitcoin|btc|wallet|private[_ -]?key|wif|signer|secp256k1/.test(ctx))emit("Bitcoin Raw Private Key (contextual)","Bitcoin Private Keys","high",m[0],m.index,m[0].length);}
+ while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/bitcoin|btc|bip32|wif|secp256k1/.test(ctx))emit("Bitcoin Raw Private Key (contextual)","Bitcoin Private Keys","high",m[0],m.index,m[0].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}
 ns.detectors.set("bitcoin",new Detector());Framework.registerProvider("SensitiveData_Blockchain_Bitcoin",Detector);
