@@ -30,6 +30,7 @@
             this.pageObserver = null;
             this.pageScanTimer = null;
             this.lastPageSnapshot = "";
+            this.lastPageUrl = "";
             this.pageScanCount = 0;
             this.onPageInput = () => this.scheduleCurrentPageInspection();
         }
@@ -150,11 +151,13 @@
         inspectCurrentPage() {
             if (!this.running) return false;
             const content = this.getCurrentPageContent();
-            if (!content || content === this.lastPageSnapshot) return false;
+            const pageUrl = location.href;
+            if (!content || (pageUrl === this.lastPageUrl && content === this.lastPageSnapshot)) return false;
             this.lastPageSnapshot = content;
+            this.lastPageUrl = pageUrl;
             this.pageScanCount++;
             const changed = this.inspectContent({
-                url: location.href,
+                url: pageUrl,
                 source: "CurrentPage",
                 contentType: document.contentType || "text/html",
                 content,
@@ -170,6 +173,11 @@
                 });
             }
             return changed;
+        }
+
+        scanPage() {
+            this.lastPageSnapshot = "";
+            return this.inspectCurrentPage();
         }
 
         scheduleCurrentPageInspection() {
@@ -197,6 +205,7 @@
                 this.pageScanTimer = null;
             }
             this.lastPageSnapshot = "";
+            this.lastPageUrl = "";
             this.notifyViewer();
         }
 
@@ -429,6 +438,7 @@
             this.resourceEvents = 0;
             this.analyzedCharacters = 0;
             this.lastPageSnapshot = "";
+            this.lastPageUrl = "";
             await Framework.Storage.deleteMetadata(this.storageKey);
             this.notifyViewer();
             return true;
