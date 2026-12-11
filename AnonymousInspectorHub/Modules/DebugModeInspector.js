@@ -1,0 +1,1605 @@
+(function (Framework) {
+    "use strict";
+
+    // ==================================================
+    // MODULE
+    // ==================================================
+
+    class DebugModeInspector extends Framework.BaseModule {
+
+        static id = "DebugModeInspector";
+
+        static title = "Debug Mode Inspector";
+
+        static description =
+            "Detect exposed debugging interfaces, development error pages and known platform vulnerabilities.";
+
+        static icon = "🔍";
+
+        static scanPolicy = {
+            scope: "origin-root",
+            defaultTTL: "7d"
+        };
+
+        // ==================================================
+        // CONFIGURATION
+        // ==================================================
+
+        static confidenceThreshold = 0.65;
+
+        static maxRequests = 60;
+
+        static requestTimeout = 7000;
+
+        static maxResponseSize = 128 * 1024;
+
+        static platformModules = [
+            "DotNet",
+            "Laravel",
+            "Django",
+            "PHP",
+            "WordPress",
+            "Flask",
+            "Node",
+            "Java",
+            "Rails",
+            "Go",
+            "ThinkPHP"
+        ];
+
+        // Dependencies are Manifest asset IDs; filenames and paths stay in AssetManifest.
+        static sharedDependencies = [
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_PlatformDetector",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_RequestManager",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_EvidenceAnalyzer",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ReportBuilder",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ResponseBaseline",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ErrorSignatureAnalyzer",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ExtensionProber",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_FrameworkFingerprinter",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_FrameworkDiagnostics",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_EvidenceCorrelator",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_CVE_NVD",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_CVE_OSV",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_CVE_GitHub",
+            "Modules_File_Modules_DebugModeInspector_DebugModeInspector_VulnerabilityLookup"
+        ];
+
+        static platformAssetIds = {
+            DotNet: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_DotNet",
+            Laravel: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Laravel",
+            Django: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Django",
+            PHP: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_PHP",
+            WordPress: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_WordPress",
+            Flask: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Flask",
+            Node: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Node",
+            Java: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Java",
+            Rails: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Rails",
+            Go: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Go",
+            ThinkPHP: "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ThinkPHP"
+        };
+
+        // ==================================================
+        // CONSTRUCTOR
+        // ==================================================
+
+        constructor(...args) {
+            super(...args);
+
+            this.available = false;
+            this.error = null;
+
+            this.namespace = null;
+
+            this.requestManager = null;
+            this.requestManagerInstance = null;
+
+            this.platformDetector = null;
+            this.evidenceAnalyzer = null;
+            this.reportBuilder = null;
+
+            this.vulnerabilityLookup = null;
+            this.diagnosticsScanner = null;
+            this.responseBaseline = null;
+            this.errorSignatureAnalyzer = null;
+            this.extensionProber = null;
+            this.frameworkFingerprinter = null;
+            this.frameworkDiagnostics = null;
+            this.evidenceCorrelator = null;
+            this.vulnerabilityReport = null;
+
+            this.loadedPlatforms = new Map();
+
+            this.dependencyErrors = [];
+
+            this.detectedPlatforms = [];
+
+            this.results = [];
+
+            this.report = null;
+
+            this.scannedAt = null;
+
+            this.scanStartedAt = null;
+
+            this.scanDuration = 0;
+
+            this.initialized = false;
+        }
+
+        // ==================================================
+        // METADATA
+        // ==================================================
+
+        getMetadata() {
+            return {
+                id: DebugModeInspector.id,
+                title: DebugModeInspector.title,
+                description: DebugModeInspector.description,
+                icon: DebugModeInspector.icon
+            };
+        }
+
+        // ==================================================
+        // NAMESPACE
+        // ==================================================
+
+        getNamespace() {
+            const namespaceName =
+                "AnonymousInspectorDebugMode";
+
+            if (
+                !globalThis[namespaceName] ||
+                typeof globalThis[namespaceName] !== "object"
+            ) {
+                globalThis[namespaceName] = {
+                    platforms: new Map(),
+
+                    registerPlatform(id, platform) {
+                        if (
+                            typeof id !== "string" ||
+                            !id.trim()
+                        ) {
+                            throw new Error(
+                                "Invalid platform ID."
+                            );
+                        }
+
+                        if (
+                            !platform ||
+                            typeof platform !== "object"
+                        ) {
+                            throw new Error(
+                                "Invalid platform definition."
+                            );
+                        }
+
+                        this.platforms.set(id, platform);
+
+                        return platform;
+                    },
+
+                    getPlatform(id) {
+                        return this.platforms.get(id) || null;
+                    },
+
+                    hasPlatform(id) {
+                        return this.platforms.has(id);
+                    }
+                };
+            }
+
+            const namespace = globalThis[namespaceName];
+
+            if (!(namespace.platforms instanceof Map)) {
+                namespace.platforms = new Map();
+            }
+
+            if (
+                typeof namespace.registerPlatform !== "function"
+            ) {
+                namespace.registerPlatform = function (id, platform) {
+                    namespace.platforms.set(id, platform);
+                    return platform;
+                };
+            }
+
+            this.namespace = namespace;
+
+            return namespace;
+        }
+
+        // ==================================================
+        // SCRIPT LOADER
+        // ==================================================
+
+        async loadScript(assetId) {
+            const source = Framework.getAssetTextById(assetId);
+
+            if (
+                typeof source !== "string" ||
+                !source.trim()
+            ) {
+                throw new Error(
+                    "Unable to load dependency asset: " + assetId
+                );
+            }
+
+            try {
+                const execute = new Function(
+                    "Framework",
+                    source +
+                    "\n//# sourceURL=asset://" + assetId
+                );
+
+                execute(Framework);
+
+            } catch (error) {
+                throw new Error(
+                    "Execution failed for asset " +
+                    assetId +
+                    ": " +
+                    error.message
+                );
+            }
+        }
+
+        // ==================================================
+        // DEPENDENCY LOADING
+        // ==================================================
+
+        async loadSharedDependencies() {
+            const namespace = this.getNamespace();
+
+            for (
+                const assetId of
+                DebugModeInspector.sharedDependencies
+            ) {
+                await this.loadScript(assetId);
+            }
+
+            this.requestManager =
+                namespace.RequestManager || null;
+
+            this.platformDetector =
+                typeof namespace.PlatformDetector === "function"
+                    ? new namespace.PlatformDetector()
+                    : null;
+
+            this.evidenceAnalyzer =
+                typeof namespace.EvidenceAnalyzer === "function"
+                    ? new namespace.EvidenceAnalyzer()
+                    : namespace.EvidenceAnalyzer || null;
+
+            this.reportBuilder =
+                typeof namespace.ReportBuilder === "function"
+                    ? new namespace.ReportBuilder()
+                    : namespace.ReportBuilder || null;
+
+            this.responseBaseline =
+                new namespace.ResponseBaseline();
+
+            this.errorSignatureAnalyzer =
+                new namespace.ErrorSignatureAnalyzer();
+
+            this.extensionProber =
+                new namespace.ExtensionProber({
+                    baseline: this.responseBaseline,
+                    errorAnalyzer: this.errorSignatureAnalyzer
+                });
+
+            this.frameworkFingerprinter =
+                new namespace.FrameworkFingerprinter();
+
+            this.frameworkDiagnostics =
+                new namespace.FrameworkDiagnostics();
+
+            this.evidenceCorrelator =
+                new namespace.EvidenceCorrelator();
+
+            // ----------------------------------------------
+            // Vulnerability lookup
+            // ----------------------------------------------
+
+            this.vulnerabilityLookup = null;
+            this.diagnosticsScanner = null;
+            try {
+                await this.loadScript("Modules_File_Modules_DebugModeInspector_DebugModeInspector_Diagnostics");
+                if (typeof namespace.DiagnosticsScanner === "function") {
+                    this.diagnosticsScanner = new namespace.DiagnosticsScanner();
+                }
+            } catch (error) {
+                this.dependencyErrors.push({
+                    platform: "Generic Diagnostics",
+                    message: error.message
+                });
+            }
+
+            if (
+                typeof namespace.VulnerabilityLookup === "function"
+            ) {
+                this.vulnerabilityLookup =
+                    new namespace.VulnerabilityLookup({
+                        Framework,
+
+                        maxProducts: 5,
+
+                        maxResultsPerProduct: 20,
+
+                        maxOSVLookups: 5,
+
+                        maxGitHubLookups: 5
+                    });
+            }
+
+            const required = [
+                ["RequestManager", this.requestManager],
+                ["PlatformDetector", this.platformDetector],
+                ["EvidenceAnalyzer", this.evidenceAnalyzer],
+                ["ReportBuilder", this.reportBuilder],
+                ["VulnerabilityLookup", this.vulnerabilityLookup]
+            ];
+
+            const missing = required
+                .filter(([, value]) => !value)
+                .map(([name]) => name);
+
+            if (missing.length) {
+                throw new Error(
+                    "Missing shared dependencies: " +
+                    missing.join(", ")
+                );
+            }
+
+            return true;
+        }
+
+        // ==================================================
+        // PLATFORM LOADING
+        // ==================================================
+
+        async loadPlatformModules() {
+            const namespace = this.getNamespace();
+
+            for (
+                const platformId of
+                DebugModeInspector.platformModules
+            ) {
+                const assetId =
+                    DebugModeInspector.platformAssetIds[platformId];
+
+                try {
+                    if (!assetId) {
+                        throw new Error("No Manifest asset is registered for platform: " + platformId);
+                    }
+
+                    await this.loadScript(assetId);
+
+                    const platform =
+                        namespace.getPlatform(platformId);
+
+                    if (!platform) {
+                        throw new Error(
+                            "Platform did not register itself."
+                        );
+                    }
+
+                    if (typeof platform.run !== "function") {
+                        throw new Error(
+                            "Platform run() method is missing."
+                        );
+                    }
+
+                    this.loadedPlatforms.set(
+                        platformId,
+                        platform
+                    );
+
+                } catch (error) {
+                    this.dependencyErrors.push({
+                        platform: platformId,
+                        message: error.message
+                    });
+
+                    console.error(
+                        "[DebugModeInspector] Platform loading failed:",
+                        platformId,
+                        error
+                    );
+                }
+            }
+
+            return this.loadedPlatforms;
+        }
+
+        // ==================================================
+        // REQUEST MANAGER
+        // ==================================================
+
+        createRequestManager() {
+            const RequestManager = this.requestManager;
+
+            return new RequestManager({
+                Framework,
+
+                origin: location.origin,
+
+                timeout:
+                    DebugModeInspector.requestTimeout,
+
+                maxRequests:
+                    DebugModeInspector.maxRequests,
+
+                maxResponseSize:
+                    DebugModeInspector.maxResponseSize,
+
+                allowedMethods: ["GET", "HEAD", "OPTIONS"]
+            });
+        }
+
+        // ==================================================
+        // PLATFORM DETECTION
+        // ==================================================
+
+        async detectPlatforms(context) {
+            const detector = this.platformDetector;
+
+            const detected = await detector.detect({
+                origin: location.origin,
+                hostname: location.hostname,
+                pathname: location.pathname,
+
+                requestManager:
+                    this.requestManagerInstance,
+
+                context
+            });
+
+            if (!Array.isArray(detected)) {
+                return [];
+            }
+
+            return detected
+                .filter(item => {
+                    return (
+                        item &&
+                        typeof item.id === "string" &&
+                        Number.isFinite(item.confidence)
+                    );
+                })
+                .sort((a, b) => {
+                    return b.confidence - a.confidence;
+                });
+        }
+
+        // ==================================================
+        // PLATFORM SELECTION
+        // ==================================================
+
+        selectPlatforms(detected) {
+            const threshold =
+                DebugModeInspector.confidenceThreshold;
+
+            const candidates = detected.filter(item => {
+                return item.confidence >= threshold;
+            });
+
+            const selected = candidates
+                .filter(item => {
+                    return this.loadedPlatforms.has(item.id);
+                })
+                .map(item => item.id);
+
+            if (selected.length > 0) {
+                return {
+                    mode: "detected",
+                    platforms: [...new Set(selected)],
+                    candidates
+                };
+            }
+
+            return {
+                mode: "no-platform-match",
+                platforms: [],
+                candidates
+            };
+        }
+
+        // ==================================================
+        // PLATFORM EXECUTION
+        // ==================================================
+
+        async executePlatform(platformId, context) {
+            const platform =
+                this.loadedPlatforms.get(platformId);
+
+            if (!platform) {
+                return {
+                    platform: platformId,
+                    status: "Error",
+                    error: "Platform module is unavailable.",
+                    findings: []
+                };
+            }
+
+            try {
+                const output = await platform.run({
+                    ...context,
+
+                    platformId,
+
+                    requestManager:
+                        this.requestManagerInstance,
+
+                    evidenceAnalyzer:
+                        this.evidenceAnalyzer
+                });
+
+                const findings = Array.isArray(output?.findings)
+                    ? output.findings
+                    : [];
+                const confidenceValues = findings
+                    .map(item => Number(item?.confidence))
+                    .filter(Number.isFinite);
+
+                return {
+                    platform: platformId,
+                    status: "Completed",
+                    detected: findings.length > 0,
+                    confidence: confidenceValues.length
+                        ? Math.max(...confidenceValues)
+                        : 0,
+                    findings,
+                    metadata: output?.metadata || {},
+                    error: null
+                };
+
+            } catch (error) {
+                console.error(
+                    "[DebugModeInspector] Platform execution failed:",
+                    platformId,
+                    error
+                );
+
+                return {
+                    platform: platformId,
+                    status: "Error",
+                    detected: false,
+                    confidence: 0,
+                    findings: [],
+                    metadata: {},
+                    error: error.message
+                };
+            }
+        }
+
+        // ==================================================
+        // VULNERABILITY INSPECTION
+        // ==================================================
+
+        async inspectVulnerabilities(context) {
+            if (
+                !this.vulnerabilityLookup ||
+                typeof this.vulnerabilityLookup.run !== "function"
+            ) {
+                return {
+                    status: "Unavailable",
+                    targets: [],
+                    vulnerabilities: [],
+                    skipped: [],
+                    errors: [
+                        "VulnerabilityLookup is unavailable."
+                    ],
+                    metadata: {}
+                };
+            }
+
+            try {
+                return await this.vulnerabilityLookup.run({
+                    results: this.results,
+
+                    detectedPlatforms:
+                        this.detectedPlatforms,
+
+                    context
+                });
+
+            } catch (error) {
+                console.error(
+                    "[DebugModeInspector] Vulnerability inspection failed:",
+                    error
+                );
+
+                return {
+                    status: "Error",
+                    targets: [],
+                    vulnerabilities: [],
+                    skipped: [],
+                    errors: [
+                        error.message || "Unknown vulnerability lookup error."
+                    ],
+                    metadata: {}
+                };
+            }
+        }
+
+        // ==================================================
+        // EXECUTION PIPELINE
+        // ==================================================
+
+        async runInspection() {
+            Framework.Diagnostics?.setLevel("debug");
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "inspection-started", { origin: location.origin });
+            this.scanStartedAt = Date.now();
+
+            this.scannedAt = new Date().toISOString();
+
+            this.results = [];
+
+            this.detectedPlatforms = [];
+
+            this.dependencyErrors = [];
+
+            this.vulnerabilityReport = null;
+
+            this.report = null;
+
+            this.loadedPlatforms.clear();
+
+            // ----------------------------------------------
+            // 1. Load shared dependencies
+            // ----------------------------------------------
+
+            await this.loadSharedDependencies();
+
+            // ----------------------------------------------
+            // 2. Create request manager
+            // ----------------------------------------------
+
+            this.requestManagerInstance =
+                this.createRequestManager();
+
+            // ----------------------------------------------
+            // 3. Load platform modules
+            // ----------------------------------------------
+
+            await this.loadPlatformModules();
+
+            if (this.loadedPlatforms.size === 0) {
+                throw new Error(
+                    "No platform modules could be loaded."
+                );
+            }
+
+            // ----------------------------------------------
+            // 4. Inspection context
+            // ----------------------------------------------
+
+            const context = {
+                origin: location.origin,
+                hostname: location.hostname,
+                pathname: location.pathname,
+                url: location.href
+            };
+
+            // ----------------------------------------------
+            // 5. Detect platforms
+            // ----------------------------------------------
+
+            this.detectedPlatforms =
+                await this.detectPlatforms(context);
+
+            // ----------------------------------------------
+            // 6. Select platforms
+            // ----------------------------------------------
+
+            const selection =
+                this.selectPlatforms(
+                    this.detectedPlatforms
+                );
+
+            // ----------------------------------------------
+            // 7. Execute selected platforms
+            // ----------------------------------------------
+
+            // Passive fingerprints only prioritize execution. They do not
+            // decide which platform inspectors are allowed to run.
+            const platformExecutionOrder = [
+                ...selection.platforms,
+                ...[...this.loadedPlatforms.keys()].filter(
+                    id => !selection.platforms.includes(id)
+                )
+            ];
+
+            for (const platformId of platformExecutionOrder) {
+                const result = await this.executePlatform(
+                    platformId,
+                    context
+                );
+
+                result.metadata = {
+                    ...(result.metadata || {}),
+                    inspectionMode: "full-platform-sweep",
+                    passiveMatch: selection.platforms.includes(platformId)
+                };
+
+                this.results.push(result);
+
+                if (result.detected === true &&
+                    !this.detectedPlatforms.some(item => item.id === platformId)) {
+                    this.detectedPlatforms.push({
+                        id: platformId,
+                        confidence: result.confidence,
+                        evidence: (result.findings || []).map(item => ({
+                            type: "active-platform-finding",
+                            value: item.id || item.type || item.description || platformId
+                        }))
+                    });
+                }
+            }
+
+            const detectionMode = selection.platforms.length
+                ? "detected-priority-full-sweep"
+                : "full-platform-sweep";
+
+            // ----------------------------------------------
+            // 8. Generic diagnostic endpoints
+            // ----------------------------------------------
+
+            if (this.diagnosticsScanner) {
+                try {
+                    const diagnosticResult = await this.diagnosticsScanner.run({
+                        origin: context.origin,
+                        url: context.url,
+                        requestManager: this.requestManagerInstance
+                    });
+                    this.results.push({
+                        platform: "Generic Diagnostics",
+                        status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
+                        findings: Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [],
+                        metadata: diagnosticResult?.metadata || {},
+                        error: null
+                    });
+                } catch (error) {
+                    this.dependencyErrors.push({
+                        platform: "Generic Diagnostics",
+                        message: error.message
+                    });
+                }
+            }
+
+            // ----------------------------------------------
+            // 9. Passive framework fingerprinting
+            // ----------------------------------------------
+
+            const fingerprintResult =
+                this.frameworkFingerprinter.run({
+                    detectedPlatforms: this.detectedPlatforms,
+                    context
+                });
+
+            if (fingerprintResult.findings.length) {
+                this.results.push({
+                    platform: "Framework Fingerprinting",
+                    status: "Completed",
+                    findings: fingerprintResult.findings,
+                    metadata: fingerprintResult.metadata,
+                    error: null
+                });
+            }
+
+            // ----------------------------------------------
+            // 10. Randomized extension behavior probes
+            // ----------------------------------------------
+
+            try {
+                const extensionResult = await this.extensionProber.run({
+                    origin: context.origin,
+                    requestManager: this.requestManagerInstance
+                });
+
+                this.results.push({
+                    platform: "Extension Prober",
+                    status: extensionResult.metadata?.completed === false
+                        ? "Partial"
+                        : "Completed",
+                    findings: extensionResult.findings || [],
+                    metadata: extensionResult.metadata || {},
+                    error: extensionResult.metadata?.error || null
+                });
+            } catch (error) {
+                this.dependencyErrors.push({
+                    platform: "Extension Prober",
+                    message: error.message
+                });
+            }
+
+            // ----------------------------------------------
+            // 11. Framework diagnostic route metadata
+            // ----------------------------------------------
+
+            try {
+                const frameworkResult = await this.frameworkDiagnostics.run({
+                    origin: context.origin,
+                    requestManager: this.requestManagerInstance,
+                    detectedPlatforms: this.detectedPlatforms
+                });
+
+                this.results.push({
+                    platform: "Framework Diagnostics",
+                    status: frameworkResult.metadata?.completed === false
+                        ? "Partial"
+                        : "Completed",
+                    findings: frameworkResult.findings || [],
+                    metadata: frameworkResult.metadata || {},
+                    error: frameworkResult.metadata?.error || null
+                });
+            } catch (error) {
+                this.dependencyErrors.push({
+                    platform: "Framework Diagnostics",
+                    message: error.message
+                });
+            }
+
+            // ----------------------------------------------
+            // 12. Centralized 403/404 response-content analysis
+            // ----------------------------------------------
+            const responseContentFindings = this.requestManagerInstance?.getContentFindings?.() || [];
+            if (responseContentFindings.length) {
+                this.results.push({
+                    platform: "HTTP Error Response Content", status: "Completed",
+                    findings: responseContentFindings,
+                    metadata: { analyzedResponses: responseContentFindings.length, maxStoredFindings: 100, statuses: [403, 404] },
+                    error: null
+                });
+            }
+
+            // ----------------------------------------------
+            // 13. Cross-source evidence correlation
+            // ----------------------------------------------
+
+            const correlationResult =
+                this.evidenceCorrelator.correlate(this.results);
+
+            if (correlationResult.findings.length) {
+                this.results.push({
+                    platform: "Evidence Correlation",
+                    status: "Completed",
+                    findings: correlationResult.findings,
+                    metadata: correlationResult.metadata,
+                    error: null
+                });
+            }
+
+            // ----------------------------------------------
+            // 14. Vulnerability lookup
+            // ----------------------------------------------
+
+            this.vulnerabilityReport =
+                await this.inspectVulnerabilities(context);
+
+            // ----------------------------------------------
+            // 15. Analyze evidence
+            // ----------------------------------------------
+
+            const analysis =
+                await this.evidenceAnalyzer.analyze({
+                    results: this.results,
+
+                    detectedPlatforms:
+                        this.detectedPlatforms,
+
+                    context
+                });
+
+            // ----------------------------------------------
+            // 16. Build final report
+            // ----------------------------------------------
+
+            this.report =
+                await this.reportBuilder.build({
+                    ...analysis,
+
+                    context,
+
+                    scannedAt: this.scannedAt,
+
+                    duration:
+                        Date.now() - this.scanStartedAt,
+
+                    detectionMode,
+
+                    detectedPlatforms:
+                        this.detectedPlatforms,
+
+                    selectedPlatforms:
+                        platformExecutionOrder,
+
+                    results: this.results,
+
+                    dependencyErrors:
+                        this.dependencyErrors,
+
+                    vulnerabilityReport:
+                        this.vulnerabilityReport
+                });
+
+            // Keep vulnerability report accessible
+            // independently of ReportBuilder structure.
+
+            if (this.report &&
+                typeof this.report === "object") {
+
+                this.report.vulnerabilityReport =
+                    this.vulnerabilityReport;
+                this.report.detectionMode = detectionMode;
+                this.report.selectedPlatforms = platformExecutionOrder.slice();
+                this.report.requestStatistics =
+                    this.requestManagerInstance?.getStatistics?.() || null;
+                this.report.dependencyErrors = this.dependencyErrors.slice();
+            }
+
+            this.scanDuration =
+                Date.now() - this.scanStartedAt;
+
+            this.initialized = true;
+            this.available = true;
+            this.error = null;
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "inspection-completed", { durationMs: this.scanDuration, platformCount: this.detectedPlatforms.length, resultCount: this.results.length });
+            this.report.diagnosticLog = Framework.Diagnostics?.snapshot?.() || [];
+
+            return this.report;
+        }
+
+        // ==================================================
+        // INITIALIZATION
+        // ==================================================
+
+        async init() {
+            try {
+                await this.runInspection();
+
+                this.available = true;
+
+                return true;
+
+            } catch (error) {
+                this.available = false;
+                this.error = error.message;
+                Framework.Diagnostics?.log("error", "DebugModeInspector", "initialization-failed", { message: error?.message });
+
+                console.error(
+                    "[DebugModeInspector] Initialization failed:",
+                    error
+                );
+
+                throw error;
+            }
+        }
+
+        // ==================================================
+        // RESULT
+        // ==================================================
+
+        getResult() {
+            return {
+                moduleId: DebugModeInspector.id,
+
+                scannedAt: this.scannedAt,
+
+                scanDuration: this.scanDuration,
+
+                available: this.available,
+
+                error: this.error,
+
+                detectedPlatforms:
+                    this.detectedPlatforms,
+
+                results: this.results,
+
+                report: this.report,
+
+                vulnerabilityReport:
+                    this.vulnerabilityReport,
+
+                diagnosticLog: Framework.Diagnostics?.snapshot?.() || [],
+
+                dependencyErrors:
+                    this.dependencyErrors
+            };
+        }
+
+        // ==================================================
+        // RESTORE RESULT
+        // ==================================================
+
+        restoreResult(data) {
+            if (!data || typeof data !== "object") {
+                return false;
+            }
+
+            this.scannedAt =
+                data.scannedAt || null;
+
+            this.scanDuration =
+                Number(data.scanDuration) || 0;
+
+            this.available =
+                data.available === true;
+
+            this.error =
+                data.error || null;
+
+            this.detectedPlatforms =
+                Array.isArray(data.detectedPlatforms)
+                    ? data.detectedPlatforms
+                    : [];
+
+            this.results =
+                Array.isArray(data.results)
+                    ? data.results
+                    : [];
+
+            this.report =
+                data.report || null;
+
+            this.vulnerabilityReport =
+                data.vulnerabilityReport ||
+                this.report?.vulnerabilityReport ||
+                null;
+
+            this.dependencyErrors =
+                Array.isArray(data.dependencyErrors)
+                    ? data.dependencyErrors
+                    : [];
+
+            this.initialized = true;
+
+            return true;
+        }
+
+        // ==================================================
+        // DOM HELPERS
+        // ==================================================
+
+        createElement(tag, className, text) {
+            const element = document.createElement(tag);
+
+            if (className) {
+                element.className = className;
+            }
+
+            if (text !== undefined && text !== null) {
+                element.textContent = String(text);
+            }
+
+            return element;
+        }
+
+        createButton(label, callback) {
+            const button = this.createElement(
+                "button",
+                "aih-debug-button",
+                label
+            );
+
+            button.type = "button";
+
+            button.addEventListener("click", callback);
+
+            return button;
+        }
+
+        // ==================================================
+        // RENDER
+        // ==================================================
+
+        render() {
+            const root = this.createElement("div", "aih-debug-report");
+            const style = this.createElement("style");
+            style.textContent = `
+                .aih-debug-report{color:inherit;font-size:13px;line-height:1.5}
+                .aih-report-summary{padding:16px;border:1px solid rgba(59,130,246,.28);border-left:4px solid #3b82f6;border-radius:10px;background:linear-gradient(120deg,rgba(59,130,246,.10),rgba(128,128,128,.035));margin:4px 0 18px}
+                .aih-report-summary h3{display:flex;align-items:center;gap:9px;margin:0 0 7px;font-size:17px}
+                .aih-report-summary p{margin:0;opacity:.82;line-height:1.6}
+                .aih-report-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin-top:15px}
+                .aih-report-kpi{padding:10px 11px;border:1px solid rgba(128,128,128,.2);border-radius:8px;background:rgba(128,128,128,.055)}
+                .aih-report-kpi strong{display:block;font-size:20px;line-height:1.2}.aih-report-kpi span,.aih-report-muted{opacity:.68;font-size:11px}
+                .aih-report-section{margin:18px 0;padding:13px 14px;border:1px solid rgba(128,128,128,.2);border-radius:9px;background:rgba(128,128,128,.025)}
+                .aih-report-section h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding-bottom:9px;border-bottom:1px solid rgba(128,128,128,.2);font-size:14px}
+                .aih-report-row{display:grid;grid-template-columns:minmax(105px,.7fr) minmax(0,2fr) auto;gap:9px;padding:10px 0;border-top:1px solid rgba(128,128,128,.14);align-items:start}
+                .aih-report-row:first-of-type{border-top:0}.aih-report-name{font-weight:700}.aih-report-detail{opacity:.82;overflow-wrap:anywhere}.aih-report-version{font:12px monospace;white-space:nowrap}
+                .aih-report-finding{padding:12px;margin:9px 0;border:1px solid rgba(128,128,128,.2);border-left:3px solid #64748b;border-radius:7px;background:rgba(128,128,128,.045)}
+                .aih-report-finding[data-severity="critical"]{border-left-color:#dc2626;background:rgba(220,38,38,.055)}
+                .aih-report-finding[data-severity="high"]{border-left-color:#ea580c;background:rgba(234,88,12,.05)}
+                .aih-report-finding[data-severity="info"]{border-left-color:#3b82f6}
+                .aih-report-head{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:7px}.aih-report-head strong{font-size:13px}
+                .aih-report-pill{border:1px solid rgba(128,128,128,.32);border-radius:999px;padding:2px 8px;font-size:10px;font-weight:650;opacity:.9}
+                .aih-report-description{line-height:1.55;opacity:.86}.aih-report-path{display:block;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(128,128,128,.10);font:12px/1.5 monospace;overflow-wrap:anywhere}
+                .aih-report-sub{margin-top:7px;font-size:11px;opacity:.7;overflow-wrap:anywhere}
+                .aih-report-context{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(128,128,128,.25)}
+                .aih-report-context div{min-width:0;overflow-wrap:anywhere;font-size:11px}.aih-report-context b{display:block;margin-bottom:2px;opacity:.65;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+                .aih-report-log{border-top:1px solid rgba(128,128,128,.25);padding-top:12px;margin-top:20px}
+                .aih-report-log summary{cursor:pointer;font-weight:650}.aih-report-log ul{margin:8px 0;padding-left:19px}.aih-report-log li{margin:5px 0;opacity:.72}
+                .aih-report-error{color:#d66;margin-top:10px;overflow-wrap:anywhere}
+                .aih-debug-button{cursor:pointer;margin-top:12px;padding:8px 13px;border:1px solid rgba(128,128,128,.4);border-radius:7px;background:rgba(128,128,128,.06);color:inherit}
+                @media(max-width:520px){.aih-report-row{grid-template-columns:1fr auto}.aih-report-detail{grid-column:1/-1;grid-row:2}.aih-report-context{grid-template-columns:1fr}}
+            `;
+            root.appendChild(style);
+
+            const findings = this.results.flatMap(result => Array.isArray(result.findings) ? result.findings : []);
+            const unique = [];
+            const seen = new Set();
+            for (const item of findings) {
+                const key = [item.id,item.platform,item.url,item.value,item.type].join("|");
+                if (!seen.has(key)) { seen.add(key); unique.push(item); }
+            }
+
+            const disclosures = unique.filter(item =>
+                item.type === "debug-error-disclosure" ||
+                item.type === "response-content-path-disclosure" ||
+                ["exposed","internal-path-disclosed","debug-details-disclosed"].includes(String(item.classification || "").toLowerCase())
+            );
+            const routeSignals = unique.filter(item => item.type === "framework-diagnostic-route");
+            const debugEvidence = unique.filter(item => /debug|exception|stack.trace|error.page/i.test([item.type,item.title,item.description].join(" ")));
+            const confirmedDisclosure = disclosures.length > 0;
+            const status = confirmedDisclosure
+                ? "Sensitive information disclosed"
+                : routeSignals.length
+                    ? "Potential framework route detected"
+                    : debugEvidence.length
+                        ? "Debug-related indicators detected"
+                        : "No confirmed debug exposure";
+            const summary = confirmedDisclosure
+                ? "A response exposed internal application information. This confirms an information disclosure, not the identity of the framework or that debug mode is globally enabled."
+                : routeSignals.length
+                    ? "A conventional framework route responded to a metadata-only request. This is a weak signal and does not identify the framework by itself."
+                    : debugEvidence.length
+                        ? "Potential debug-related signals were observed, but the available evidence does not establish direct information exposure."
+                        : "The completed checks did not establish direct debug exposure.";
+
+            const intro = this.createElement("section","aih-report-summary");
+            intro.appendChild(this.createElement("h3","","🛡️ " + status));
+            intro.appendChild(this.createElement("p","",summary));
+            const metrics = this.createElement("div","aih-report-kpis");
+            for (const [value,label] of [
+                [unique.length,"Actionable findings"],
+                [unique.filter(x=>["high","critical"].includes(String(x.severity||"").toLowerCase())).length,"High priority"],
+                [this.detectedPlatforms.length,"Identified platforms"],
+                [this.scanDuration ? (this.scanDuration/1000).toFixed(1)+"s" : "—","Scan duration"]
+            ]) {
+                const box=this.createElement("div","aih-report-kpi");
+                box.appendChild(this.createElement("strong","",value));
+                box.appendChild(this.createElement("span","",label));
+                metrics.appendChild(box);
+            }
+            intro.appendChild(metrics);
+            root.appendChild(intro);
+
+            const platformSection=this.createElement("section","aih-report-section");
+            platformSection.appendChild(this.createElement("h4","","🧩 Platform and framework identification"));
+            const platformMap=new Map();
+            for (const platform of this.detectedPlatforms) {
+                platformMap.set(platform.id,{id:platform.id,version:null,evidence:[]});
+            }
+            for (const result of this.results) {
+                if (result.detected !== true || !result.platform || /^(Generic|Other|Extension Prober|Framework Diagnostics)$/i.test(result.platform)) continue;
+                if (!platformMap.has(result.platform)) platformMap.set(result.platform,{id:result.platform,version:null,evidence:[]});
+            }
+            for (const item of unique) {
+                const id=item.platform||"";
+                if (!id || !platformMap.has(id)) continue;
+                const entry=platformMap.get(id);
+                if (/version/i.test(String(item.type||"")) && item.value) entry.version=item.value;
+                if (item.title) entry.evidence.push(item.title);
+            }
+            if (!platformMap.size) platformSection.appendChild(this.createElement("div","aih-report-muted","No framework fingerprint has been confirmed. Route responses are listed separately as unconfirmed signals."));
+            for (const platform of platformMap.values()) {
+                const row=this.createElement("div","aih-report-row");
+                row.appendChild(this.createElement("div","aih-report-name","✓ " + platform.id));
+                row.appendChild(this.createElement("div","aih-report-detail",[...new Set(platform.evidence)].slice(0,2).join("; ")||"Platform fingerprint detected."));
+                row.appendChild(this.createElement("div","aih-report-version",platform.version||"Version unknown"));
+                platformSection.appendChild(row);
+            }
+            root.appendChild(platformSection);
+
+            const serverItems=unique.filter(item=>/\b(iis|apache|nginx|caddy|lighttpd|tomcat|kestrel)\b/i.test([item.platform,item.type,item.title,item.description,item.value].join(" ")));
+            const serverSection=this.createElement("section","aih-report-section");
+            serverSection.appendChild(this.createElement("h4","","🖥️ Web server"));
+            if(serverItems.length) for(const item of serverItems) serverSection.appendChild(this.renderFinding(item));
+            else serverSection.appendChild(this.createElement("div","aih-report-muted","Server software: Unknown. Current evidence does not reliably identify the web server."));
+            root.appendChild(serverSection);
+
+            const extensionResult=this.results.find(item=>item.platform==="Extension Prober");
+            const observations=extensionResult?.metadata?.observations||[];
+            const extensionItems=unique.filter(item=>item.type==="extension-response-behavior");
+            const extensionSection=this.createElement("section","aih-report-section");
+            extensionSection.appendChild(this.createElement("h4","","🔀 Script and file handler behavior"));
+            if(extensionItems.length) {
+                for(const item of extensionItems) {
+                    const row=this.createElement("article","aih-report-finding");
+                    row.appendChild(this.createElement("div","aih-report-head","Distinct handling: "+(item.value||"Unknown extensions")));
+                    row.appendChild(this.createElement("div","aih-report-description","These extension requests produced responses different from the randomized extensionless baseline. This indicates extension-specific routing or handler behavior; it does not prove that a matching file exists or executes."));
+                    row.appendChild(this.createElement("div","aih-report-sub","Web server: "+(serverItems.length?"See server evidence above.":"Unknown; extension behavior alone cannot identify IIS, Apache, or another server.")));
+                    extensionSection.appendChild(row);
+                }
+            } else extensionSection.appendChild(this.createElement("div","aih-report-muted","No extension-specific response behavior was distinct enough to report."));
+            if(observations.length) extensionSection.appendChild(this.createElement("div","aih-report-sub","Compared "+observations.length+" extensions with a randomized baseline: "+observations.map(x=>"."+x.extension).join(", ")));
+            root.appendChild(extensionSection);
+
+            const routeSection=this.createElement("section","aih-report-section");
+            routeSection.appendChild(this.createElement("h4","","🧭 Unconfirmed framework route checks"));
+            if(routeSignals.length) {
+                for(const item of routeSignals) routeSection.appendChild(this.renderFinding(item));
+            } else routeSection.appendChild(this.createElement("div","aih-report-muted","No conventional framework routes returned a reportable response."));
+            routeSection.appendChild(this.createElement("div","aih-report-sub","A responding route is not sufficient to identify a framework. Confirmation requires independent framework-specific evidence."));
+            root.appendChild(routeSection);
+
+            const pathItems=unique.filter(item=>!routeSignals.includes(item)&&(item.type==="response-content-path-disclosure"||/path|endpoint|stack.trace|source.location/i.test(String(item.type||""))||Array.isArray(item.candidates)));
+            const otherItems=unique.filter(item=>!pathItems.includes(item)&&!routeSignals.includes(item)&&item.type!=="extension-response-behavior"&&!serverItems.includes(item));
+            const evidenceSection=this.createElement("section","aih-report-section");
+            evidenceSection.appendChild(this.createElement("h4","","🔎 Exposed paths and diagnostic findings"));
+            if(!pathItems.length&&!otherItems.length) evidenceSection.appendChild(this.createElement("div","aih-report-muted","No path disclosure or actionable diagnostic finding was extracted."));
+            for(const item of [...pathItems,...otherItems]) evidenceSection.appendChild(this.renderFinding(item));
+            root.appendChild(evidenceSection);
+
+            if(this.vulnerabilityReport) root.appendChild(this.renderVulnerabilityReport(this.vulnerabilityReport));
+
+            const log=this.createElement("details","aih-report-log");
+            log.appendChild(this.createElement("summary","","📋 Inspection log ("+this.results.length+" stages)"));
+            const list=this.createElement("ul");
+            for(const result of this.results) {
+                const meta=result.metadata||{},count=Array.isArray(result.findings)?result.findings.length:0;
+                const requests=Number(meta.probes??meta.probeCount??meta.tested);
+                const parts=[result.platform||"Inspection"];
+                if(Number.isFinite(requests)) parts.push(requests+" requests");
+                if(count) parts.push(count+" findings");
+                if(result.status==="Partial"||result.error) parts.push("partial");
+                list.appendChild(this.createElement("li","",parts.join(" · ")));
+            }
+            log.appendChild(list);
+            root.appendChild(log);
+
+            if(this.dependencyErrors.length||this.error) {
+                root.appendChild(this.createElement("div","aih-report-error",[this.error,...this.dependencyErrors.map(x=>x.platform+": "+x.message)].filter(Boolean).join(" | ")));
+            }
+            root.appendChild(this.createButton("📄 Copy full report",()=>Framework.copy(JSON.stringify(this.getResult(),null,2))));
+            return root;
+        }
+
+        renderFinding(finding) {
+            const severity=String(finding.severity||"info").toLowerCase();
+            const item=this.createElement("article","aih-report-finding");
+            item.dataset.severity=severity;
+            const head=this.createElement("div","aih-report-head");
+            head.appendChild(this.createElement("strong","",finding.title||finding.type||finding.id||"Finding"));
+            head.appendChild(this.createElement("span","aih-report-pill",severity.toUpperCase()));
+            if(finding.classification) head.appendChild(this.createElement("span","aih-report-pill",String(finding.classification).replace(/-/g," ")));
+            if(finding.confidence!==undefined) head.appendChild(this.createElement("span","aih-report-pill",Math.round((Number(finding.confidence)||0)*100)+"% confidence"));
+            item.appendChild(head);
+            if(finding.description) item.appendChild(this.createElement("div","aih-report-description",finding.description));
+
+            if(Array.isArray(finding.candidates)) {
+                for(const candidate of finding.candidates) {
+                    const path=this.createElement("code","aih-report-path",candidate.path);
+                    path.title=candidate.evidence||candidate.path;
+                    item.appendChild(path);
+                    item.appendChild(this.createElement("div","aih-report-sub",(candidate.type||"Candidate")+" · "+Math.round((Number(candidate.confidence)||0)*100)+"% candidate confidence"));
+                }
+            } else {
+                const value=finding.location||finding.path||finding.value;
+                if(value) item.appendChild(this.createElement("code","aih-report-path",value));
+            }
+
+            const context=this.createElement("div","aih-report-context");
+            const addContext=(label,value)=>{
+                if(value===undefined||value===null||value==="") return;
+                const cell=this.createElement("div","");
+                cell.appendChild(this.createElement("b","",label));
+                cell.appendChild(this.createElement("span","",value));
+                context.appendChild(cell);
+            };
+            addContext("Response URL",finding.url);
+            if (Number(finding.occurrences) > 1) addContext("Repeated observations",finding.occurrences + " matching responses (grouped)");
+            if (Array.isArray(finding.observedUrls) && finding.observedUrls.length > 1) addContext("Other response URLs",finding.observedUrls.slice(1).join(", "));
+            addContext("Request method",finding.method||(finding.type==="framework-diagnostic-route"?"HEAD":null));
+            addContext("Test / probe",finding.probe||(finding.type==="framework-diagnostic-route"?"Conventional route metadata check":null));
+            addContext("HTTP status",finding.httpStatus?"HTTP "+finding.httpStatus:(finding.type==="framework-diagnostic-route"?finding.value:null));
+            addContext("Evidence source",finding.source);
+            if(finding.responseHeaders) {
+                const headers=finding.responseHeaders;
+                addContext("Server header",headers.server);
+                addContext("Content type",headers.contentType);
+            }
+            if(context.childNodes.length) item.appendChild(context);
+            return item;
+        }
+
+        renderVulnerabilityReport(report) {
+            const card = this.createElement(
+                "div",
+                "aih-debug-card"
+            );
+
+            card.appendChild(
+                this.createElement(
+                    "div",
+                    "aih-debug-header",
+                    "Known Vulnerabilities (CVE)"
+                )
+            );
+
+            card.appendChild(
+                this.createElement(
+                    "div",
+                    "aih-debug-meta",
+                    "Lookup Status: " +
+                    (report.status || "Unknown")
+                )
+            );
+
+            const vulnerabilities =
+                Array.isArray(report.vulnerabilities)
+                    ? report.vulnerabilities
+                    : [];
+
+            card.appendChild(
+                this.createElement(
+                    "div",
+                    "",
+                    "Found: " + vulnerabilities.length
+                )
+            );
+
+            // ----------------------------------------------
+            // Vulnerability entries
+            // ----------------------------------------------
+
+            for (const item of vulnerabilities) {
+                const entry = this.createElement(
+                    "div",
+                    "aih-debug-cve"
+                );
+
+                const title = this.createElement(
+                    "div",
+                    "aih-debug-cve-title"
+                );
+
+                title.appendChild(
+                    this.createElement(
+                        "strong",
+                        "",
+                        item.id || "Unknown CVE"
+                    )
+                );
+
+                title.appendChild(
+                    this.createElement(
+                        "span",
+                        "aih-debug-severity",
+                        item.severity || "UNKNOWN"
+                    )
+                );
+
+                entry.appendChild(title);
+
+                entry.appendChild(
+                    this.createElement(
+                        "div",
+                        "",
+                        item.title || "No title available."
+                    )
+                );
+
+                entry.appendChild(
+                    this.createElement(
+                        "div",
+                        "aih-debug-meta",
+                        "Platform: " +
+                        (item.platform || "Unknown")
+                    )
+                );
+
+                entry.appendChild(
+                    this.createElement(
+                        "div",
+                        "aih-debug-meta",
+                        "Detected Version: " +
+                        (item.detectedVersion || "Unknown")
+                    )
+                );
+
+                entry.appendChild(
+                    this.createElement(
+                        "div",
+                        "aih-debug-meta",
+                        "Match Status: " +
+                        (item.matchStatus || "Potential")
+                    )
+                );
+
+                if (Array.isArray(item.platforms) &&
+                    item.platforms.length > 1) {
+
+                    entry.appendChild(
+                        this.createElement(
+                            "div",
+                            "aih-debug-meta",
+                            "Additional platform matches: " +
+                            item.platforms.length
+                        )
+                    );
+                }
+
+                // ------------------------------------------
+                // External references
+                // ------------------------------------------
+
+                if (
+                    typeof item.url === "string" &&
+                    /^https:\/\/nvd\.nist\.gov\//i.test(item.url)
+                ) {
+                    const link = this.createElement("a");
+
+                    link.href = item.url;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.textContent = "View NVD Record";
+
+                    entry.appendChild(link);
+                }
+
+                // ------------------------------------------
+                // OSV enrichment
+                // ------------------------------------------
+
+                if (item.osv) {
+                    entry.appendChild(
+                        this.createElement(
+                            "div",
+                            "aih-debug-meta",
+                            "OSV: Additional advisory information available."
+                        )
+                    );
+                }
+
+                // ------------------------------------------
+                // GitHub enrichment
+                // ------------------------------------------
+
+                if (item.github) {
+                    entry.appendChild(
+                        this.createElement(
+                            "div",
+                            "aih-debug-meta",
+                            "GitHub Advisory: " +
+                            (
+                                item.github.ghsa_id ||
+                                "Additional advisory information available."
+                            )
+                        )
+                    );
+
+                    const githubUrl = item.github.url;
+
+                    if (
+                        typeof githubUrl === "string" &&
+                        /^https:\/\/github\.com\//i.test(githubUrl)
+                    ) {
+                        const link = this.createElement("a");
+
+                        link.href = githubUrl;
+                        link.target = "_blank";
+                        link.rel = "noopener noreferrer";
+                        link.textContent = "View GitHub Advisory";
+
+                        entry.appendChild(link);
+                    }
+                }
+
+                card.appendChild(entry);
+            }
+
+            // ----------------------------------------------
+            // Lookup errors
+            // ----------------------------------------------
+
+            if (Array.isArray(report.errors) &&
+                report.errors.length > 0) {
+
+                const errors = this.createElement(
+                    "div",
+                    "aih-debug-finding"
+                );
+
+                errors.appendChild(
+                    this.createElement(
+                        "strong",
+                        "",
+                        "Lookup Errors"
+                    )
+                );
+
+                for (const error of report.errors) {
+                    const message =
+                        typeof error === "string"
+                            ? error
+                            : [
+                                error.source || "Source",
+                                error.id || error.platform || "",
+                                error.message || "Unknown error"
+                            ].filter(Boolean).join(": ");
+
+                    errors.appendChild(
+                        this.createElement(
+                            "div",
+                            "aih-debug-error",
+                            message
+                        )
+                    );
+                }
+
+                card.appendChild(errors);
+            }
+
+            // ----------------------------------------------
+            // Metadata
+            // ----------------------------------------------
+
+            if (report.metadata) {
+                const metadata = report.metadata;
+
+                const sourceSummary = [
+                    "NVD: " +
+                    (metadata.queriedProducts ?? 0),
+
+                    "OSV: " +
+                    (metadata.osvEnriched ?? 0),
+
+                    "GitHub: " +
+                    (metadata.githubEnriched ?? 0)
+                ].join(" | ");
+
+                card.appendChild(
+                    this.createElement(
+                        "div",
+                        "aih-debug-meta",
+                        sourceSummary
+                    )
+                );
+            }
+
+            return card;
+        }
+
+        // ==================================================
+        // DESTROY
+        // ==================================================
+
+        destroy() {
+            if (
+                this.requestManagerInstance &&
+                typeof this.requestManagerInstance.destroy === "function"
+            ) {
+                this.requestManagerInstance.destroy();
+            }
+
+            this.requestManagerInstance = null;
+
+            this.initialized = false;
+        }
+    }
+
+    // ==================================================
+    // REGISTER MODULE
+    // ==================================================
+
+    Framework.register(
+        DebugModeInspector.id,
+        DebugModeInspector
+    );
+
+})(Framework);
