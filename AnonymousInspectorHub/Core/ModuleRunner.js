@@ -149,10 +149,63 @@
                         const ttl = await manager.getEffectiveTTL(id, ModuleClass);
 
                         for (const scopeInfo of scopes) {
-                            const record = await manager.getScanRecord(
+                            let record = await manager.getScanRecord(
                                 id,
                                 scopeInfo.scope
                             );
+
+                            // Older legacy-module runs may have persisted the result
+                            // GUID in module metadata before scan records were added.
+                            // Recover that result without initializing the module or
+                            // issuing any requests during shell startup.
+                            if (
+                                record?.status !== "success" ||
+                                !record.resultGuid
+                            ) {
+                                try {
+                                    const metadata = await manager.Framework.Storage.getMetadata(
+                                        "module:" + id
+                                    );
+
+                                    if (
+                                        metadata?.lastExecutionStatus === "success" &&
+                                        metadata.lastResultGuid
+                                    ) {
+                                        const storedResult = await manager.Framework.Storage.getResult(
+                                            metadata.lastResultGuid
+                                        );
+
+                                        const matchesCurrentScope =
+                                            storedResult &&
+                                            storedResult.moduleId === id &&
+                                            storedResult.scope === scopeInfo.scope &&
+                                            (
+                                                !storedResult.websiteGuid ||
+                                                storedResult.websiteGuid === manager.websiteGuid
+                                            ) &&
+                                            storedResult.data !== undefined;
+
+                                        if (matchesCurrentScope) {
+                                            record = {
+                                                moduleId: id,
+                                                scope: scopeInfo.scope,
+                                                status: "success",
+                                                completedAt:
+                                                    storedResult.createdAt ||
+                                                    metadata.lastExecutedAt ||
+                                                    null,
+                                                resultGuid: metadata.lastResultGuid
+                                            };
+                                        }
+                                    }
+                                } catch (error) {
+                                    console.warn(
+                                        "[Anonymous Inspector] Legacy result metadata lookup failed:",
+                                        id,
+                                        error
+                                    );
+                                }
+                            }
 
                             // Restore historical results for display even when their
                             // rescan TTL has expired. TTL is enforced by Play/queue
