@@ -154,39 +154,52 @@
                                 scopeInfo.scope
                             );
 
-                            // Older legacy-module runs may have persisted the result
-                            // GUID in module metadata before scan records were added.
-                            // Recover that result without initializing the module or
-                            // issuing any requests during shell startup.
-                            if (
-                                record?.status !== "success" ||
-                                !record.resultGuid
-                            ) {
+                            // Restore the scan record first. If it is stale or points
+                            // to a missing result, fall back to the module's last-result
+                            // metadata. This path is read-only and never calls init()/scan().
+                            let restored = false;
+
+                            if (record?.status === "success" && record.resultGuid) {
+                                restored = Boolean(await manager.restoreCachedInstance(
+                                    id,
+                                    ModuleClass,
+                                    scopeInfo,
+                                    record
+                                ));
+                            }
+
+                            if (!restored) {
                                 try {
                                     const metadata = await manager.Framework.Storage.getMetadata(
                                         "module:" + id
                                     );
+                                    const resultGuid = metadata?.lastResultGuid;
 
                                     if (
-                                        metadata?.lastExecutionStatus === "success" &&
-                                        metadata.lastResultGuid
+                                        resultGuid &&
+                                        metadata?.lastExecutionStatus !== "failed" &&
+                                        metadata?.lastExecutionStatus !== "unavailable"
                                     ) {
                                         const storedResult = await manager.Framework.Storage.getResult(
-                                            metadata.lastResultGuid
+                                            resultGuid
                                         );
-
+                                        const storedScopeOrigin = storedResult?.scope
+                                            ? new URL(storedResult.scope, location.href).origin
+                                            : location.origin;
                                         const matchesCurrentScope =
                                             storedResult &&
                                             storedResult.moduleId === id &&
-                                            storedResult.scope === scopeInfo.scope &&
+                                            storedScopeOrigin === location.origin &&
                                             (
                                                 !storedResult.websiteGuid ||
+                                                !manager.websiteGuid ||
                                                 storedResult.websiteGuid === manager.websiteGuid
                                             ) &&
-                                            storedResult.data !== undefined;
+                                            storedResult.data &&
+                                            typeof storedResult.data === "object";
 
                                         if (matchesCurrentScope) {
-                                            record = {
+                                            const fallbackRecord = {
                                                 moduleId: id,
                                                 scope: scopeInfo.scope,
                                                 status: "success",
@@ -194,8 +207,15 @@
                                                     storedResult.createdAt ||
                                                     metadata.lastExecutedAt ||
                                                     null,
-                                                resultGuid: metadata.lastResultGuid
+                                                resultGuid
                                             };
+
+                                            restored = Boolean(await manager.restoreCachedInstance(
+                                                id,
+                                                ModuleClass,
+                                                scopeInfo,
+                                                fallbackRecord
+                                            ));
                                         }
                                     }
                                 } catch (error) {
@@ -207,20 +227,19 @@
                                 }
                             }
 
-                            // Restore historical results for display even when their
-                            // rescan TTL has expired. TTL is enforced by Play/queue
-                            // eligibility, not by whether a prior result can be opened.
-                            if (
-                                record?.status !== "success" ||
-                                !record.resultGuid
-                            ) continue;
-
-                            await manager.restoreCachedInstance(
-                                id,
-                                ModuleClass,
-                                scopeInfo,
-                                record
-                            );
+                            if (!restored) {
+                                root.AnonymousInspectorDiagnostics?.log(
+                                    "debug",
+                                    "ModuleRunner",
+                                    "cached-result-not-restored",
+                                    {
+                                        moduleId: id,
+                                        scope: scopeInfo.scope,
+                                        recordStatus: record?.status || null,
+                                        hasResultGuid: Boolean(record?.resultGuid)
+                                    }
+                                );
+                            }
                         }
                     } catch (error) {
                         console.warn(
@@ -250,7 +269,6 @@
                 (this.kernel.allowedModuleIds || []).includes(id)
             );
 
-            if (!options.loadOnly) {
             for (const descriptorId of enabledDescriptorIds) {
                 const descriptor = manager.getDescriptor(descriptorId);
                 if (!descriptor) continue;
@@ -286,7 +304,6 @@
                         );
                     }
                 }
-            }
             }
 
             if (!options.loadOnly) {
@@ -888,7 +905,10 @@
                     const metadata = typeof ModuleClass.getMetadata === "function"
                         ? ModuleClass.getMetadata()
                         : {
-                            id: component.runtimeId,
+                            // Use the class's local module ID so this entry deduplicates
+                            // against the same initialized instance in the active-instance
+                            // menu pass below.
+                            id: ModuleClass.id || component.id,
                             title: ModuleClass.title || component.id,
                             description: ModuleClass.description || "",
                             icon: ModuleClass.icon || null
@@ -948,7 +968,10 @@
             // even when they are not persistent auto-initialized tools.
             for (const instance of manager.getActiveInstances()) {
                 const ModuleClass = instance?.constructor;
-                if (typeof instance?.getMetadata !== "function") continue;
+                if (
+                    typeof instance?.getMetadata !== "function" ||
+                    ModuleClass?.showInMenu === false
+                ) continue;
 
                 const isDynamic = ModuleClass?.menuVisibility === "dynamic";
                 if (isDynamic) {
