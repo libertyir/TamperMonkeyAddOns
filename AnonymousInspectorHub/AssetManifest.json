@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.199",
+    "Version": "1.1.200",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -733,7 +733,7 @@
                 {
                     "id": "Modules_DebugModeInspector_Entry",
                     "path": "Modules/DebugModeInspector.js",
-                    "version": "1.0.4",
+                    "version": "1.0.5",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",
@@ -766,7 +766,7 @@
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_Diagnostics",
                     "path": "Modules/DebugModeInspector/DebugModeInspector.Diagnostics.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
@@ -830,7 +830,7 @@
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_FrameworkDiagnostics",
                     "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkDiagnostics.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
