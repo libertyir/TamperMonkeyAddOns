@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.168",
+    "Version": "1.1.169",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1660,7 +1660,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Blockchain",
                     "path": "Modules/SensitiveDataInspector/SensitiveData.Blockchain.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1730,7 +1730,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.ton",
                     "path": "Modules/SensitiveDataInspector/Blockchain.ton.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
