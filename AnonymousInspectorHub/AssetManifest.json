@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.178",
+    "Version": "1.1.179",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1760,11 +1760,21 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Blockchain.ethereum",
                     "path": "Modules/SensitiveDataInspector/SensitiveData.Blockchain.ethereum.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
                     "componentId": "SensitiveData_Blockchain_Ethereum",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Blockchain.solana",
+                    "path": "Modules/SensitiveDataInspector/SensitiveData.Blockchain.solana.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "SensitiveDataInspectorModule",
+                    "componentId": "SensitiveData_Blockchain_Solana",
                     "role": "component"
                 }
             ]
