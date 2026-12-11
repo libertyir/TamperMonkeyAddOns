@@ -1,7 +1,0 @@
-node_modules/
-.local/
-local.settings.json
-.env
-.env.*
-!.env.example
-npm-debug.log*

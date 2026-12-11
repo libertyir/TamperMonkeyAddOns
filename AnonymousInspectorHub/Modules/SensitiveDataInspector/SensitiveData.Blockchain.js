@@ -1,15 +1,10 @@
-(function(Framework){ "use strict";
-const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};
-ns.blockchainDetectors=ns.blockchainDetectors||new Map();
-function detect(s,emit,context){
- for(const [id,detector] of ns.blockchainDetectors){
-  if(!detector||typeof detector.detect!=="function")continue;
-  try{detector.detect(s,emit,context);}
-  catch(error){console.warn("[SensitiveDataInspector] Blockchain detector failed:",id,error);}
- }
-}
-class Detector{detect(s,emit,context){detect(s,emit,context);}}
-ns.detectors=ns.detectors||new Map();
-ns.detectors.set("blockchain",new Detector());
-Framework.registerProvider("SensitiveData_Blockchain",Detector);
+(function(Framework){"use strict";
+const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.blockchainDetectors=ns.blockchainDetectors||new Map();
+function hash256(input){const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];const d=Array.from(input);const bits=d.length*8;d.push(128);while(d.length%64!==56)d.push(0);for(let i=7;i>=0;i--)d.push(i>=4?0:(bits>>>(i*8))&255);let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const R=(x,n)=>(x>>>n)|(x<<(32-n));for(let o=0;o<d.length;o+=64){const w=new Array(64);for(let i=0;i<16;i++){let j=o+i*4;w[i]=((d[j]<<24)|(d[j+1]<<16)|(d[j+2]<<8)|d[j+3])>>>0;}for(let i=16;i<64;i++){let a=w[i-15],b=w[i-2];w[i]=(w[i-16]+(R(a,7)^R(a,18)^(a>>>3))+w[i-7]+(R(b,17)^R(b,19)^(b>>>10)))>>>0;}let [a,b,c,e,f,g,h,j]=H;for(let i=0;i<64;i++){let t1=(j+(R(f,6)^R(f,11)^R(f,25))+((f&g)^(~f&h))+K[i]+w[i])>>>0,t2=((R(a,2)^R(a,13)^R(a,22))+((a&b)^(a&c)^(b&c)))>>>0;j=h;h=g;g=f;f=(e+t1)>>>0;e=c;c=b;b=a;a=(t1+t2)>>>0;}H=H.map((v,i)=>(v+[a,b,c,e,f,g,h,j][i])>>>0);}const out=[];for(const x of H)out.push(x>>>24,(x>>>16)&255,(x>>>8)&255,x&255);return out;}
+function decode58(s){const A="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";let n=0n;for(const c of s){const x=A.indexOf(c);if(x<0)return null;n=n*58n+BigInt(x);}let h=n.toString(16);if(h.length%2)h="0"+h;const a=[];for(let i=0;i<h.length;i+=2)a.push(parseInt(h.slice(i,i+2),16));let z=0;while(s[z]==="1")z++;return [...Array(z).fill(0),...a];}
+function base58Check(s,versions,lengths){const a=decode58(s);if(!a||a.length<5)return null;const p=a.slice(0,-4),c=a.slice(-4);if(!versions.includes(p[0])||!lengths.includes(p.length))return null;const h=hash256(hash256(p));for(let i=0;i<4;i++)if(h[i]!==c[i])return null;return p;}
+const N=BigInt("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141");
+ns.validation=Object.freeze({base58Check,exactHex(s,i,n){return !/[a-f0-9]/i.test(s[i-1]||"")&&!/[a-f0-9]/i.test(s[i+n]||"");},scalar(v){try{if(!/^[a-f0-9]{64}$/i.test(v))return false;let n=BigInt("0x"+v);return n>0n&&n<N;}catch{return false;}},nonzeroHex(v){return /^[a-f0-9]+$/i.test(v)&&!/^(?:0+|f+)$/i.test(v);}});
+function detect(s,emit,c){for(const [id,d] of ns.blockchainDetectors){if(d&&typeof d.detect==="function")try{d.detect(s,emit,c);}catch(e){console.warn("[SensitiveDataInspector] Blockchain detector failed:",id,e);}}}
+class Detector{detect(s,emit,c){detect(s,emit,c);}}ns.detectors=ns.detectors||new Map();ns.detectors.set("blockchain",new Detector());Framework.registerProvider("SensitiveData_Blockchain",Detector);
 })(Framework);
