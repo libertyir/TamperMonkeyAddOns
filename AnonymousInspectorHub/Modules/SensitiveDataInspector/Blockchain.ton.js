@@ -5,7 +5,7 @@ function detect(s,emit){let m;
  const rawAddr=/(?<![a-z0-9])(-?1|0):([a-f0-9]{64})(?![a-f0-9])/gi;
  while((m=rawAddr.exec(s)))emit("TON Raw Address","TON Addresses","high",m[0],m.index,m[0].length);
  // User-friendly bounceable/non-bounceable and test-only addresses (base64/base64url).
- const friendly=/(?<![A-Za-z0-9_-])((?:EQ|UQ|kQ|0Q|Ef|Uf|kf|0f)[A-Za-z0-9_-]{44})(?![A-Za-z0-9_-])/g;
+ const friendly=/(?<![A-Za-z0-9_-])((?:EQ|UQ|kQ|0Q|Ef|Uf|kf|0f)[A-Za-z0-9_-]{46})(?![A-Za-z0-9_-])/g;
  while((m=friendly.exec(s)))emit("TON Friendly Address","TON Addresses","high",m[1],m.index+m[0].indexOf(m[1]),m[1].length);
  // TON wallets use Ed25519; label/context is needed to avoid treating arbitrary 32-byte values as keys.
  const pub=/(?<![a-f0-9])(?:0x)?([a-f0-9]{64})(?![a-f0-9])/gi;

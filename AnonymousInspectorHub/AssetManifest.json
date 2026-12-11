@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.166",
+    "Version": "1.1.167",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1730,7 +1730,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.ton",
                     "path": "Modules/SensitiveDataInspector/Blockchain.ton.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1750,7 +1750,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Blockchain.dogecoin",
                     "path": "Modules/SensitiveDataInspector/Blockchain.dogecoin.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",

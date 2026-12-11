@@ -2,7 +2,7 @@
 const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.detectors=ns.detectors||new Map();
 function detect(s,emit){let m;
  // Dogecoin mainnet P2PKH (D...) and P2SH (A...); testnet P2PKH/P2SH (n.../2...).
- const addr=/(?<![1-9A-HJ-NP-Za-km-z])([DA n2][1-9A-HJ-NP-Za-km-z]{25,34})(?![1-9A-HJ-NP-Za-km-z])/g;
+ const addr=/(?<![1-9A-HJ-NP-Za-km-z])([DAn2][1-9A-HJ-NP-Za-km-z]{25,34})(?![1-9A-HJ-NP-Za-km-z])/g;
  while((m=addr.exec(s))){const v=m[1];if(v[0]===" ")continue;const kind=v[0]==="D"||v[0]==="n"?"P2PKH":"P2SH";emit("Dogecoin "+kind+" Address","Dogecoin Addresses","high",v,m.index+m[0].indexOf(v),v.length);}
  // Dogecoin WIF: uncompressed 6..., compressed Q..., testnet 9...
  const wif=/(?<![1-9A-HJ-NP-Za-km-z])([6Q9][1-9A-HJ-NP-Za-km-z]{50,51})(?![1-9A-HJ-NP-Za-km-z])/g;
