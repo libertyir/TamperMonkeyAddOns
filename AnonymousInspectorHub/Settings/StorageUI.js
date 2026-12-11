@@ -26,15 +26,6 @@ class StorageUI extends Framework.BaseSettings {
         };
     }
 
-    static get STORES() {
-        return [
-            { id: "websites", title: "Websites" },
-            { id: "results", title: "Module Results" },
-            { id: "metadata", title: "Metadata and Resource Cache" },
-            { id: "executions", title: "Execution History" }
-        ];
-    }
-
     static get GM_STORAGE_PREFIX() {
         return "aih_storage_v1:";
     }
@@ -167,14 +158,6 @@ class StorageUI extends Framework.BaseSettings {
         return entries;
     }
 
-    async readStores() {
-        const stores = {};
-        for (const item of this.constructor.STORES) {
-            stores[item.id] = await Framework.Storage.getAll(item.id);
-        }
-        return stores;
-    }
-
     async readTemporaryEntries() {
         const gm = this.getGMStorage();
         const keys = await gm.listValues();
@@ -210,46 +193,27 @@ class StorageUI extends Framework.BaseSettings {
 
     async clearAllData() {
         const startedAt = Date.now();
-        console.info("[AIH Storage] Full application-data cleanup started.");
-
-        for (const store of this.constructor.STORES) {
-            const storeStartedAt = Date.now();
-            const result = await Framework.Storage.clear(store.id);
-            console.info("[AIH Storage] Store cleared.", {
-                store: store.id,
-                elapsedMs: Date.now() - storeStartedAt,
-                result
-            });
-        }
-
         const gm = this.getGMStorage();
+        const keys = await gm.listValues();
+        const applicationKeys = (Array.isArray(keys) ? keys : []).filter(
+            key => typeof key === "string" && key.startsWith("aih_")
+        );
+
+        console.info("[AIH Storage] Clearing GM-only application storage.", {
+            totalKeys: applicationKeys.length
+        });
+
         let deletedGMKeys = 0;
-        if (gm && typeof gm.listValues === "function") {
-            const keys = await gm.listValues();
-            const applicationKeys = keys.filter(
-                key => typeof key === "string" && key.startsWith("aih_")
-            );
-
-            console.info("[AIH Storage] Clearing GM application keys.", {
-                totalKeys: applicationKeys.length
-            });
-
-            for (const key of applicationKeys) {
-                await this.deleteGMEntry(key);
-                deletedGMKeys++;
-            }
-        } else {
-            const keys = Object.keys(this.constructor.CONFIG_KEYS);
-            for (const key of keys) {
-                await this.deleteGMEntry(key);
-                deletedGMKeys++;
-            }
+        for (const key of applicationKeys) {
+            await this.deleteGMEntry(key);
+            deletedGMKeys++;
         }
 
-        console.info("[AIH Storage] Full application-data cleanup completed.", {
+        console.info("[AIH Storage] GM-only cleanup completed. Operational adapter databases were not accessed.", {
             elapsedMs: Date.now() - startedAt,
             deletedGMKeys
         });
+        return deletedGMKeys;
     }
 
     render() {
@@ -281,11 +245,11 @@ class StorageUI extends Framework.BaseSettings {
 
         const renderStorage = async () => {
             storageList.replaceChildren();
-            summary.textContent = "Calculating storage usage...";
+            summary.textContent = "Calculating GM storage usage...";
             status.textContent = "";
 
             try {
-                const [gmEntries,stores,temporaryEntries,gmUsage]=await Promise.all([this.readGMEntries(),this.readStores(),this.readTemporaryEntries(),Framework.Storage.getGMUsage()]);
+                const [gmEntries,temporaryEntries,gmUsage]=await Promise.all([this.readGMEntries(),this.readTemporaryEntries(),Framework.Storage.getGMUsage()]);
                 const percent=Math.min(100,gmUsage.percent||0);
                 usageFill.style.width=percent.toFixed(1)+"%";
                 usageFill.style.background=gmUsage.level==="critical"||gmUsage.level==="high"?"#dc2626":gmUsage.level==="warning"?"#d97706":"#16a34a";
@@ -319,45 +283,34 @@ class StorageUI extends Framework.BaseSettings {
                 };
 
                 const gmBytes = gmEntries.reduce(
-                    (total, entry) =>
-                        total + this.getSize(entry.value),
+                    (total, entry) => total + this.getSize(entry.value),
                     0
                 );
-
+                const categories = gmUsage.categories || {};
                 appendSummary(
                     "Userscript Configuration",
-                    "Tampermonkey configuration and application settings.",
-                    gmEntries.length,
-                    gmBytes
+                    "Base settings and configuration stored in Tampermonkey GM.",
+                    categories.base?.entries ?? gmEntries.length,
+                    categories.base?.bytes ?? gmBytes
                 );
-
-                const temporaryBytes = temporaryEntries.reduce(
-                    (total, entry) => total + entry.size,
-                    0
+                appendSummary(
+                    "AssetManager Cache",
+                    "Cached application assets stored in Tampermonkey GM.",
+                    categories.assetManager?.entries ?? 0,
+                    categories.assetManager?.bytes ?? 0
                 );
-
+                appendSummary(
+                    "GM Operational Data",
+                    "Operational records stored in GM when the GM adapter is selected.",
+                    categories.operational?.entries ?? 0,
+                    categories.operational?.bytes ?? 0
+                );
                 appendSummary(
                     "Temporary Resource Cache",
-                    "Temporary cached resources stored by the userscript.",
+                    "Temporary cached resources stored in Tampermonkey GM.",
                     temporaryEntries.length,
-                    temporaryBytes
+                    temporaryEntries.reduce((total, entry) => total + entry.size, 0)
                 );
-
-                for (const store of this.constructor.STORES) {
-                    const records = stores[store.id] || [];
-                    const storeBytes = records.reduce(
-                        (total, record) =>
-                            total + this.getSize(record),
-                        0
-                    );
-
-                    appendSummary(
-                        store.title,
-                        "Stored data size for this section.",
-                        records.length,
-                        storeBytes
-                    );
-                }
 
                 summary.textContent =
                     "Total stored entries: " + totalEntries +
@@ -395,10 +348,10 @@ class StorageUI extends Framework.BaseSettings {
         );
 
         const clearAllButton = this.createButton(
-            "Clear All Application Data",
+            "Clear All GM Data",
             async () => {
                 if (!confirm(
-                    "This will permanently delete all Anonymous Inspector Hub configuration and stored records. Continue?"
+                    "This will permanently delete all AIH data stored in Tampermonkey GM, including settings and AssetManager cache. Operational data in WebAPI or another external database will not be touched. Continue?"
                 )) {
                     return;
                 }
@@ -406,7 +359,7 @@ class StorageUI extends Framework.BaseSettings {
                 try {
                     await this.clearAllData();
                     await renderStorage();
-                    showStatus("All application data cleared.", true);
+                    showStatus("All AIH GM data cleared. External databases were not touched.", true);
                 } catch (error) {
                     showStatus("Clear failed: " + error.message);
                 }
@@ -420,7 +373,7 @@ class StorageUI extends Framework.BaseSettings {
                 style: "font-size:16px;margin-bottom:10px;"
             }),
             Framework.createElement("div", {
-                textContent: "Storage usage totals by section. Individual records and their contents are not displayed.",
+                textContent: "Tampermonkey GM storage usage only. Operational data in WebAPI or external databases is not included or modified here.",
                 style: "font-size:12px;color:#aaa;margin-bottom:15px;"
             }),
             Framework.createElement("div", {
