@@ -92,14 +92,7 @@
                     description:
                         "ASP.NET diagnostic trace information exposed."
                 },
-                {
-                    id: "dotnet-environment-details",
-                    regex: /(?:\.NET Framework Version|ASP\.NET Version)\s*:/i,
-                    confidence: 0.70,
-                    classification: "exposed",
-                    description:
-                        "Detailed .NET runtime version information exposed."
-                }
+
             ];
         }
 
@@ -127,7 +120,7 @@
             );
 
             const candidates = [
-                currentUrl.href,
+                ...(context.skipCurrentPageProbe ? [] : [currentUrl.href]),
                 new URL("/trace.axd", origin).href,
                 new URL("/elmah.axd", origin).href
             ];
@@ -140,7 +133,45 @@
         // RESPONSE ANALYSIS
         // ==================================================
 
-        analyzeResponse(body, sourceUrl) {
+        getCurrentPageContent(context = {}) {
+            if (typeof context.pageContent === "string" && context.pageContent) {
+                return context.pageContent.slice(0, 128 * 1024);
+            }
+            try {
+                const root = document.documentElement;
+                return root
+                    ? String(root.innerHTML || root.textContent || "").slice(0, 128 * 1024)
+                    : "";
+            } catch {
+                return "";
+            }
+        }
+
+        extractRuntimeVersionFinding(body, sourceUrl, source = "Current page response") {
+            if (typeof body !== "string" || !body) return [];
+            const frameworkVersion = body.match(/\.NET Framework Version\s*:\s*([0-9]+(?:\.[0-9]+){1,3})/i)?.[1] || null;
+            const aspNetVersion = body.match(/ASP\.NET Version\s*:\s*([0-9]+(?:\.[0-9]+){1,3})/i)?.[1] || null;
+            if (!frameworkVersion && !aspNetVersion) return [];
+
+            const versions = [];
+            if (frameworkVersion) versions.push(".NET Framework " + frameworkVersion);
+            if (aspNetVersion) versions.push("ASP.NET " + aspNetVersion);
+            return [{
+                id: "dotnet-runtime-version-disclosure",
+                platform: DotNet.id,
+                type: "dotnet-runtime-version",
+                classification: "exposed",
+                confidence: 0.99,
+                severity: "low",
+                title: ".NET / ASP.NET runtime versions disclosed",
+                description: "The error response explicitly disclosed runtime version information.",
+                value: versions.join(" | "),
+                source,
+                url: sourceUrl
+            }];
+        }
+
+        analyzeResponse(body, sourceUrl, source = "HTTP GET response") {
             if (typeof body !== "string" || !body) {
                 return [];
             }
@@ -162,7 +193,7 @@
                     confidence: pattern.confidence,
                     description: pattern.description,
                     value: match[0].slice(0, 500),
-                    source: "HTTP GET response",
+                    source,
                     url: sourceUrl
                 });
             }
@@ -196,6 +227,7 @@
                         response.body,
                         url
                     ),
+                    body: response.body,
                     error: null
                 };
 
@@ -213,39 +245,51 @@
         // ==================================================
 
         async run(context = {}) {
-            const requestManager =
-                context.requestManager;
+            const requestManager = context.requestManager;
+            const currentUrl = context.url || location.href;
+            const currentPageBody = this.getCurrentPageContent(context);
+            const findings = [];
 
-            if (
-                !requestManager ||
-                typeof requestManager.get !== "function"
-            ) {
+            // Analyze the response already rendered in this tab without refetching it.
+            if (currentPageBody) {
+                findings.push(
+                    ...this.analyzeResponse(currentPageBody, currentUrl, "Current page response"),
+                    ...this.extractRuntimeVersionFinding(currentPageBody, currentUrl, "Current page response")
+                );
+            }
+
+            if (!requestManager || typeof requestManager.get !== "function") {
                 return {
-                    findings: [],
+                    findings,
                     metadata: {
                         platform: DotNet.id,
                         completed: false,
-                        error: "RequestManager is unavailable."
+                        probes: 0,
+                        successfulFindings: findings.length,
+                        error: "RequestManager is unavailable; current-page analysis was still completed."
                     }
                 };
             }
 
             let urls;
-
             try {
-                urls = this.getProbeUrls(context);
+                urls = this.getProbeUrls({
+                    ...context,
+                    skipCurrentPageProbe: Boolean(currentPageBody)
+                });
             } catch (error) {
                 return {
-                    findings: [],
+                    findings,
                     metadata: {
                         platform: DotNet.id,
                         completed: false,
+                        probes: 0,
+                        successfulFindings: findings.length,
                         error: error.message
                     }
                 };
             }
 
-            const findings = [];
             const errors = [];
 
             for (const url of urls) {
@@ -255,6 +299,9 @@
                 );
 
                 findings.push(...result.findings);
+                if (typeof result.body === "string") {
+                    findings.push(...this.extractRuntimeVersionFinding(result.body, url));
+                }
 
                 if (result.error) {
                     errors.push({
