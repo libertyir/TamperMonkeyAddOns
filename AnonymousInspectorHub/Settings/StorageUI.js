@@ -196,7 +196,7 @@ class StorageUI extends Framework.BaseSettings {
         const gm = this.getGMStorage();
         const keys = await gm.listValues();
         const applicationKeys = (Array.isArray(keys) ? keys : []).filter(
-            key => typeof key === "string" && key.startsWith("aih_")
+            key => typeof key === "string" && key.startsWith("aih_") && !key.startsWith(this.constructor.GM_STORAGE_PREFIX)
         );
 
         console.info("[AIH Storage] Clearing GM-only application storage.", {
@@ -351,7 +351,7 @@ class StorageUI extends Framework.BaseSettings {
             "Clear All GM Data",
             async () => {
                 if (!confirm(
-                    "This will permanently delete all AIH data stored in Tampermonkey GM, including settings and AssetManager cache. Operational data in WebAPI or another external database will not be touched. Continue?"
+                    "This will permanently delete all AIH data stored in Tampermonkey GM, including settings, temporary cache and AssetManager cache. Database records under the GM storage adapter and data in WebAPI or another external database will not be touched. Continue?"
                 )) {
                     return;
                 }
@@ -359,7 +359,7 @@ class StorageUI extends Framework.BaseSettings {
                 try {
                     await this.clearAllData();
                     await renderStorage();
-                    showStatus("All AIH GM data cleared. External databases were not touched.", true);
+                    showStatus("AIH settings and caches cleared. Operational database records were preserved.", true);
                 } catch (error) {
                     showStatus("Clear failed: " + error.message);
                 }
