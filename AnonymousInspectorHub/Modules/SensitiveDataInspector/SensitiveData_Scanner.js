@@ -10,6 +10,7 @@
         static showInMenu = false;
         static title = "Sensitive Data Scanner";
         static autoInitialize = true;
+        static initializeOnStartup = true;
         static keepAliveAfterScan = true;
         static scanPolicy = { scope: "origin-root", defaultTTL: "always" };
 

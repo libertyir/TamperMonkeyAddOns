@@ -154,9 +154,12 @@
                                 scopeInfo.scope
                             );
 
+                            // Restore historical results for display even when their
+                            // rescan TTL has expired. TTL is enforced by Play/queue
+                            // eligibility, not by whether a prior result can be opened.
                             if (
-                                !manager.isScanRecordValid(record, ttl) ||
-                                record.status !== "success"
+                                record?.status !== "success" ||
+                                !record.resultGuid
                             ) continue;
 
                             await manager.restoreCachedInstance(
@@ -203,7 +206,11 @@
                     if (component.type !== "module") continue;
 
                     const ModuleClass = manager.get(component.runtimeId);
-                    if (!ModuleClass || ModuleClass.autoInitialize !== true) {
+                    const shouldInitialize = options.loadOnly
+                        ? ModuleClass?.initializeOnStartup === true
+                        : ModuleClass?.autoInitialize === true;
+
+                    if (!ModuleClass || !shouldInitialize) {
                         continue;
                     }
 
@@ -763,18 +770,25 @@
 
 
                         const alwaysVisibleViewer =
-                            descriptorId === "SensitiveDataInspectorModule" &&
-                            component.id === "SensitiveData_Viewer";
+                            ViewerClass.alwaysVisible === true;
 
                         if (
-                            !usableResult ||
-                            usableResult.available === false ||
-                            (!this.hasMeaningfulViewerData(usableResult) && !alwaysVisibleViewer)
+                            usableResult?.available === false ||
+                            (!usableResult && !alwaysVisibleViewer) ||
+                            (
+                                usableResult &&
+                                !this.hasMeaningfulViewerData(usableResult) &&
+                                !alwaysVisibleViewer
+                            )
                         ) {
                             continue;
                         }
 
-                        context.result = usableResult;
+                        // Always-visible viewers can open before their first scan.
+                        context.result = usableResult || {
+                            available: true,
+                            pages: []
+                        };
 
                         const metadata = typeof ViewerClass.getMetadata === "function"
                             ? ViewerClass.getMetadata()
@@ -877,16 +891,40 @@
                 });
             }
 
-            // Persistent modules may expose a conditional menu entry without
-            // participating in the scanner/viewer descriptor workflow.
+            // Restored legacy modules with prior results remain discoverable
+            // even when they are not persistent auto-initialized tools.
             for (const instance of manager.getActiveInstances()) {
                 const ModuleClass = instance?.constructor;
-                if (
-                    ModuleClass?.menuVisibility !== "dynamic" ||
-                    typeof instance.shouldShowInMenu !== "function" ||
-                    !instance.shouldShowInMenu() ||
-                    typeof instance.getMetadata !== "function"
-                ) continue;
+                if (typeof instance?.getMetadata !== "function") continue;
+
+                const isDynamic = ModuleClass?.menuVisibility === "dynamic";
+                if (isDynamic) {
+                    if (
+                        typeof instance.shouldShowInMenu !== "function" ||
+                        !instance.shouldShowInMenu()
+                    ) continue;
+                } else {
+                    let result = null;
+                    try {
+                        result = typeof instance.getResult === "function"
+                            ? instance.getResult()
+                            : null;
+                    } catch {
+                        continue;
+                    }
+
+                    const hasHistory = Boolean(
+                        result &&
+                        (
+                            result.scannedAt ||
+                            result.capturedAt ||
+                            result.completedAt ||
+                            this.hasMeaningfulViewerData(result)
+                        )
+                    );
+
+                    if (!hasHistory) continue;
+                }
 
                 const metadata = instance.getMetadata();
                 entries.push({
