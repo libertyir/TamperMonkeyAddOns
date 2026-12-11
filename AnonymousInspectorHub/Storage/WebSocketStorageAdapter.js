@@ -3,7 +3,7 @@
     const Base = root.AnonymousInspectorStorageAdapter;
     if (typeof Base !== "function") throw new Error("StorageAdapter must be loaded before WebSocketStorageAdapter.");
     const FAILURE_LIMIT = 3;
-    const stores = ["websites", "results", "metadata", "executions", "sites", "resources", "scans", "findings", "moduleData"];
+    const stores = ["websites", "results", "metadata", "executions", "sites", "resources", "scans", "findings", "moduleData", "sensitiveData", "sensitiveDataSources"];
     class WebSocketStorageAdapter extends Base {
         constructor(options = {}) {
             super({ name: "websocket" });

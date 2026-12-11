@@ -22,7 +22,8 @@
             this.timeout = options.timeout || 15000;
             this.storeNames = [
                 "websites", "results", "metadata", "executions",
-                "sites", "resources", "scans", "findings", "moduleData"
+                "sites", "resources", "scans", "findings", "moduleData",
+                "sensitiveData", "sensitiveDataSources"
             ];
             this.consecutiveFailures = 0;
             this.consecutiveSuccesses = 0;

@@ -14,7 +14,7 @@
 
             this.changeListeners = new Set();
 
-            this.stores = Object.freeze({websites:"websites",results:"results",metadata:"metadata",executions:"executions",sites:"sites",resources:"resources",scans:"scans",findings:"findings",moduleData:"moduleData"});
+            this.stores = Object.freeze({websites:"websites",results:"results",metadata:"metadata",executions:"executions",sites:"sites",resources:"resources",scans:"scans",findings:"findings",moduleData:"moduleData",sensitiveData:"sensitiveData",sensitiveDataSources:"sensitiveDataSources"});
         }
 
         // --------------------------------------------------
@@ -273,7 +273,9 @@
                     resources: "url",
                     scans: "guid",
                     findings: "guid",
-                    moduleData: "id"
+                    moduleData: "id",
+                    sensitiveData: "Id",
+                    sensitiveDataSources: "Id"
                 };
                 const keyField = keyFields[store];
                 if (keyField) {
