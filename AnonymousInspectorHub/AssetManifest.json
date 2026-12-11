@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.194",
+    "Version": "1.1.195",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1740,7 +1740,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Blockchain.ripple",
                     "path": "Modules/SensitiveDataInspector/SensitiveData.Blockchain.ripple.js",
-                    "version": "1.0.3",
+                    "version": "1.0.4",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
