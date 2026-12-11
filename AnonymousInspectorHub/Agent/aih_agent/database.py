@@ -21,6 +21,7 @@ SCHEMA_VERSION = 2
 ALLOWED_STORES = frozenset({
     "websites", "results", "metadata", "executions",
     "sites", "resources", "scans", "findings", "moduleData",
+    "sensitiveData", "sensitiveDataSources",
 })
 
 # Fields promoted to real SQL columns. Remaining module-specific attributes
@@ -63,6 +64,12 @@ FIELDS: dict[str, dict[str, Any]] = {
     "moduleData": {
         "moduleId": String(160), "websiteGuid": String(64),
         "siteGuid": String(64), "dataKey": Text(),
+    },
+    "sensitiveData": {"Id": String(64), "Key": String(100), "Value": Text()},
+    "sensitiveDataSources": {
+        "Id": String(64), "SensitiveDataId": String(64), "Site": String(255),
+        "Url": Text(), "SourceType": String(80), "DetectorId": String(160),
+        "FoundAt": DateTime(timezone=True),
     },
     "metadata": {},
 }
@@ -147,7 +154,7 @@ class DatabaseAdapter:
             columns.append(Column("updated_at", DateTime(timezone=True), nullable=False))
             table = Table(f"aih_{store}", self.metadata, *columns)
             self.tables[store] = table
-            for indexed in ("moduleId", "websiteGuid", "siteGuid", "status", "domain", "hostname"):
+            for indexed in ("moduleId", "websiteGuid", "siteGuid", "status", "domain", "hostname", "Key", "SensitiveDataId", "Site", "SourceType"):
                 if indexed in table.c:
                     Index(f"ix_aih_{store}_{indexed}", table.c[indexed])
 

@@ -8,7 +8,7 @@ The Local Agent exposes the AIH WebAPI for operational data. AIH base settings, 
 - WebSocket multiplexing, heartbeat, bounded batch operations and reconnect handling.
 - SQLite by default; optional MySQL and Microsoft SQL Server drivers.
 - Shared SQLAlchemy storage implementation and schema.
-- Collections: `websites`, `results`, `metadata`, `executions`, `sites`, `resources`, `scans`, `findings`, `moduleData`.
+- Collections: `websites`, `results`, `metadata`, `executions`, `sites`, `resources`, `scans`, `findings`, `moduleData`, `sensitiveData`, `sensitiveDataSources`. SensitiveData records contain only `Id`, `Key`, and `Value`; source records contain `Id`, `SensitiveDataId`, `Site`, `Url`, `SourceType`, `DetectorId`, and `FoundAt`. Full page/resource content is never stored by the Sensitive Data Inspector.
 - No synchronization, replication, or automatic data migration.
 
 ## Requirements

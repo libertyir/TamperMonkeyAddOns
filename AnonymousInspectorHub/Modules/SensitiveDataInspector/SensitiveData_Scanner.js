@@ -244,7 +244,7 @@
                 if (!detector || typeof detector.detect !== "function") continue;
                 detectorIds.push(detectorId);
                 try {
-                    detector.detect(content, emit, context);
+                    detector.detect(content, emit, { ...context, detectorId });
                 } catch (error) {
                     errors.push(detectorId);
                     console.warn("[SensitiveDataInspector] Detector failed:", detectorId, error);
@@ -327,21 +327,10 @@
             const emit = (type, category, confidence, value, offset, matchLength) => {
                 value = String(value || "");
                 if (value.length < 6 || value.length > 32768 || this.isPlaceholder(value)) return;
-                const position = this.getLocation(content, offset);
-                const contextStart = Math.max(0, offset - 120);
-                const contextEnd = Math.min(content.length, offset + matchLength + 120);
-                const excerpt = content.slice(contextStart, contextEnd)
-                    .replace(value, "[SENSITIVE VALUE]")
-                    .replace(/\\s+/g, " ")
-                    .trim();
-                const finding = {
-                    type: category + " / " + type,
-                    category, confidence, source, resourceUrl, contentType, value, excerpt,
-                    line: position.line, column: position.column, offset,
-                    truncated: data.truncated === true || rawContent.length > content.length,
-                    foundAt: new Date().toISOString()
-                };
-                changed = this.addFinding(resourceUrl, findings, finding) || changed;
+                const finding = { type: category + " / " + type, Key: String(type || category || "Unknown").slice(0, 100), category, confidence, source, resourceUrl, value, detectorId: context.detectorId || "Unknown", foundAt: new Date().toISOString() };
+                const added = this.addFinding(resourceUrl, findings, finding);
+                changed = added || changed;
+                if (added) this.persistFinding(finding);
             };
 
             const detectorStats = this.runDetectors(content, emit, {
@@ -367,47 +356,38 @@
 
                 async restoreFindings() {
             try {
-                const stored = await Framework.Storage.getMetadata(this.storageKey);
-                if (!stored?.encrypted) return;
-                const data = await Framework.Crypto.decrypt(stored.encrypted);
-                if (!data || data.version !== 1 || data.origin !== location.origin || !Array.isArray(data.pages)) return;
-
+                const [dataRows, sourceRows] = await Promise.all([Framework.Data.SensitiveData.getAll(), Framework.Data.SensitiveDataSources.getAll()]);
+                const dataById = new Map((dataRows || []).map(item => [item.Id, item]));
                 this.findingsByPage.clear();
-                for (const page of data.pages) {
-                    if (typeof page?.url !== "string" || !Array.isArray(page.findings)) continue;
-                    const records = new Map();
-                    for (const item of page.findings.slice(0, this.maxFindings)) {
-                        if (!item || typeof item.type !== "string" || typeof item.value !== "string") continue;
-                        records.set(item.type + "\0" + item.value, item);
-                    }
-                    if (records.size) this.findingsByPage.set(page.url, records);
+                for (const sourceRecord of sourceRows || []) {
+                    const stored = dataById.get(sourceRecord.SensitiveDataId);
+                    if (!stored || typeof stored.Value !== "string" || typeof stored.Key !== "string") continue;
+                    const url = sourceRecord.Url || "unknown://source";
+                    let records = this.findingsByPage.get(url);
+                    if (!records) this.findingsByPage.set(url, records = new Map());
+                    const finding = { type: stored.Key, Key: stored.Key, value: stored.Value, source: sourceRecord.SourceType || "Unknown", resourceUrl: url, detectorId: sourceRecord.DetectorId || "Unknown", foundAt: sourceRecord.FoundAt || null };
+                    records.set(finding.type + "\\0" + finding.value, finding);
                 }
+                await Framework.Storage.deleteMetadata(this.storageKey).catch(() => {});
             } catch (error) {
-                console.warn("[SensitiveDataInspector] Stored findings could not be restored:", error);
+                console.warn("[SensitiveDataInspector] Database findings could not be restored:", error);
             }
         }
 
+        persistFinding(finding) {
+            const createId = () => globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : "aih-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+            const dataId = createId(), sourceId = createId();
+            const hostname = (() => { try { return new URL(finding.resourceUrl).hostname; } catch { return location.hostname; } })();
+            const dataRecord = { Id: dataId, Key: finding.Key, Value: finding.value };
+            const sourceRecord = { Id: sourceId, SensitiveDataId: dataId, Site: hostname, Url: finding.resourceUrl, SourceType: finding.source || "Unknown", DetectorId: finding.detectorId || "Unknown", FoundAt: finding.foundAt || new Date().toISOString() };
+            this.persistPromise = this.persistPromise.catch(() => {}).then(async () => {
+                await Framework.Data.SensitiveData.save(dataRecord, dataId);
+                await Framework.Data.SensitiveDataSources.save(sourceRecord, sourceId);
+            }).catch(error => console.error("[SensitiveDataInspector] Database write failed:", error));
+            return this.persistPromise;
+        }
+
         persistFindings() {
-            const snapshot = {
-                version: 1,
-                origin: location.origin,
-                updatedAt: new Date().toISOString(),
-                pages: [...this.findingsByPage.entries()].map(([url, records]) => ({
-                    url,
-                    findings: [...records.values()]
-                }))
-            };
-            this.persistPromise = this.persistPromise
-                .catch(() => {})
-                .then(async () => {
-                    const encrypted = await Framework.Crypto.encrypt(snapshot);
-                    await Framework.Storage.saveMetadata(this.storageKey, {
-                        version: 1,
-                        encrypted,
-                        updatedAt: snapshot.updatedAt
-                    });
-                })
-                .catch(error => console.error("[SensitiveDataInspector] Finding persistence failed:", error));
             return this.persistPromise;
         }
 
@@ -465,8 +445,11 @@
         }
 
         async clearFindings() {
-            await this.resetForRefresh();
-            return true;
+            await this.persistPromise.catch(() => {});
+            const [dataRows, sourceRows] = await Promise.all([Framework.Data.SensitiveData.getAll(), Framework.Data.SensitiveDataSources.getAll()]);
+            for (const row of sourceRows || []) await Framework.Data.SensitiveDataSources.delete(row.Id);
+            for (const row of dataRows || []) await Framework.Data.SensitiveData.delete(row.Id);
+            this.findingsByPage.clear(); this.notifyViewer(); return true;
         }
 
         destroy() {
