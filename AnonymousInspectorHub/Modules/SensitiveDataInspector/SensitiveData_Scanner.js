@@ -244,7 +244,7 @@
                 if (!detector || typeof detector.detect !== "function") continue;
                 detectorIds.push(detectorId);
                 try {
-                    detector.detect(content, emit, { ...context, detectorId });
+                    detector.detect(content, (...args) => emit(...args, detectorId), { ...context, detectorId });
                 } catch (error) {
                     errors.push(detectorId);
                     console.warn("[SensitiveDataInspector] Detector failed:", detectorId, error);
@@ -324,10 +324,10 @@
             this.analyzedCharacters += content.length;
             let changed = false;
 
-            const emit = (type, category, confidence, value, offset, matchLength) => {
+            const emit = (type, category, confidence, value, offset, matchLength, detectorId) => {
                 value = String(value || "");
                 if (value.length < 6 || value.length > 32768 || this.isPlaceholder(value)) return;
-                const finding = { type: category + " / " + type, Key: String(type || category || "Unknown").slice(0, 100), category, confidence, source, resourceUrl, value, detectorId: context.detectorId || "Unknown", foundAt: new Date().toISOString() };
+                const finding = { type: category + " / " + type, Key: String(type || category || "Unknown").slice(0, 100), category, confidence, source, resourceUrl, value, detectorId: detectorId || "Unknown", foundAt: new Date().toISOString() };
                 const added = this.addFinding(resourceUrl, findings, finding);
                 changed = added || changed;
                 if (added) this.persistFinding(finding);
@@ -376,12 +376,17 @@
 
         persistFinding(finding) {
             const createId = () => globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : "aih-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
-            const dataId = createId(), sourceId = createId();
+            const sourceId = createId();
             const hostname = (() => { try { return new URL(finding.resourceUrl).hostname; } catch { return location.hostname; } })();
-            const dataRecord = { Id: dataId, Key: finding.Key, Value: finding.value };
-            const sourceRecord = { Id: sourceId, SensitiveDataId: dataId, Site: hostname, Url: finding.resourceUrl, SourceType: finding.source || "Unknown", DetectorId: finding.detectorId || "Unknown", FoundAt: finding.foundAt || new Date().toISOString() };
             this.persistPromise = this.persistPromise.catch(() => {}).then(async () => {
-                await Framework.Data.SensitiveData.save(dataRecord, dataId);
+                const existing = await Framework.Data.SensitiveData.getAll();
+                let dataRecord = (existing || []).find(item => item.Key === finding.Key && item.Value === finding.value);
+                if (!dataRecord) {
+                    const dataId = createId();
+                    dataRecord = { Id: dataId, Key: finding.Key, Value: finding.value };
+                    await Framework.Data.SensitiveData.save(dataRecord, dataId);
+                }
+                const sourceRecord = { Id: sourceId, SensitiveDataId: dataRecord.Id, Site: hostname, Url: finding.resourceUrl, SourceType: finding.source || "Unknown", DetectorId: finding.detectorId || "Unknown", FoundAt: finding.foundAt || new Date().toISOString() };
                 await Framework.Data.SensitiveDataSources.save(sourceRecord, sourceId);
             }).catch(error => console.error("[SensitiveDataInspector] Database write failed:", error));
             return this.persistPromise;
