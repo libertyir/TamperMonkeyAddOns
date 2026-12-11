@@ -8,6 +8,9 @@
             this.maxProbes = options.maxProbes ?? 24;
             this.maxPages = options.maxPages ?? 5;
             this.maxParameters = options.maxParameters ?? 2;
+            this.errorSignatureAnalyzer = typeof namespace.ErrorSignatureAnalyzer === "function"
+                ? new namespace.ErrorSignatureAnalyzer()
+                : null;
             this.errorPatterns = [
                 /Traceback \(most recent call last\)/i,
                 /Stack trace:|Exception Details:|Exception in thread/i,
@@ -102,14 +105,39 @@
             const statusCounts = {};
             let probes = 0;
 
+            let analyzedResponseBodies = 0;
+            let signatureFindings = 0;
             const inspect = (response, label, url) => {
                 if (!response) return;
                 const body = typeof response.body === "string" ? response.body : "";
+                if (body) analyzedResponseBodies++;
+
+                // Analyze every captured response body, including ordinary
+                // 4xx/5xx error templates such as Nginx 403/404/500/501 pages.
+                const signatures = this.errorSignatureAnalyzer?.analyze(response, {
+                    source: "Controlled HTTP diagnostics: " + label,
+                    url
+                }) || [];
+                for (const finding of signatures) {
+                    const signature = [finding.id || finding.type, url].join("|");
+                    if (seenFindings.has(signature)) continue;
+                    seenFindings.add(signature);
+                    signatureFindings++;
+                    findings.push({
+                        ...finding,
+                        method: response.method,
+                        probe: label
+                    });
+                }
+                if (signatures.length) return;
+
+                // Keep a generic fallback for stack/path disclosures not
+                // represented by the specialized signature catalogue.
                 const matches = this.errorPatterns.map(pattern => body.match(pattern)).filter(Boolean);
                 const physicalPath = body.match(this.pathPattern);
                 if (!matches.length && !physicalPath) return;
 
-                const signature = [response.status, matches[0]?.[0], physicalPath?.[0]].join("|");
+                const signature = ["generic", response.status, url, matches[0]?.[0], physicalPath?.[0]].join("|");
                 if (seenFindings.has(signature)) return;
                 seenFindings.add(signature);
 
@@ -248,6 +276,8 @@
                     completed: errors.length === 0 && probes > 0,
                     partial: errors.length > 0,
                     probes,
+                    analyzedResponseBodies,
+                    signatureFindings,
                     statusCounts,
                     knownResourceCount: known.resourceCount,
                     knownUrlsInspected: known.urls.length,
