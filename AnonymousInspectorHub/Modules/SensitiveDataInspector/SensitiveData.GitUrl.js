@@ -43,10 +43,7 @@
                         const value = parseRemoteUrl(setting[1]);
                         if (value) {
                             const valueOffset = offset + line.indexOf(setting[1]);
-                            emit("GitUrl", "Git Repositories", "high", value, valueOffset, value.length, {
-                                remote: remoteName,
-                                configType: "git-config"
-                            });
+                            emit("GitUrl", "Git Repositories", "high", value, valueOffset, value.length);
                         }
                     }
                 }
