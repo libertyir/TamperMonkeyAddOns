@@ -8,7 +8,7 @@
         return String(value || "").replace(/[),;}\]]+$/g, "").replace(/[."' \t]+$/g, "");
     }
     class Detector {
-        detect(content, emit) {
+        detect(content, emit, context = {}) {
             if (typeof content !== "string" || !content) return;
             let match;
             URL_PATTERN.lastIndex = 0;
@@ -18,7 +18,9 @@
                 const before = content.slice(Math.max(0, match.index - 180), match.index);
                 const after = content.slice(match.index + match[0].length, match.index + match[0].length + 80);
                 const lineContext = before.slice(Math.max(0, before.lastIndexOf("\n") + 1)) + after;
-                const configFile = /\.(?:gitmodules|ya?ml|json|toml|ini|cfg|conf)(?:$|[?#])/i.test(location.pathname);
+                let sourcePath = location.pathname;
+                try { sourcePath = new URL(context.url || location.href, location.href).pathname; } catch {}
+                const configFile = /\.(?:gitmodules|ya?ml|json|toml|ini|cfg|conf)(?:$|[?#])/i.test(sourcePath);
                 if (!CONFIG_CONTEXT.test(before) && !configFile && !/\b(?:repository|remote|submodule|git)\b/i.test(lineContext)) continue;
                 if (/^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(value)) continue;
                 emit("GitUrl", "Git Repositories", "medium", value, match.index, match[0].length);
