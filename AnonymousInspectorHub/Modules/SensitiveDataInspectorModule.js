@@ -58,6 +58,7 @@
             { id: "SensitiveData_JWT", type: "provider" },
             { id: "SensitiveData_Credentials", type: "provider" },
             { id: "SensitiveData_Cloud", type: "provider" },
+            { id: "SensitiveData_GitUrl", type: "provider" },
             { id: "SensitiveData_Scanner", type: "module" },
             { id: "SensitiveData_Viewer", type: "module" },
             { id: "SensitiveData_Provider", type: "provider" }

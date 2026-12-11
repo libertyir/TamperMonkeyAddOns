@@ -117,6 +117,31 @@
             summary.style.padding = "0 10px";
             panel.appendChild(summary);
 
+            const gitUrls = [];
+            for (const [pageUrl, records] of this.pages.entries()) {
+                for (const finding of records.values()) {
+                    if (finding.Key === "GitUrl" || finding.type === "Git Repositories / GitUrl") gitUrls.push({ ...finding, pageUrl });
+                }
+            }
+            const gitSection = Framework.createElement("details", { open: true });
+            gitSection.style.cssText = "margin:8px;border:1px solid #2563eb;border-radius:5px;padding:8px;overflow-wrap:anywhere";
+            gitSection.appendChild(Framework.createElement("summary", { textContent: "GitUrl · " + gitUrls.length + " URL(s) saved" }));
+            if (!gitUrls.length) gitSection.appendChild(Framework.createElement("p", { textContent: "No Git repository URLs found in configuration data." }));
+            for (const finding of gitUrls) {
+                const row = Framework.createElement("div", { style: "padding:9px;margin:8px 0;background:#202020;border-radius:4px" });
+                row.appendChild(Framework.createElement("div", { textContent: (finding.source || "Unknown source") + " · " + finding.pageUrl }));
+                const value = Framework.createElement("code", { textContent: this.maskValue(finding.value) });
+                const reveal = Framework.createElement("button", { type: "button", textContent: "Reveal" });
+                reveal.addEventListener("click", () => {
+                    const showing = reveal.textContent === "Hide";
+                    value.textContent = showing ? this.maskValue(finding.value) : finding.value;
+                    reveal.textContent = showing ? "Reveal" : "Hide";
+                });
+                row.append(value, reveal);
+                gitSection.appendChild(row);
+            }
+            panel.appendChild(gitSection);
+
             for (const [pageUrl, records] of [...this.pages.entries()].reverse()) {
                 const group = Framework.createElement("details", {
                     open: pageUrl === location.href

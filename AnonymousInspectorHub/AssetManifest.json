@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.187",
+    "Version": "1.1.188",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -489,7 +489,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_Entry",
                     "path": "Modules/SensitiveDataInspectorModule.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1388,7 +1388,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Viewer",
                     "path": "Modules/SensitiveDataInspector/SensitiveData_Viewer.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1775,6 +1775,16 @@
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
                     "componentId": "SensitiveData_Blockchain_Solana",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_SensitiveDataInspectorModule_SensitiveData.GitUrl",
+                    "path": "Modules/SensitiveDataInspector/SensitiveData.GitUrl.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "SensitiveDataInspectorModule",
+                    "componentId": "SensitiveData_GitUrl",
                     "role": "component"
                 }
             ]
