@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.179",
+    "Version": "1.1.180",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1378,7 +1378,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Scanner",
                     "path": "Modules/SensitiveDataInspector/SensitiveData_Scanner.js",
-                    "version": "1.2.2",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1428,7 +1428,7 @@
                 {
                     "id": "Modules_File_Modules_Shared_ResourceScanner",
                     "path": "Modules/Shared/ResourceScanner.js",
-                    "version": "1.0.3",
+                    "version": "1.0.4",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
