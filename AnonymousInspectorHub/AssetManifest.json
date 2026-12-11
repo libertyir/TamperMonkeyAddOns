@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.161",
+    "Version": "1.1.162",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1378,7 +1378,7 @@
                 {
                     "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Scanner",
                     "path": "Modules/SensitiveDataInspector/SensitiveData_Scanner.js",
-                    "version": "1.1.2",
+                    "version": "1.2.0",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "SensitiveDataInspectorModule",
@@ -1656,6 +1656,56 @@
                     "type": "javascript",
                     "required": false,
                     "role": "external"
+                },
+                {
+                    "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Blockchain",
+                    "path": "Modules/SensitiveDataInspector/SensitiveData.Blockchain.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "SensitiveDataInspectorModule",
+                    "componentId": "SensitiveData_Blockchain",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_SensitiveDataInspectorModule_SensitiveData.PEM",
+                    "path": "Modules/SensitiveDataInspector/SensitiveData.PEM.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "SensitiveDataInspectorModule",
+                    "componentId": "SensitiveData_PEM",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_SensitiveDataInspectorModule_SensitiveData.JWT",
+                    "path": "Modules/SensitiveDataInspector/SensitiveData.JWT.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "SensitiveDataInspectorModule",
+                    "componentId": "SensitiveData_JWT",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Credentials",
+                    "path": "Modules/SensitiveDataInspector/SensitiveData.Credentials.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "SensitiveDataInspectorModule",
+                    "componentId": "SensitiveData_Credentials",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_SensitiveDataInspectorModule_SensitiveData.Cloud",
+                    "path": "Modules/SensitiveDataInspector/SensitiveData.Cloud.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "SensitiveDataInspectorModule",
+                    "componentId": "SensitiveData_Cloud",
+                    "role": "component"
                 }
             ]
         }

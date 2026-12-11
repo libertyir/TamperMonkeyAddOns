@@ -128,115 +128,16 @@
             return true;
         }
 
-        getRules() {
-            return [
-                {
-                    type: "PEM Private Key",
-                    category: "Cryptographic Keys",
-                    confidence: "critical",
-                    regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[\s\S]{20,16384}?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/g
-                },
-                {
-                    type: "PEM Public Key",
-                    category: "Cryptographic Keys",
-                    confidence: "high",
-                    regex: /-----BEGIN PUBLIC KEY-----[\s\S]{20,8192}?-----END PUBLIC KEY-----/g
-                },
-                {
-                    type: "PEM Certificate",
-                    category: "Certificates",
-                    confidence: "high",
-                    regex: /-----BEGIN CERTIFICATE-----[\s\S]{20,16384}?-----END CERTIFICATE-----/g
-                },
-                {
-                    type: "SSH Public Key",
-                    category: "Cryptographic Keys",
-                    confidence: "high",
-                    regex: /\b(?:ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp(?:256|384|521))\s+[A-Za-z0-9+/]{40,}={0,3}(?:\s+[^\r\n]{0,120})?/g
-                },
-                {
-                    type: "MongoDB Connection String",
-                    category: "Connection Strings",
-                    confidence: "high",
-                    regex: /\bmongodb(?:\+srv)?:\/\/[^\s"'<>]{12,}/gi
-                },
-                {
-                    type: "Database Connection URI",
-                    category: "Connection Strings",
-                    confidence: "high",
-                    regex: /\b(?:postgres(?:ql)?|mysql|mariadb|redis|mssql|sqlserver):\/\/[^\s"'<>]{12,}/gi
-                },
-                {
-                    type: "Database Connection String",
-                    category: "Connection Strings",
-                    confidence: "high",
-                    regex: /\b(?:Server|Data Source|Initial Catalog|Database|Host)\s*=\s*[^;\r\n]{1,160}(?:;[^\r\n]{1,500})?/gi
-                },
-                {
-                    type: "Azure Storage Connection String",
-                    category: "Cloud Credentials",
-                    confidence: "critical",
-                    regex: /DefaultEndpointsProtocol=https?;\s*AccountName=[^;\s]+;\s*AccountKey=[A-Za-z0-9+/=]{40,}(?:;[^\r\n"'<>]*)?/gi
-                },
-                {
-                    type: "GitHub Token",
-                    category: "API Tokens",
-                    confidence: "critical",
-                    regex: /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g
-                },
-                {
-                    type: "AWS Access Key",
-                    category: "Cloud Credentials",
-                    confidence: "high",
-                    regex: /\bAKIA[0-9A-Z]{16}\b/g
-                },
-                {
-                    type: "Google API Key",
-                    category: "Cloud Credentials",
-                    confidence: "high",
-                    regex: /\bAIza[0-9A-Za-z_-]{30,}\b/g
-                },
-                {
-                    type: "Slack Token",
-                    category: "API Tokens",
-                    confidence: "critical",
-                    regex: /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/g
-                },
-                {
-                    type: "Stripe Secret Key",
-                    category: "API Tokens",
-                    confidence: "critical",
-                    regex: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g
-                },
-                {
-                    type: "JWT",
-                    category: "Access Tokens",
-                    confidence: "high",
-                    regex: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g
-                },
-                {
-                    type: "Credential / Secret Assignment",
-                    category: "Credentials",
-                    confidence: "medium",
-                    group: 1,
-                    regex: /\b(?:password|passwd|pwd|secret|client_secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer|authorization|private[_-]?key|webhook[_-]?secret)\b\s*[:=]\s*(?:"([^"\r\n]{6,2048})"|'([^'\r\n]{6,2048})'|([^\s,;<>]{8,2048}))/gi,
-                    valueGroup(match) { return match[1] || match[2] || match[3] || ""; }
-                },
-                {
-                    type: "Ethereum Private Key",
-                    category: "Crypto Project Secrets",
-                    confidence: "high",
-                    group: 1,
-                    regex: /\b(?:private[_ -]?key|secret[_ -]?key|ethereum[_ -]?key|wallet[_ -]?key)\b\s*[:=]\s*["']?(0x[a-f0-9]{64}|[a-f0-9]{64})\b/gi
-                },
-                {
-                    type: "Crypto Recovery Phrase",
-                    category: "Crypto Project Secrets",
-                    confidence: "medium",
-                    group: 1,
-                    regex: /\b(?:mnemonic|seed\s*phrase|recovery\s*phrase|secret\s*phrase)\b\s*[:=]\s*["']?([a-z]{3,12}(?:\s+[a-z]{3,12}){11,23})["']?/gi
+        runDetectors(content, emit, context) {
+            const detectors = ns.detectors instanceof Map ? [...ns.detectors.values()] : [];
+            for (const detector of detectors) {
+                if (!detector || typeof detector.detect !== "function") continue;
+                try {
+                    detector.detect(content, emit, context);
+                } catch (error) {
+                    console.warn("[SensitiveDataInspector] Detector failed:", error);
                 }
-            ];
+            }
         }
 
         isPlaceholder(value) {
@@ -302,47 +203,31 @@
             this.analyzedCharacters += content.length;
             let changed = false;
 
-            for (const rule of this.getRules()) {
-                rule.regex.lastIndex = 0;
-                let match;
-                while ((match = rule.regex.exec(content)) !== null) {
-                    const value = rule.valueGroup
-                        ? rule.valueGroup(match)
-                        : match[rule.group || 0];
-                    if (!value || value.length < 6 || value.length > 16384 || this.isPlaceholder(value)) {
-                        if (!match[0].length) rule.regex.lastIndex++;
-                        continue;
-                    }
+            const emit = (type, category, confidence, value, offset, matchLength) => {
+                value = String(value || "");
+                if (value.length < 6 || value.length > 32768 || this.isPlaceholder(value)) return;
+                const position = this.getLocation(content, offset);
+                const contextStart = Math.max(0, offset - 120);
+                const contextEnd = Math.min(content.length, offset + matchLength + 120);
+                const excerpt = content.slice(contextStart, contextEnd)
+                    .replace(value, "[SENSITIVE VALUE]")
+                    .replace(/\\s+/g, " ")
+                    .trim();
+                const finding = {
+                    type: category + " / " + type,
+                    category, confidence, source, resourceUrl, contentType, value, excerpt,
+                    line: position.line, column: position.column, offset,
+                    truncated: rawContent.length > content.length,
+                    foundAt: new Date().toISOString()
+                };
+                changed = this.addFinding(resourceUrl, findings, finding) || changed;
+            };
 
-                    const offset = match.index;
-                    const position = this.getLocation(content, offset);
-                    const contextStart = Math.max(0, offset - 100);
-                    const contextEnd = Math.min(content.length, offset + match[0].length + 100);
-                    const excerpt = content.slice(contextStart, contextEnd)
-                        .replace(value, "[SENSITIVE VALUE]")
-                        .replace(/\s+/g, " ")
-                        .trim();
-
-                    const finding = {
-                        type: rule.category + " / " + rule.type,
-                        category: rule.category,
-                        confidence: rule.confidence,
-                        source,
-                        resourceUrl,
-                        contentType,
-                        value,
-                        excerpt,
-                        line: position.line,
-                        column: position.column,
-                        offset,
-                        truncated: rawContent.length > content.length,
-                        foundAt: new Date().toISOString()
-                    };
-
-                    changed = this.addFinding(resourceUrl, findings, finding) || changed;
-                    if (!match[0].length) rule.regex.lastIndex++;
-                }
-            }
+            this.runDetectors(content, emit, {
+                url: resourceUrl,
+                source,
+                contentType
+            });
 
             if (changed) {
                 this.persistFindings();
