@@ -299,7 +299,6 @@
                 this.findingsByPage.set(resourceUrl, findings);
             }
 
-            this.resourceEvents++;
             this.analyzedCharacters += content.length;
             let changed = false;
 
