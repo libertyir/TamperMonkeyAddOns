@@ -47,6 +47,11 @@
     Framework.registerDescriptor(SensitiveDataInspectorModule.id, {
         components: [
             { id: "SensitiveData_Blockchain", type: "provider" },
+            { id: "SensitiveData_Blockchain_Bitcoin", type: "provider" },
+            { id: "SensitiveData_Blockchain_TRON", type: "provider" },
+            { id: "SensitiveData_Blockchain_TON", type: "provider" },
+            { id: "SensitiveData_Blockchain_Ripple", type: "provider" },
+            { id: "SensitiveData_Blockchain_Dogecoin", type: "provider" },
             { id: "SensitiveData_PEM", type: "provider" },
             { id: "SensitiveData_JWT", type: "provider" },
             { id: "SensitiveData_Credentials", type: "provider" },
