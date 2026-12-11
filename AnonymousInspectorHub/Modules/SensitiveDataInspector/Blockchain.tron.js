@@ -7,7 +7,7 @@ function detect(s,emit){let m;
  while((m=hex.exec(s))){const ctx=s.slice(Math.max(0,m.index-100),m.index).toLowerCase();if(/tron|trx|contract|wallet|address|owner|token/.test(ctx))emit("TRON Hex Address","TRON Addresses","high",m[1],m.index,m[1].length);}
  const pub=/(?<![a-f0-9])((?:02|03)[a-f0-9]{64}|04[a-f0-9]{128})(?![a-f0-9])/gi;
  while((m=pub.exec(s))){const ctx=s.slice(Math.max(0,m.index-180),m.index+40).toLowerCase();if(/tron|trx|trc20|trc-20/.test(ctx))emit("TRON secp256k1 Public Key","TRON Keys","high",m[1],m.index,m[1].length);}
- const raw=/(?<![a-f0-9])(?:0x)?([a-f0-9]{64})(?![a-f0-9])/gi;
+ const raw=/(?<![a-f0-9x])(?:0x)?([a-f0-9]{64})(?![a-f0-9])/gi;
  while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/tron|trx|trc20|trc-20/.test(ctx))emit("TRON Private Key","TRON Private Keys","critical",m[0],m.index,m[0].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}

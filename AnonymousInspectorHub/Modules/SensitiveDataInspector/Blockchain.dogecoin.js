@@ -9,7 +9,7 @@ function detect(s,emit){let m;
  while((m=wif.exec(s)))emit("Dogecoin WIF Private Key","Dogecoin Private Keys","critical",m[1],m.index+m[0].indexOf(m[1]),m[1].length);
  const pub=/(?<![a-f0-9])((?:02|03)[a-f0-9]{64}|04[a-f0-9]{128})(?![a-f0-9])/gi;
  while((m=pub.exec(s))){const ctx=s.slice(Math.max(0,m.index-180),m.index+40).toLowerCase();if(/dogecoin|doge/.test(ctx))emit("Dogecoin SEC Public Key","Dogecoin Keys","high",m[1],m.index+m[0].indexOf(m[1]),m[1].length);}
- const raw=/(?<![a-f0-9])(?:0x)?([a-f0-9]{64})(?![a-f0-9])/gi;
+ const raw=/(?<![a-f0-9x])(?:0x)?([a-f0-9]{64})(?![a-f0-9])/gi;
  while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/dogecoin|doge/.test(ctx))emit("Dogecoin Raw Private Key (contextual)","Dogecoin Private Keys","high",m[0],m.index,m[0].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}
