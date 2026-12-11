@@ -1,5 +1,5 @@
 (function(Framework){"use strict";
-const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.detectors=ns.detectors||new Map();
+const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.blockchainDetectors=ns.blockchainDetectors||new Map();
 function detect(s,emit){let m;
  // Raw TON address: workchain:256-bit account id.
  const rawAddr=/(?<![a-z0-9])(-?1|0):([a-f0-9]{64})(?![a-f0-9])/gi;
@@ -14,5 +14,5 @@ function detect(s,emit){let m;
  while((m=priv.exec(s))){const ctx=s.slice(Math.max(0,m.index-180),m.index).toLowerCase();if(/ton|toncoin|tonkeeper|toncenter/.test(ctx)&&/(?:private|secret|seed)/.test(ctx)&&ctx.lastIndexOf("private")>ctx.lastIndexOf("public"))emit("TON Ed25519 Private Key / Seed","TON Private Keys","critical",m[1],m.index+m[0].indexOf(m[1]),m[1].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}
-ns.detectors.set("ton",new Detector());Framework.registerProvider("SensitiveData_Blockchain_TON",Detector);
+ns.blockchainDetectors.set("ton",new Detector());Framework.registerProvider("SensitiveData_Blockchain_TON",Detector);
 })(Framework);

@@ -1,5 +1,5 @@
 (function(Framework){"use strict";
-const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.detectors=ns.detectors||new Map();
+const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.blockchainDetectors=ns.blockchainDetectors||new Map();
 function detect(s,emit){let m;
  const addr=/(?<![1-9A-HJ-NP-Za-km-z])(T[1-9A-HJ-NP-Za-km-z]{33})(?![1-9A-HJ-NP-Za-km-z])/g;
  while((m=addr.exec(s)))emit("TRON Base58 Address","TRON Addresses","high",m[1],m.index+m[0].indexOf(m[1]),m[1].length);
@@ -11,5 +11,5 @@ function detect(s,emit){let m;
  while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/tron|trx|trc20|trc-20/.test(ctx))emit("TRON Private Key","TRON Private Keys","critical",m[0],m.index,m[0].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}
-ns.detectors.set("tron",new Detector());Framework.registerProvider("SensitiveData_Blockchain_TRON",Detector);
+ns.blockchainDetectors.set("tron",new Detector());Framework.registerProvider("SensitiveData_Blockchain_TRON",Detector);
 })(Framework);

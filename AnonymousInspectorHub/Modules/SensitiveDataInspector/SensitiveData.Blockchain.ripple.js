@@ -1,5 +1,5 @@
 (function(Framework){"use strict";
-const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.detectors=ns.detectors||new Map();
+const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.blockchainDetectors=ns.blockchainDetectors||new Map();
 function detect(s,emit){let m;
  const classic=/(?<![1-9A-HJ-NP-Za-km-z])(r[1-9A-HJ-NP-Za-km-z]{24,34})(?![1-9A-HJ-NP-Za-km-z])/g;
  while((m=classic.exec(s)))emit("XRP Classic Address","XRP Addresses","high",m[1],m.index+m[0].indexOf(m[1]),m[1].length);
@@ -13,5 +13,5 @@ function detect(s,emit){let m;
  while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/ripple|xrpl|xrp/.test(ctx))emit("XRP Raw Private Key","XRP Private Keys","critical",m[1],m.index+m[0].indexOf(m[1]),m[1].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}
-ns.detectors.set("ripple",new Detector());Framework.registerProvider("SensitiveData_Blockchain_Ripple",Detector);
+ns.blockchainDetectors.set("ripple",new Detector());Framework.registerProvider("SensitiveData_Blockchain_Ripple",Detector);
 })(Framework);

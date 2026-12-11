@@ -1,5 +1,5 @@
 (function(Framework){"use strict";
-const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.detectors=ns.detectors||new Map();
+const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.blockchainDetectors=ns.blockchainDetectors||new Map();
 function detect(s,emit){let m;
  // Dogecoin mainnet P2PKH (D...) and P2SH (A...); testnet P2PKH/P2SH (n.../2...).
  const addr=/(?<![1-9A-HJ-NP-Za-km-z])([DAn2][1-9A-HJ-NP-Za-km-z]{25,34})(?![1-9A-HJ-NP-Za-km-z])/g;
@@ -13,5 +13,5 @@ function detect(s,emit){let m;
  while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/dogecoin|doge/.test(ctx))emit("Dogecoin Raw Private Key (contextual)","Dogecoin Private Keys","high",m[0],m.index,m[0].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}
-ns.detectors.set("dogecoin",new Detector());Framework.registerProvider("SensitiveData_Blockchain_Dogecoin",Detector);
+ns.blockchainDetectors.set("dogecoin",new Detector());Framework.registerProvider("SensitiveData_Blockchain_Dogecoin",Detector);
 })(Framework);

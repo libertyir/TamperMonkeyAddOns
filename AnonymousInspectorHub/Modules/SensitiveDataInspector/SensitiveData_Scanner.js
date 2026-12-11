@@ -130,13 +130,13 @@
         }
 
         runDetectors(content, emit, context) {
-            const detectors = ns.detectors instanceof Map ? [...ns.detectors.values()] : [];
-            for (const detector of detectors) {
+            const detectors = ns.detectors instanceof Map ? [...ns.detectors.entries()] : [];
+            for (const [detectorId, detector] of detectors) {
                 if (!detector || typeof detector.detect !== "function") continue;
                 try {
                     detector.detect(content, emit, context);
                 } catch (error) {
-                    console.warn("[SensitiveDataInspector] Detector failed:", error);
+                    console.warn("[SensitiveDataInspector] Detector failed:", detectorId, error);
                 }
             }
         }

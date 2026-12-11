@@ -1,5 +1,5 @@
 (function(Framework){"use strict";
-const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.detectors=ns.detectors||new Map();
+const ns=globalThis.AnonymousInspectorSensitiveData=globalThis.AnonymousInspectorSensitiveData||{};ns.blockchainDetectors=ns.blockchainDetectors||new Map();
 function detect(s,emit){
  let m;
  // Bitcoin mainnet and testnet legacy Base58Check address families (P2PKH/P2SH).
@@ -22,5 +22,5 @@ function detect(s,emit){
  while((m=raw.exec(s))){const ctx=s.slice(Math.max(0,m.index-160),m.index).toLowerCase();if(/bitcoin|btc|bip32|wif|secp256k1/.test(ctx))emit("Bitcoin Raw Private Key (contextual)","Bitcoin Private Keys","high",m[0],m.index,m[0].length);}
 }
 class Detector{detect(s,emit){detect(s,emit);}}
-ns.detectors.set("bitcoin",new Detector());Framework.registerProvider("SensitiveData_Blockchain_Bitcoin",Detector);
+ns.blockchainDetectors.set("bitcoin",new Detector());Framework.registerProvider("SensitiveData_Blockchain_Bitcoin",Detector);
 })(Framework);
