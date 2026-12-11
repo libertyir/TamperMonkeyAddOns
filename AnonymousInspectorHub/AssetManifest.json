@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.198",
+    "Version": "1.1.199",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -782,7 +782,7 @@
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_DotNet",
                     "path": "Modules/DebugModeInspector/DebugModeInspector.DotNet.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
@@ -886,7 +886,7 @@
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_PlatformDetector",
                     "path": "Modules/DebugModeInspector/DebugModeInspector.PlatformDetector.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
