@@ -9,5 +9,7 @@ function detect(s,emit,context){
  }
 }
 class Detector{detect(s,emit,context){detect(s,emit,context);}}
+ns.detectors=ns.detectors||new Map();
+ns.detectors.set("blockchain",new Detector());
 Framework.registerProvider("SensitiveData_Blockchain",Detector);
 })(Framework);
