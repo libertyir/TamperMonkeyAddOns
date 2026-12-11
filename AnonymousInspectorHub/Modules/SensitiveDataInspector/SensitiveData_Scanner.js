@@ -169,6 +169,9 @@
                     contentType: document.contentType || null,
                     contentLength: content.length,
                     pageScanCount: this.pageScanCount,
+                    detectorCount: this.lastDetectorStats?.detectorCount || 0,
+                    detectorIds: this.lastDetectorStats?.detectorIds || [],
+                    detectorErrors: this.lastDetectorStats?.errors || [],
                     newFindings: changed
                 });
             }
@@ -235,14 +238,23 @@
 
         runDetectors(content, emit, context) {
             const detectors = ns.detectors instanceof Map ? [...ns.detectors.entries()] : [];
+            const detectorIds = [];
+            const errors = [];
             for (const [detectorId, detector] of detectors) {
                 if (!detector || typeof detector.detect !== "function") continue;
+                detectorIds.push(detectorId);
                 try {
                     detector.detect(content, emit, context);
                 } catch (error) {
+                    errors.push(detectorId);
                     console.warn("[SensitiveDataInspector] Detector failed:", detectorId, error);
                 }
             }
+            return {
+                detectorCount: detectorIds.length,
+                detectorIds,
+                errors
+            };
         }
 
         isPlaceholder(value) {
@@ -332,11 +344,19 @@
                 changed = this.addFinding(resourceUrl, findings, finding) || changed;
             };
 
-            this.runDetectors(content, emit, {
+            const detectorStats = this.runDetectors(content, emit, {
                 url: resourceUrl,
                 source,
                 contentType
             });
+            this.lastDetectorStats = detectorStats;
+            if (detectorStats.detectorCount === 0) {
+                console.error("[SensitiveDataInspector] No detectors are registered; content was received but not analyzed.", {
+                    source,
+                    url: resourceUrl,
+                    contentLength: content.length
+                });
+            }
 
             if (changed) {
                 this.persistFindings();
