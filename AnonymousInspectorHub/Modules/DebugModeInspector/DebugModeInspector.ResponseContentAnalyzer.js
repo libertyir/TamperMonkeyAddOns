@@ -7,7 +7,7 @@
         constructor(options = {}) {
             this.maxCandidates = options.maxCandidates ?? 100;
             this.maxBodyLength = options.maxBodyLength ?? 1024 * 1024;
-            this.pathPattern = /(?:[A-Z]:[\\/](?:inetpub|wwwroot|users|home|sites|app|xampp|wamp)[^\\s"'<>]{0,400}|\/(?:var\/www|home\/[^/]+|srv\/www|usr\/share\/nginx|opt\/[^/]+|app)\/[^\s"'<>]{1,400})/gi;
+            this.pathPattern = /(?:[A-Z]:[\\/](?:inetpub|wwwroot|users|home|sites|app|xampp|wamp)[^\s"'<>]{0,400}|\/(?:var\/www|home\/[^/]+|srv\/www|usr\/share\/nginx|opt\/[^/]+|app)\/[^\s"'<>]{1,400})/gi;
             this.sourcePattern = /(?:in\s+|from\s+|file\s*[:=]?\s*["']?)(\/?(?:[\w.@-]+\/)+[\w.@-]+\.(?:php\d*|phtml|inc|asp|aspx|jsp|jspx|py|rb|js|ts|java|go|cs|vb))(?::(\d+))?/gi;
             this.frameworks = [
                 { platform: "ASP.NET Core", pattern: /Microsoft\.AspNetCore|Developer Exception Page/i, version: /ASP\.NET Core\s+v?([0-9.]+)/i },
@@ -212,7 +212,7 @@
                     });
                 }
 
-                const stackLines = [...text.matchAll(/(?:#\d+\s+|at\s+|in\s+)[^\s]{1,220}(?:\([^)]*\))?(?:\s+\([^)]*\))?/g)]
+                const stackLines = [...text.matchAll(/(?:#\d+\s+|at\s+)[^\s]{1,220}(?:\([^)]*\))?(?:\s+\([^)]*\))?/g)]
                     .slice(0, 80).map(match => this.safeSnippet(match[0]));
                 if (stackLines.length) {
                     add({
@@ -221,7 +221,7 @@
                         type: "stack-trace",
                         classification: "source-stack-disclosed",
                         confidence: 0.9,
-                        severity: "high",
+                        severity: "critical",
                         title: "Server stack trace details exposed",
                         value: stackLines.join("\n").slice(0, 12000),
                         stackFrames: stackLines
@@ -251,7 +251,7 @@
                     type: "response-content-path-disclosure",
                     classification: "internal-path-disclosed",
                     confidence: Math.max(...entries.map(item => item.confidence)),
-                    severity: "high",
+                    severity: "critical",
                     title: "Server source and filesystem paths disclosed",
                     description: "Diagnostic response content exposed server-side source locations or physical filesystem paths.",
                     value: entries.map(item => item.path).join("\n").slice(0, 12000),
