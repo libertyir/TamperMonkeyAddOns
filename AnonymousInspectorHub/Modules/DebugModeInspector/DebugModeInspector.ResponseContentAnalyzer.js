@@ -77,6 +77,40 @@
                     });
                 }
 
+                const methodError = text.match(/The\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s+method\s+is\s+not\s+supported\s+for\s+route\s+([^\.\s]+)[\s\S]{0,240}?Supported\s+methods:\s*([A-Z,\s|]+)/i);
+                if (methodError) {
+                    add({
+                        id: "route-method-not-allowed-" + methodError[2],
+                        platform: "Laravel/Symfony",
+                        type: "route-method-restriction",
+                        classification: "framework-exception-context",
+                        confidence: 0.99,
+                        severity: "info",
+                        title: "Framework route and allowed HTTP methods identified",
+                        value: "Route: " + methodError[2] + " | Received: " + methodError[1].toUpperCase() + " | Supported: " + methodError[3].trim().replace(/\s+/g, " "),
+                        route: methodError[2],
+                        receivedMethod: methodError[1].toUpperCase(),
+                        supportedMethods: methodError[3].trim().split(/[\s,|]+/).filter(Boolean)
+                    });
+                }
+
+                const requestUri = text.match(/(?:Request URI|Request URL|URI|URL)\s*:?\s*(\/[^\s"'<>]{1,300})/i);
+                const routeName = text.match(/(?:Route Name|Route)\s*:?\s*([A-Za-z0-9_.:/-]{2,180})/i);
+                if (requestUri || routeName) {
+                    add({
+                        id: "framework-request-context-" + (requestUri?.[1] || routeName?.[1] || "unknown"),
+                        platform: "Generic",
+                        type: "request-route-context",
+                        classification: "request-context-disclosed",
+                        confidence: 0.88,
+                        severity: "info",
+                        title: "Request and route context extracted from exception",
+                        value: [requestUri?.[1] ? "URI: " + requestUri[1] : null, routeName?.[1] ? "Route: " + routeName[1] : null].filter(Boolean).join(" | "),
+                        requestUri: requestUri?.[1] || null,
+                        route: routeName?.[1] || null
+                    });
+                }
+
                 const exceptionMatch = text.match(/(?:[A-Za-z_][\w.]*Exception|MethodNotAllowedHttpException|HttpException|ErrorException)/);
                 if (exceptionMatch) {
                     add({
