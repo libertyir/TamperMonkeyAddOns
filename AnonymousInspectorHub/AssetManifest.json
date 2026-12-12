@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.264",
+  "Version": "1.1.265",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -1158,7 +1158,7 @@
         {
           "id": "Modules_ImageFileViewerModule_ImageFileViewer",
           "path": "Modules/ImageFileViewer/ImageFileViewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "ImageFileViewerModule",
@@ -1188,7 +1188,7 @@
         {
           "id": "Modules_JavaScriptViewerModule_JavaScriptViewer",
           "path": "Modules/JavaScriptViewer/JavaScriptViewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "JavaScriptViewerModule",
@@ -1298,7 +1298,7 @@
         {
           "id": "Modules_PlainTextViewerModule_PlainTextViewer",
           "path": "Modules/PlainTextViewer/PlainTextViewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "PlainTextViewerModule",

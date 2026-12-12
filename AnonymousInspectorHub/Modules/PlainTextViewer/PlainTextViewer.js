@@ -1,7 +1,8 @@
 (function(Framework){
 "use strict";
 class PlainTextViewer extends Framework.BaseModule{
-static id="PlainTextViewer";static title="Plain Text Viewer";static description="Formatted text and source viewer";static icon="📄";static showInMenu=false;static providerId="PlainTextViewer_Provider";
+static id="PlainTextViewer";
+        static resourceScope = "provider";static title="Plain Text Viewer";static description="Formatted text and source viewer";static icon="📄";static showInMenu=false;static providerId="PlainTextViewer_Provider";
 async init(context={}){
 this.url=context.url||context.fileUrl;if(!this.url)return;
 const {response,buffer}=await globalThis.AnonymousInspectorFileViewerHash.read(this.url);

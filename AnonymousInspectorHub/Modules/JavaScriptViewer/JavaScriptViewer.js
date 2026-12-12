@@ -3,7 +3,8 @@
 
     class JavaScriptViewer extends Framework.BaseModule {
         static id = "JavaScriptViewer";
-        static title = "JavaScript Viewer";
+        
+        static resourceScope = "provider";static title = "JavaScript Viewer";
         static description = "View original and unminified JavaScript without modifying the source";
         static icon = "JS";
         static showInMenu = false;
