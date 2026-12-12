@@ -3,7 +3,8 @@
         static title = "ReDoc Viewer";
         static description = "Discover ReDoc API documentation interfaces";
         static icon = "📖";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

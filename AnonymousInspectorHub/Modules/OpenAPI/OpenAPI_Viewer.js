@@ -3,7 +3,8 @@
         static title = "OpenAPI Viewer";
         static description = "Discover and inspect OpenAPI specifications";
         static icon = "📋";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

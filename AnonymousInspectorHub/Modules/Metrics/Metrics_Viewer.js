@@ -3,7 +3,8 @@
         static title = "Metrics Viewer";
         static description = "Discover monitoring and metrics endpoints";
         static icon = "📊";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

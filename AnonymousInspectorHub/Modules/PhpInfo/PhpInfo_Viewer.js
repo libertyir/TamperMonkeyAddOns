@@ -4,7 +4,8 @@
         static title = "PHP Info Viewer";
         static description = "Inspect exposed PHP configuration";
         static icon = "🐘";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

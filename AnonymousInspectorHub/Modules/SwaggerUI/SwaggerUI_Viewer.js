@@ -5,7 +5,8 @@
         static description = "Open exposed Swagger API documentation";
         static icon = "📘";
 
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

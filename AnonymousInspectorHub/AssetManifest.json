@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.263",
+  "Version": "1.1.264",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -653,7 +653,7 @@
         {
           "id": "Modules_ApiDocsModule_ApiDocs_Viewer",
           "path": "Modules/ApiDocs/ApiDocs_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "ApiDocsModule",
@@ -1108,7 +1108,7 @@
         {
           "id": "Modules_GraphQLModule_GraphQL_Viewer",
           "path": "Modules/GraphQL/GraphQL_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "GraphQLModule",
@@ -1138,7 +1138,7 @@
         {
           "id": "Modules_HealthCheckModule_HealthCheck_Viewer",
           "path": "Modules/HealthCheck/HealthCheck_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "HealthCheckModule",
@@ -1228,7 +1228,7 @@
         {
           "id": "Modules_MetricsModule_Metrics_Viewer",
           "path": "Modules/Metrics/Metrics_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "MetricsModule",
@@ -1258,7 +1258,7 @@
         {
           "id": "Modules_OpenAPIModule_OpenAPI_Viewer",
           "path": "Modules/OpenAPI/OpenAPI_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "OpenAPIModule",
@@ -1288,7 +1288,7 @@
         {
           "id": "Modules_PhpInfoModule_PhpInfo_Viewer",
           "path": "Modules/PhpInfo/PhpInfo_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "PhpInfoModule",
@@ -1338,7 +1338,7 @@
         {
           "id": "Modules_RedocModule_Redoc_Viewer",
           "path": "Modules/Redoc/Redoc_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "RedocModule",
@@ -1368,7 +1368,7 @@
         {
           "id": "Modules_ScalarModule_Scalar_Viewer",
           "path": "Modules/Scalar/Scalar_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "ScalarModule",
@@ -1504,7 +1504,7 @@
         {
           "id": "Modules_SwaggerUIModule_SwaggerUI_Viewer",
           "path": "Modules/SwaggerUI/SwaggerUI_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "SwaggerUIModule",
@@ -1614,7 +1614,7 @@
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager",
           "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
-          "version": "1.0.5",
+          "version": "1.0.6",
           "type": "javascript",
           "required": false,
           "role": "component",

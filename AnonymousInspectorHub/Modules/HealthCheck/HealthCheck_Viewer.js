@@ -3,7 +3,8 @@
         static title = "Health Check Viewer";
         static description = "Discover and inspect application health check endpoints";
         static icon = "♥";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

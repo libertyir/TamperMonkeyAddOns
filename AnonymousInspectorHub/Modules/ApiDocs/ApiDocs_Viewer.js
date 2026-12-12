@@ -3,7 +3,8 @@
         static title = "API Docs Viewer";
         static description = "Discover API documentation platforms and interfaces";
         static icon = "📚";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

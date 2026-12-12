@@ -3,7 +3,8 @@
         static title = "Scalar Viewer";
         static description = "Discover Scalar API documentation interfaces";
         static icon = "◈";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };

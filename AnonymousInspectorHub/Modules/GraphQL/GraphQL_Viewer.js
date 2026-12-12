@@ -4,7 +4,8 @@
         static title = "GraphQL Viewer";
         static description = "Inspect GraphQL endpoints and schemas";
         static icon = "◈";
-        static scanPolicy = {
+        
+        static resourceScope = "provider";static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
         };
