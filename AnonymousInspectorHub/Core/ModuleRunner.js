@@ -899,6 +899,7 @@
                     const ModuleClass = manager.get(component.runtimeId);
                     if (
                         ModuleClass?.autoInitialize !== true ||
+                        ModuleClass?.showInMenu === false ||
                         component.id.endsWith("_Scanner")
                     ) continue;
 
