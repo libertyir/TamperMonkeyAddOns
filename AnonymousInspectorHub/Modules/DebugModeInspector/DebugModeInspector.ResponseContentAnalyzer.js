@@ -10,27 +10,27 @@
             this.pathPattern = /(?:[A-Z]:[\\/](?:inetpub|wwwroot|users|home|sites|app|xampp|wamp)[^\s"'<>]{0,400}|\/(?:var\/www|home\/[^/]+|srv\/www|usr\/share\/nginx|opt\/[^/]+|app)\/[^\s"'<>]{1,400})/gi;
             this.sourcePattern = /(?:in\s+|from\s+|file\s*[:=]?\s*["']?)(\/?(?:[\w.@-]+\/)+[\w.@-]+\.(?:php\d*|phtml|inc|asp|aspx|jsp|jspx|py|rb|js|ts|java|go|cs|vb))(?::(\d+))?/gi;
             this.frameworks = [
-                { platform: "ASP.NET Core", pattern: /Microsoft\.AspNetCore|Developer Exception Page/i, version: /ASP\.NET Core\s+v?([0-9.]+)/i },
-                { platform: ".NET Framework", pattern: /\.NET Framework Version:|System\.Web\.|Server Error in ['"]\/['"] Application/i, version: /\.NET Framework Version:\s*([0-9.]+)/i },
-                { platform: "ASP.NET", pattern: /ASP\.NET Version:|ASP\.NET Runtime Error|System\.Web\.HttpException/i, version: /ASP\.NET Version:\s*([0-9.]+)/i },
-                { platform: "Symfony", pattern: /Symfony\\Component\\|Symfony Exception|symfony\/http-kernel/i, version: /Symfony(?: Framework)?\s+v?([0-9.]+)/i },
-                { platform: "Laravel", pattern: /Laravel|Illuminate\\|laravel\\framework|Whoops!|Ignition/i, version: /Laravel\s+v?([0-9.]+)/i },
-                { platform: "PHP", pattern: /PHP (?:Fatal error|Warning|Parse error)|Uncaught (?:Error|Exception)|PHP Version/i, version: /PHP\s+Version\s*:?\s*([0-9.]+)/i },
-                { platform: "Django", pattern: /Django Version:|django\.core\.|Using the URLconf defined in/i, version: /Django Version:\s*([0-9.]+)/i },
-                { platform: "FastAPI / Starlette", pattern: /FastAPI|starlette\.exceptions|Starlette Exception/i, version: /FastAPI\s+([0-9.]+)/i },
-                { platform: "Flask / Werkzeug", pattern: /Werkzeug Debugger|Flask application|werkzeug\.exceptions/i, version: /Werkzeug\s+([0-9.]+)/i },
+                { platform: "ASP.NET Core", pattern: /Microsoft\.AspNetCore|Developer Exception Page/i, version: /ASP\.NET Core\s+v?([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: ".NET Framework", pattern: /\.NET Framework Version:|System\.Web\.|Server Error in ['"]\/['"] Application/i, version: /\.NET Framework Version:\s*([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "ASP.NET", pattern: /ASP\.NET Version:|ASP\.NET Runtime Error|System\.Web\.HttpException/i, version: /ASP\.NET Version:\s*([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Symfony", pattern: /Symfony\\Component\\|Symfony Exception|symfony\/http-kernel/i, version: /Symfony(?: Framework)?\s+v?([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Laravel", pattern: /Laravel|Illuminate\\|laravel\\framework|Whoops!|Ignition/i, version: /Laravel\s+v?([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "PHP", pattern: /PHP (?:Fatal error|Warning|Parse error)|Uncaught (?:Error|Exception)|PHP Version/i, version: /PHP\s+Version\s*:?\s*([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Django", pattern: /Django Version:|django\.core\.|Using the URLconf defined in/i, version: /Django Version:\s*([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "FastAPI / Starlette", pattern: /FastAPI|starlette\.exceptions|Starlette Exception/i, version: /FastAPI\s+([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Flask / Werkzeug", pattern: /Werkzeug Debugger|Flask application|werkzeug\.exceptions/i, version: /Werkzeug\s+([0-9]+(?:\.[0-9]+){1,3})/i },
                 { platform: "Python", pattern: /Traceback \(most recent call last\)|Python\s+[23]\.\d+/i, version: /Python\s+([23]\.\d+(?:\.\d+)?)/i },
-                { platform: "Node.js", pattern: /Node\.js v[0-9]|Error: Cannot find module|node:internal\//i, version: /Node\.js v([0-9.]+)/i },
-                { platform: "Next.js / Nuxt", pattern: /Next\.js|next\/dist\/|Nuxt\.js|nuxt\/dist\//i, version: /(?:Next|Nuxt)\.js\s+v?([0-9.]+)/i },
-                { platform: "Java / Spring", pattern: /java\.lang\.[A-Za-z]+Exception|org\.springframework\.|Whitelabel Error Page|ServletException/i, version: /(?:Java|JDK|Spring Boot)\s+(?:version\s*)?([0-9.]+)/i },
-                { platform: "Apache Tomcat", pattern: /Apache Tomcat|org\.apache\.catalina|catalina\.servlet/i, version: /Apache Tomcat\/([0-9.]+)/i },
-                { platform: "Ruby on Rails", pattern: /ActionController::|ActionDispatch::|Rails\.root/i, version: /Rails\s+([0-9.]+)/i },
+                { platform: "Node.js", pattern: /Node\.js v[0-9]|Error: Cannot find module|node:internal\//i, version: /Node\.js v([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Next.js / Nuxt", pattern: /Next\.js|next\/dist\/|Nuxt\.js|nuxt\/dist\//i, version: /(?:Next|Nuxt)\.js\s+v?([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Java / Spring", pattern: /java\.lang\.[A-Za-z]+Exception|org\.springframework\.|Whitelabel Error Page|ServletException/i, version: /(?:Java|JDK|Spring Boot)\s+(?:version\s*)?([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Apache Tomcat", pattern: /Apache Tomcat|org\.apache\.catalina|catalina\.servlet/i, version: /Apache Tomcat\/([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Ruby on Rails", pattern: /ActionController::|ActionDispatch::|Rails\.root/i, version: /Rails\s+([0-9]+(?:\.[0-9]+){1,3})/i },
                 { platform: "Go", pattern: /panic:|goroutine \d+ \[running\]:|runtime\/panic\.go/i, version: /go([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i },
-                { platform: "Rust", pattern: /thread '.*' panicked|panicked at .*\.rs:\d+|actix_web::|axum::/i, version: /rustc\s+([0-9.]+)/i },
-                { platform: "ThinkPHP", pattern: /think\\(?:exception|db)\\|vendor\/topthink\/framework/i, version: /ThinkPHP\s+v?([0-9.]+)/i },
-                { platform: "WordPress / Drupal / Joomla / Magento", pattern: /wp-includes\/|wp-content\/|Drupal\\Core\\|Joomla!|Magento\\Framework\\|magento\/framework/i, version: /(?:WordPress|Drupal|Joomla|Magento)\s+([0-9.]+)/i },
-                { platform: "ColdFusion", pattern: /ColdFusion\s+(?:Error|Exception)|coldfusion\.runtime\./i, version: /ColdFusion\s+([0-9.]+)/i },
-                { platform: "Phoenix / Elixir", pattern: /Phoenix\.Controller|Plug\.Conn|ErlangError|Elixir\./i, version: /Phoenix\s+v?([0-9.]+)/i }
+                { platform: "Rust", pattern: /thread '.*' panicked|panicked at .*\.rs:\d+|actix_web::|axum::/i, version: /rustc\s+([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "ThinkPHP", pattern: /think\\(?:exception|db)\\|vendor\/topthink\/framework/i, version: /ThinkPHP\s+v?([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "WordPress / Drupal / Joomla / Magento", pattern: /wp-includes\/|wp-content\/|Drupal\\Core\\|Joomla!|Magento\\Framework\\|magento\/framework/i, version: /(?:WordPress|Drupal|Joomla|Magento)\s+([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "ColdFusion", pattern: /ColdFusion\s+(?:Error|Exception)|coldfusion\.runtime\./i, version: /ColdFusion\s+([0-9]+(?:\.[0-9]+){1,3})/i },
+                { platform: "Phoenix / Elixir", pattern: /Phoenix\.Controller|Plug\.Conn|ErlangError|Elixir\./i, version: /Phoenix\s+v?([0-9]+(?:\.[0-9]+){1,3})/i }
             ];
         }
 
