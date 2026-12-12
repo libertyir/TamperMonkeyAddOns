@@ -61,7 +61,15 @@
                     id: finding.platform, version: null,
                     confidence: Number(finding.confidence) || 0, evidence: []
                 };
-                if (/version/i.test(String(finding.type || "")) && finding.value) current.version = finding.value;
+                const findingType = String(finding.type || "");
+                const explicitVersion = finding.version ||
+                    (/version/i.test(findingType) ? finding.value : null) ||
+                    (findingType === "platform-identification" &&
+                        finding.value &&
+                        ![finding.platform, finding.title, "Detected", "Unknown"].includes(String(finding.value).trim())
+                        ? finding.value
+                        : null);
+                if (explicitVersion && !current.version) current.version = explicitVersion;
                 if (finding.title) current.evidence.push(finding.title);
                 platforms.set(finding.platform, current);
             }
