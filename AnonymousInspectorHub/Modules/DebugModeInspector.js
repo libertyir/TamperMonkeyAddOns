@@ -30,11 +30,11 @@
 
         static confidenceThreshold = 0.65;
 
-        static maxRequests = 60;
+        static maxRequests = 160;
 
         static requestTimeout = 7000;
 
-        static maxResponseSize = 128 * 1024;
+        static maxResponseSize = 1024 * 1024;
 
         static platformModules = [
             "DotNet",
@@ -133,6 +133,9 @@
             this.responseContentAnalyzer = null;
             this.monitoring = false;
             this.resourceUnsubscribe = null;
+            this.siteIntelligenceUnsubscribes = [];
+            this.routeCheckTimer = null;
+            this.lastObservedUrl = typeof location !== "undefined" ? location.href : null;
             this.pageObserver = null;
             this.pageInspectTimer = null;
             this.persistQueue = Promise.resolve();
@@ -328,6 +331,9 @@
                 await this.loadScript("Modules_File_Modules_DebugModeInspector_DebugModeInspector_Diagnostics");
                 if (typeof namespace.DiagnosticsScanner === "function") {
                     this.diagnosticsScanner = new namespace.DiagnosticsScanner();
+                    this.diagnosticsScanner.maxProbes = 120;
+                    this.diagnosticsScanner.maxPages = 80;
+                    this.diagnosticsScanner.maxParameters = 10;
                 }
             } catch (error) {
                 this.dependencyErrors.push({
@@ -677,6 +683,7 @@
             // 2. Create request manager
             // ----------------------------------------------
 
+            this.requestManagerInstance?.destroy?.();
             this.requestManagerInstance =
                 this.createRequestManager();
 
@@ -694,6 +701,7 @@
                 hostname: location.hostname,
                 pathname: location.pathname,
                 url: location.href,
+                pageContent: this.collectCurrentPageContent(),
                 siteIntelligence: Framework.SiteIntelligence
             };
 
@@ -849,7 +857,11 @@
                 this.results.push({
                     platform: "HTTP Error Response Content", status: "Completed",
                     findings: responseContentFindings,
-                    metadata: { analyzedResponses: responseContentFindings.length, maxStoredFindings: 100, statuses: [403, 404] },
+                    metadata: {
+                        analyzedResponses: responseContentFindings.length,
+                        maxStoredFindings: 300,
+                        statuses: [...new Set(responseContentFindings.map(item => item.httpStatus).filter(Boolean))]
+                    },
                     error: null
                 });
             }
@@ -1051,122 +1063,156 @@
         async processObservedResponse(response, source = "ResourceScanner") {
             const body = typeof response?.body === "string" ? response.body :
                 typeof response?.content === "string" ? response.content : "";
-            if (!body) return 0;
+            const headers = response?.headers && typeof response.headers === "object" ? response.headers : {};
+            const status = Number(response?.status ?? response?.httpStatus ?? response?.record?.httpStatus) || 0;
+            const hasServerHeader = Boolean(headers.server || headers.Server);
+            if (!body && !(status >= 400 && status <= 599) && !hasServerHeader) return 0;
             const normalized = {
-                ...response,
-                body,
-                url: response.url || location.href,
-                status: Number(response.status || response.httpStatus || 0),
-                method: response.method || "GET"
+                ...response, body: body.slice(0, 1024 * 1024), headers,
+                url: response.url || location.href, status,
+                method: String(response.method || "GET").toUpperCase(),
+                contentType: response.contentType || headers["content-type"] || headers["Content-Type"] || null
             };
             this.passiveStats.responses++;
             this.passiveStats.lastObservedAt = new Date().toISOString();
-
             const candidates = [];
-            if (this.errorSignatureAnalyzer?.analyze) {
-                candidates.push(...this.errorSignatureAnalyzer.analyze(normalized, {
-                    source: "Passive " + source,
-                    url: normalized.url
-                }));
-            }
-            if (this.responseContentAnalyzer?.analyze) {
-                candidates.push(...this.responseContentAnalyzer.analyze(normalized, {
-                    source: "Passive " + source,
-                    url: normalized.url
-                }));
-            }
-
-            const server = normalized.headers?.server || normalized.headers?.Server;
-            if (server) {
-                candidates.push({
-                    id: "server-header-" + String(server).slice(0, 80),
-                    platform: "Web Server",
-                    type: "server-identification",
-                    classification: "fingerprint",
-                    confidence: 0.9,
-                    severity: "info",
-                    title: "Web server identified from response headers",
-                    value: String(server).slice(0, 200),
-                    url: normalized.url,
-                    httpStatus: normalized.status,
-                    source: "Passive " + source
-                });
-            }
-
+            try {
+                if (this.errorSignatureAnalyzer?.analyze) candidates.push(...(this.errorSignatureAnalyzer.analyze(normalized, { source: "Passive " + source, url: normalized.url }) || []));
+            } catch (error) { Framework.Diagnostics?.log("warn", "DebugModeInspector", "passive-signature-analysis-failed", { source, message: error?.message }); }
+            try {
+                if (this.responseContentAnalyzer?.analyze) candidates.push(...(this.responseContentAnalyzer.analyze(normalized, { source: "Passive " + source, url: normalized.url }) || []));
+            } catch (error) { Framework.Diagnostics?.log("warn", "DebugModeInspector", "passive-content-analysis-failed", { source, message: error?.message }); }
             let added = 0;
+            const localSeen = new Set();
             for (const finding of candidates) {
+                if (!finding || typeof finding !== "object") continue;
                 finding.url = finding.url || normalized.url;
                 finding.method = finding.method || normalized.method;
                 finding.httpStatus = finding.httpStatus || normalized.status || null;
                 finding.observedAt = finding.observedAt || this.passiveStats.lastObservedAt;
+                finding.source = finding.source || "Passive " + source;
+                const signature = [finding.type, finding.platform, finding.title, finding.value, finding.url].join("|");
+                if (localSeen.has(signature)) continue;
+                localSeen.add(signature);
                 const id = this.createFindingId(finding);
                 if (this.passiveFindings.has(id)) continue;
                 finding.id = id;
                 this.passiveFindings.set(id, finding);
-                await this.persistPassiveFinding(finding).catch(error =>
-                    console.warn("[DebugModeInspector] Finding persistence failed.", error)
-                );
+                await this.persistPassiveFinding(finding).catch(error => console.warn("[DebugModeInspector] Finding persistence failed.", error));
                 added++;
             }
             if (added) this.refreshPassiveResult();
             return added;
         }
 
+        collectCurrentPageContent() {
+            const chunks = [], seenRoots = new Set();
+            const add = value => { if (typeof value === "string" && value.trim()) chunks.push(value); };
+            const walk = root => {
+                if (!root || seenRoots.has(root)) return;
+                seenRoots.add(root);
+                try {
+                    if (root.documentElement) {
+                        add(root.documentElement.outerHTML);
+                        add(root.body?.innerText || root.body?.textContent || "");
+                    } else if (root.nodeType === 11) add(root.textContent || "");
+                    for (const element of root.querySelectorAll?.("*") || []) {
+                        if (element.shadowRoot) walk(element.shadowRoot);
+                        if (element.tagName === "IFRAME") {
+                            try { if (element.contentDocument?.documentElement) walk(element.contentDocument); } catch { }
+                        }
+                    }
+                } catch { }
+            };
+            walk(document);
+            return chunks.join("\n").slice(0, 1024 * 1024);
+        }
+
+        async inspectCurrentPageNow() {
+            const body = this.collectCurrentPageContent();
+            if (!body) return 0;
+            this.passiveStats.pages++;
+            let status = 0;
+            try { status = Number(performance.getEntriesByType?.("navigation")?.[0]?.responseStatus) || 0; } catch { }
+            return this.processObservedResponse({ body, url: location.href, status, method: "GET", contentType: document.contentType || "text/html" }, "CurrentPage");
+        }
+
+        async processSiteIntelligenceRecord(record, source = "SiteIntelligence") {
+            if (!record || typeof record !== "object") return 0;
+            const analysis = record.analysis && typeof record.analysis === "object" ? record.analysis : {};
+            const metadata = record.metadata && typeof record.metadata === "object" ? record.metadata : {};
+            const body = [record.content, record.body, record.text, record.responseBody, analysis.content, analysis.body, analysis.text, analysis.responseContent, metadata.content, metadata.body, metadata.text]
+                .find(value => typeof value === "string" && value.length) || "";
+            const headers = record.headers || metadata.headers || {};
+            return this.processObservedResponse({
+                body, url: record.url || location.href,
+                status: Number(record.httpStatus ?? record.status ?? metadata.httpStatus ?? metadata.status) || 0,
+                method: record.method || metadata.method || "GET", headers,
+                contentType: record.contentType || metadata.contentType || headers["content-type"] || null,
+                truncated: record.contentAvailable === false || metadata.truncated === true
+            }, source);
+        }
+
+        async observeSiteIntelligenceResources() {
+            try {
+                const resources = await Framework.SiteIntelligence.getAllResources();
+                for (const record of Array.isArray(resources) ? resources : []) await this.processSiteIntelligenceRecord(record, "SiteIntelligence snapshot");
+                this.passiveStats.siteIntelligenceResources = Array.isArray(resources) ? resources.length : 0;
+            } catch (error) {
+                Framework.Diagnostics?.log("warn", "DebugModeInspector", "site-intelligence-snapshot-failed", { message: error?.message });
+            }
+        }
+
         scheduleCurrentPageInspection() {
             if (this.pageInspectTimer) clearTimeout(this.pageInspectTimer);
             this.pageInspectTimer = setTimeout(() => {
                 this.pageInspectTimer = null;
-                const body = document.documentElement?.outerHTML || document.body?.innerText || "";
-                if (!body) return;
-                this.passiveStats.pages++;
-                this.processObservedResponse({
-                    body: body.slice(0, 1024 * 1024),
-                    url: location.href,
-                    status: Number(performance.getEntriesByType("navigation")[0]?.responseStatus) || 0,
-                    method: "GET"
-                }, "CurrentPage").catch(error =>
-                    console.warn("[DebugModeInspector] Current page analysis failed.", error)
-                );
-            }, 400);
+                this.inspectCurrentPageNow().catch(error => console.warn("[DebugModeInspector] Current page analysis failed.", error));
+            }, 250);
         }
 
         async startMonitoring() {
             if (this.monitoring) return true;
             this.monitoring = true;
-
+            this.lastObservedUrl = location.href;
             if (typeof MutationObserver !== "undefined" && document.documentElement) {
                 this.pageObserver = new MutationObserver(() => this.scheduleCurrentPageInspection());
                 this.pageObserver.observe(document.documentElement, {
-                    subtree: true, childList: true, characterData: true, attributes: false
+                    subtree: true, childList: true, characterData: true,
+                    attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden", "data-state"]
                 });
             }
             window.addEventListener("popstate", this.onPageNavigation);
             window.addEventListener("hashchange", this.onPageNavigation);
+            window.addEventListener("pageshow", this.onPageNavigation);
+            this.routeCheckTimer = setInterval(() => {
+                if (location.href !== this.lastObservedUrl) { this.lastObservedUrl = location.href; this.scheduleCurrentPageInspection(); }
+            }, 750);
             this.scheduleCurrentPageInspection();
 
-            const resourceScanner = Framework.ResourceScanner;
-            if (resourceScanner && typeof resourceScanner.on === "function") {
-                try {
-                    const unsubscribe = await resourceScanner.on("resource:content", event => {
-                        const data = event?.data || {};
-                        this.processObservedResponse({
-                            body: data.content || "",
-                            url: data.url || location.href,
-                            status: data.status || data.httpStatus || data.response?.status || 0,
-                            method: data.method || data.response?.method || "GET",
-                            headers: data.headers || data.response?.headers || {},
-                            contentType: data.contentType || null,
-                            truncated: data.truncated === true
-                        }, data.source || "ResourceScanner").catch(error =>
-                            console.warn("[DebugModeInspector] Resource response analysis failed.", error)
-                        );
-                    });
-                    if (typeof unsubscribe === "function") this.resourceUnsubscribe = unsubscribe;
-                } catch (error) {
-                    console.warn("[DebugModeInspector] ResourceScanner subscription failed; CurrentPage monitoring remains active.", error);
-                }
-            }
+            try {
+                const unsubscribe = await Framework.ResourceScanner.on("resource:content", event => {
+                    const data = event?.data || {};
+                    this.processObservedResponse({
+                        body: data.content || "", url: data.url || location.href,
+                        status: data.status ?? data.httpStatus ?? 0, method: data.method || "GET",
+                        headers: data.headers || {}, contentType: data.contentType || null, truncated: data.truncated === true
+                    }, data.source || "ResourceScanner").catch(error => console.warn("[DebugModeInspector] Resource response analysis failed.", error));
+                });
+                if (typeof unsubscribe === "function") this.resourceUnsubscribe = unsubscribe;
+            } catch (error) { console.warn("[DebugModeInspector] ResourceScanner subscription failed; CurrentPage monitoring remains active.", error); }
 
+            try {
+                const onRegistered = await Framework.SiteIntelligence.on("resource:registered", event => {
+                    this.processSiteIntelligenceRecord(event?.data?.record || event?.data, "SiteIntelligence registered").catch(error => console.warn("[DebugModeInspector] SiteIntelligence record analysis failed.", error));
+                });
+                if (typeof onRegistered === "function") this.siteIntelligenceUnsubscribes.push(onRegistered);
+                const onUpdated = await Framework.SiteIntelligence.on("resource:updated", event => {
+                    this.processSiteIntelligenceRecord(event?.data?.record || event?.data, "SiteIntelligence updated").catch(error => console.warn("[DebugModeInspector] SiteIntelligence update analysis failed.", error));
+                });
+                if (typeof onUpdated === "function") this.siteIntelligenceUnsubscribes.push(onUpdated);
+                await this.observeSiteIntelligenceResources();
+            } catch (error) { console.warn("[DebugModeInspector] SiteIntelligence subscription failed.", error); }
             this.refreshPassiveResult();
             return true;
         }
@@ -1174,6 +1220,7 @@
         async runDeepAnalysis() {
             this.deepAnalysisRunning = true;
             try {
+                await this.inspectCurrentPageNow();
                 await this.runInspection();
             } finally {
                 this.deepAnalysisRunning = false;
@@ -1803,10 +1850,16 @@
             this.pageObserver = null;
             window.removeEventListener("popstate", this.onPageNavigation);
             window.removeEventListener("hashchange", this.onPageNavigation);
+            window.removeEventListener("pageshow", this.onPageNavigation);
+            if (this.routeCheckTimer) clearInterval(this.routeCheckTimer);
+            this.routeCheckTimer = null;
             if (this.pageInspectTimer) clearTimeout(this.pageInspectTimer);
             this.pageInspectTimer = null;
             if (typeof this.resourceUnsubscribe === "function") this.resourceUnsubscribe();
             this.resourceUnsubscribe = null;
+            for (const unsubscribe of this.siteIntelligenceUnsubscribes.splice(0)) {
+                try { unsubscribe(); } catch { }
+            }
             if (
                 this.requestManagerInstance &&
                 typeof this.requestManagerInstance.destroy === "function"
