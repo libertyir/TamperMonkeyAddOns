@@ -12,6 +12,10 @@
         static keepAliveAfterScan = true;
         static passiveOnly = true;
         static showInMenu = false;
+        static scanPolicy = {
+            scope: "origin-root",
+            defaultTTL: "always"
+        };
 
         constructor(...args) {
             super(...args);
