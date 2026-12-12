@@ -54,13 +54,6 @@
             this.requestLogSequence = 0;
 
             this.listeners = new Map();
-            // Bounded replay buffer lets late-starting observers consume recent
-            // response bodies without depending on event timing or re-fetching.
-            this.contentHistory = [];
-            this.contentHistoryBytes = 0;
-            this.maxContentHistoryItems = 32;
-            this.maxContentHistoryBytes = 4 * 1024 * 1024;
-            this.maxContentHistoryItemBytes = 512 * 1024;
 
             this.onStateChange =
                 typeof options.onStateChange === "function"
@@ -77,19 +70,6 @@
             }
             if (!this.listeners.has(eventName)) this.listeners.set(eventName, new Set());
             this.listeners.get(eventName).add(callback);
-            if (eventName === "resource:content" && this.contentHistory.length) {
-                for (const previous of this.contentHistory) {
-                    try {
-                        callback({
-                            ...previous,
-                            replayed: true,
-                            data: { ...previous.data, replayed: true }
-                        });
-                    } catch (error) {
-                        console.error("[ResourceScanner] Replay listener failed:", eventName, error);
-                    }
-                }
-            }
             return () => this.off(eventName, callback);
         }
 
@@ -103,27 +83,6 @@
 
         emit(eventName, data = {}) {
             const event = { type: eventName, timestamp: new Date().toISOString(), data };
-            if (eventName === "resource:content" && typeof data.content === "string" && data.content.length) {
-                const content = data.content.slice(0, this.maxContentHistoryItemBytes);
-                const stored = {
-                    type: event.type,
-                    timestamp: event.timestamp,
-                    data: {
-                        ...data,
-                        content,
-                        truncated: data.truncated === true || content.length < data.content.length
-                    }
-                };
-                this.contentHistory.push(stored);
-                this.contentHistoryBytes += content.length;
-                while (
-                    this.contentHistory.length > this.maxContentHistoryItems ||
-                    this.contentHistoryBytes > this.maxContentHistoryBytes
-                ) {
-                    const removed = this.contentHistory.shift();
-                    this.contentHistoryBytes -= String(removed?.data?.content || "").length;
-                }
-            }
             for (const callback of [
                 ...(this.listeners.get(eventName) || []),
                 ...(this.listeners.get("*") || [])
