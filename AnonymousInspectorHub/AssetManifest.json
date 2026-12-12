@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.219",
+    "Version": "1.1.220",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -800,7 +800,7 @@
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ErrorSignatureAnalyzer",
                     "path": "Modules/DebugModeInspector/DebugModeInspector.ErrorSignatureAnalyzer.js",
-                    "version": "1.0.1",
+                    "version": "1.0.2",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
