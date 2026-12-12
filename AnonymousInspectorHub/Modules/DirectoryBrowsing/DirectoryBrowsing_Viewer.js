@@ -3,6 +3,7 @@
         static title = "Directory Browsing Viewer";
         static description = "Discover publicly accessible directory listings from page resources";
         static icon = "📂";
+        static resourceScope = "origin-root-directory";
         static scanPolicy = {
             scope: "directory",
             defaultTTL: "7d"
