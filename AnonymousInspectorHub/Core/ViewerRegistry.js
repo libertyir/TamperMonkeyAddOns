@@ -40,9 +40,27 @@
             return Boolean(this.get(id));
         }
         find(resource) {
-            if (!resource) return [];
+            if (!resource || typeof resource !== "object") return [];
             return this.getCandidates().filter(viewer => {
-                const providerId = viewer.ModuleClass.providerId;
+                const ModuleClass = viewer.ModuleClass;
+                const scope = ModuleClass.resourceScope || "provider";
+
+                // Site-wide dashboards are not actions for individual resources.
+                if (scope === "global") return false;
+
+                if (scope === "origin-root-directory") {
+                    if (resource.type !== "directory") return false;
+                    try {
+                        const url = new URL(resource.url || resource.path || "", location.href);
+                        if (url.origin !== location.origin || url.pathname !== "/") return false;
+                    } catch {
+                        return false;
+                    }
+                } else if (scope !== "provider") {
+                    return false;
+                }
+
+                const providerId = ModuleClass.providerId;
                 if (typeof providerId !== "string" || !providerId.trim()) return false;
                 const provider = this.moduleManager.getProvider(
                     providerId,
