@@ -1624,7 +1624,12 @@
                     const path=this.createElement("code","aih-report-path",candidate.path);
                     path.title=candidate.evidence||candidate.path;
                     item.appendChild(path);
-                    item.appendChild(this.createElement("div","aih-report-sub",(candidate.type||"Candidate")+" · "+Math.round((Number(candidate.confidence)||0)*100)+"% candidate confidence"));
+                    const candidateDetails = [
+                        candidate.type || "Candidate",
+                        candidate.line ? "line " + candidate.line : null,
+                        Math.round((Number(candidate.confidence)||0)*100) + "% confidence"
+                    ].filter(Boolean).join(" · ");
+                    item.appendChild(this.createElement("div","aih-report-sub",candidateDetails));
                 }
             } else {
                 const value=finding.location||finding.path||finding.value;
