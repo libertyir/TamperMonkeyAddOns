@@ -370,11 +370,14 @@
             if (!service || typeof service.requestRaw !== "function") {
                 throw new Error("ResourceScanner raw-request transport is unavailable.");
             }
-            const response = await service.requestRaw(url.href, {
+            const send = () => service.requestRaw(url.href, {
                 source: "DebugModeInspector.RequestManager",
                 method, headers, body: options.body, timeout,
                 maxResponseSize: this.maxResponseSize
             });
+            const response = typeof service.withActive === "function"
+                ? await service.withActive(send)
+                : await send();
             const body = typeof response.body === "string" ? response.body : "";
             const status = Number(response.status) || 0;
             const result = {
