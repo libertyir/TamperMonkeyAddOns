@@ -48,20 +48,173 @@
             };
         }
 
-        scanDirectory(url) {
-            return this.business.scanDirectory(url);
+        async discoverDSStoreDirectories(rawDirectoryUrl) {
+            const directory = new URL(
+                rawDirectoryUrl || location.origin + "/",
+                location.href
+            );
+            if (directory.origin !== location.origin) {
+                throw new Error("DS_Store discovery is restricted to the current origin.");
+            }
+            directory.search = "";
+            directory.hash = "";
+            if (!directory.pathname.endsWith("/")) {
+                directory.pathname += "/";
+            }
+
+            try {
+                const result = await Framework.Scanners.start(
+                    "DS_Store_Crawler",
+                    {
+                        force: true,
+                        mode: "discover",
+                        rootDirectoryUrl: directory.href,
+                        directoryUrl: directory.href
+                    },
+                    "DS_StoreModule"
+                );
+
+                if (result) {
+                    console.info(
+                        "[WebStructureInspector] DS_Store folder analysis completed:",
+                        {
+                            rootDirectory: directory.href,
+                            directoriesVisited: result.directoriesVisited,
+                            directoriesWithStore: result.directoriesWithStore,
+                            directoriesWithoutStore: result.directoriesWithoutStore,
+                            entriesFound: result.entriesFound,
+                            pathsAdded: result.pathsAdded,
+                            cancelled: result.cancelled
+                        }
+                    );
+                }
+                return result;
+            } catch (error) {
+                // DS_Store is independently configurable. A disabled module
+                // must not make normal WebStructure directory discovery fail.
+                console.info(
+                    "[WebStructureInspector] DS_Store discovery skipped:",
+                    error?.message || String(error)
+                );
+                return null;
+            }
         }
 
-        scanAllDirectories() {
-            return this.business.scanAllDirectories();
+        async scanDirectory(rawUrl) {
+            return business.executeOperation(
+                "directory",
+                async () => {
+                    await business.directoryScanner.scan(rawUrl);
+                    await this.discoverDSStoreDirectories(rawUrl);
+                }
+            );
         }
 
-        scanSensitive(url) {
-            return this.business.scanSensitive(url);
+        async scanAllDirectories() {
+            return business.executeOperation(
+                "directory-all",
+                async () => {
+                    const directories = new Set([location.origin + "/"]);
+
+                    // Scan every directory represented by the current tree.
+                    // Parent paths are included because TreeBuilder may infer
+                    // folders from discovered file and page paths.
+                    for (const record of business.store.getAll()) {
+                        if (!record || typeof record.path !== "string") continue;
+                        if (!record.path.startsWith("/")) continue;
+
+                        const segments = record.path.split("/").filter(Boolean);
+                        if (!segments.length) continue;
+
+                        const isDirectory = record.type === "directory";
+                        const parentCount = isDirectory
+                            ? segments.length
+                            : segments.length - 1;
+
+                        let path = "";
+                        for (let i = 0; i < parentCount; i++) {
+                            path += "/" + segments[i];
+                            directories.add(
+                                new URL(path + "/", location.origin).href
+                            );
+                        }
+
+                        if (isDirectory) {
+                            directories.add(
+                                new URL("/" + segments.join("/") + "/", location.origin).href
+                            );
+                        }
+                    }
+
+                    const targets = [...directories].sort((a, b) =>
+                        a.split("/").length - b.split("/").length ||
+                        a.localeCompare(b)
+                    );
+
+                    let scanned = 0;
+                    const failures = [];
+
+                    for (const directory of targets) {
+                        try {
+                            await business.directoryScanner.scan(directory);
+                            scanned++;
+                        } catch (error) {
+                            failures.push({
+                                directory,
+                                error: error?.message || String(error)
+                            });
+                            console.warn(
+                                "[WebStructureInspector] Directory scan skipped:",
+                                directory,
+                                error
+                            );
+                        }
+                    }
+
+                    const dsStore = await this.discoverDSStoreDirectories(
+                        location.origin + "/"
+                    );
+
+                    business.lastDirectoryScanSummary = {
+                        total: targets.length,
+                        scanned,
+                        failed: failures.length,
+                        failures,
+                        dsStore: dsStore ? {
+                            directoriesVisited: dsStore.directoriesVisited,
+                            directoriesWithStore: dsStore.directoriesWithStore,
+                            directoriesWithoutStore: dsStore.directoriesWithoutStore,
+                            entriesFound: dsStore.entriesFound,
+                            pathsAdded: dsStore.pathsAdded
+                        } : null
+                    };
+
+                    if (!scanned && failures.length) {
+                        throw new Error(
+                            "Directory scan failed for all " +
+                            failures.length + " discovered directories."
+                        );
+                    }
+                }
+            );
         }
 
-        runGrabber(url) {
-            return this.business.runGrabber(url);
+        async scanSensitive(rawUrl) {
+            return business.executeOperation(
+                "sensitive",
+                async () => {
+                    await business.sensitiveScanner.scan(rawUrl);
+                }
+            );
+        }
+
+        async runGrabber(startUrl = location.href) {
+            return business.executeOperation(
+                "grabber",
+                async () => {
+                    await business.grabber.run(startUrl);
+                }
+            );
         }
 
         async destroy() {
