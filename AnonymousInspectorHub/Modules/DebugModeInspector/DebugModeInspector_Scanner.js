@@ -1151,6 +1151,7 @@
                         platform: platform.id || platform.name || "Unknown",
                         title: platform.name || platform.id || "Platform identified",
                         value: platform.version || platform.name || platform.id || "Detected",
+                        version: platform.version || null,
                         confidence: platform.confidence || 0.8,
                         severity: "info",
                         url: normalized.url,
@@ -1278,7 +1279,13 @@
                     error: diagnosticResult?.metadata?.error || null
                 });
                 for (const finding of findings) {
-                    if (!["platform-identification", "framework-version-disclosure"].includes(finding.type) || !finding.platform) continue;
+                    if (![
+                        "platform-identification",
+                        "framework-version-disclosure",
+                        "server-version-disclosure",
+                        "dotnet-runtime-version-disclosure",
+                        "framework-version-fingerprint"
+                    ].includes(finding.type) || !finding.platform) continue;
                     const entry = platformMap.get(finding.platform) || { id: finding.platform, confidence: finding.confidence || 0.9, evidence: [] };
                     if (/version/i.test(finding.type) && finding.value) entry.version = finding.value;
                     entry.evidence.push({ type: finding.type, value: finding.value || finding.title });
