@@ -12,6 +12,7 @@
         constructor(...args) {
             super(...args);
             this.provider = null;
+            this.business = null;
             this.findings = [];
             this.results = [];
             this.detectedPlatforms = [];
@@ -63,6 +64,10 @@
 
         async init(context = {}) {
             this.provider = Framework.Providers?.get(DebugModeInspector_Viewer.providerId, "DebugModeInspector") || null;
+            this.business = globalThis.AnonymousInspectorDebugMode?.business || null;
+            if (!this.business || typeof this.business.execute !== "function") {
+                throw new Error("DebugModeInspector_Business is required by Viewer but is not initialized.");
+            }
             if (!this.provider || typeof this.provider.getResult !== "function") {
                 throw new Error("DebugModeInspector_Provider is unavailable.");
             }
@@ -76,7 +81,7 @@
         async executeCommand(action) {
             if (this.operationBusy) return false;
 
-            const business = globalThis.AnonymousInspectorDebugMode?.business;
+            const business = this.business;
             if (!business || typeof business.execute !== "function") {
                 this.operationStatus = "DebugMode Business is not initialized.";
                 const status = this.root?.querySelector("[data-debug-operation-status]");
