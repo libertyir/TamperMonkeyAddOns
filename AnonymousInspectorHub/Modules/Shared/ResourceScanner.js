@@ -105,6 +105,11 @@
                 url: normalizedUrl,
                 content,
                 contentType: metadata.contentType || null,
+                status: Number(metadata.status ?? metadata.httpStatus) || 0,
+                statusText: metadata.statusText || null,
+                method: String(metadata.method || "GET").toUpperCase(),
+                headers: metadata.headers && typeof metadata.headers === "object" ? { ...metadata.headers } : {},
+                contentLength: Number(metadata.contentLength) || content.length,
                 source: metadata.source || "ModuleResourceManager",
                 truncated: metadata.truncated === true
             });
@@ -118,6 +123,10 @@
             if (typeof result?.content === "string" && result.content.length > 0) {
                 this.publishContent(result.url, result.content, {
                     contentType: result.contentType || result.record?.contentType || null,
+                    status: result.httpStatus ?? result.record?.httpStatus ?? (typeof result.status === "number" ? result.status : 0),
+                    method: result.method || "GET",
+                    headers: result.headers || result.record?.headers || {},
+                    contentLength: result.record?.contentLength || result.content.length,
                     source: source || "ResourceScanner",
                     truncated: result.contentAvailable !== true
                 });
@@ -947,10 +956,11 @@
                 // Only explicit access-denied and missing-resource responses
                 // are terminal at the core layer. All other outcomes continue
                 // to GET so the requesting module can validate the body.
-                if ((status === 403 || status === 404) && !options.allowErrorContent) {
+                if ((status === 403 || status === 404) && !options.allowErrorContent && !options.needContent) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
+                // Content observers need the actual 403/404 response body.
                 return this.processGet(url, options);
 
             } finally {
@@ -1194,7 +1204,7 @@
                     const read = method === "HEAD"
                         ? { content: "", truncated: false }
                         : await this.readLimited(response, limit);
-                    return {
+                    const result = {
                         url: response.url || normalizedUrl,
                         finalUrl: response.url || normalizedUrl,
                         method,
@@ -1207,6 +1217,18 @@
                         ok: response.status >= 200 && response.status < 300,
                         redirected: response.status >= 300 && response.status < 400
                     };
+                    if (read.content) {
+                        this.publishContent(result.url, read.content, {
+                            status: result.status,
+                            method,
+                            headers: result.headers,
+                            contentType: result.headers["content-type"] || null,
+                            contentLength: result.size,
+                            source: options.source || "ResourceScanner.requestRaw",
+                            truncated: result.truncated
+                        });
+                    }
+                    return result;
                 } finally {
                     this.releaseResponse(response);
                 }
