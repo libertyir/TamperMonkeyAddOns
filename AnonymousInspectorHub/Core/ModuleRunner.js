@@ -521,7 +521,7 @@
 
                     if (
                         !ScannerClass ||
-                        typeof ScannerClass.prototype?.scan !== "function"
+                        (ScannerClass.passiveOnly !== true && typeof ScannerClass.prototype?.scan !== "function")
                     ) {
                         continue;
                     }
