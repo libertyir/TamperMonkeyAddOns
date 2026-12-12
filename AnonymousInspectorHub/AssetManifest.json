@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.261",
+  "Version": "1.1.262",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -156,7 +156,7 @@
         {
           "id": "Core_ViewerRegistry",
           "path": "Core/ViewerRegistry.js",
-          "version": "1.0.3",
+          "version": "1.0.4",
           "type": "javascript",
           "required": true
         },
@@ -593,7 +593,7 @@
         {
           "id": "Modules_AdminPanelModule_AdminPanel_Viewer",
           "path": "Modules/AdminPanel/AdminPanel_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "AdminPanelModule",
@@ -623,7 +623,7 @@
         {
           "id": "Modules_ApachiServerStatusModule_ApachiServerStatus_Viewer",
           "path": "Modules/ApachiServerStatus/ApachiServerStatus_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "ApachiServerStatusModule",
@@ -693,7 +693,7 @@
         {
           "id": "Modules_CommonTestFilesModule_CommonTestFiles_Viewer",
           "path": "Modules/CommonTestFiles/CommonTestFiles_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "CommonTestFilesModule",
@@ -988,7 +988,7 @@
         {
           "id": "Modules_DirectoryBrowsingModule_DirectoryBrowsing_Viewer",
           "path": "Modules/DirectoryBrowsing/DirectoryBrowsing_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "DirectoryBrowsingModule",
@@ -1018,7 +1018,7 @@
         {
           "id": "Modules_EnvFileModule_EnvFile_Viewer",
           "path": "Modules/EnvFile/EnvFile_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "EnvFileModule",
@@ -1428,7 +1428,7 @@
         {
           "id": "Modules_ServerInfoModule_ServerInfo_Viewer",
           "path": "Modules/ServerInfo/ServerInfo_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "ServerInfoModule",
@@ -1474,7 +1474,7 @@
         {
           "id": "Modules_StatusModule_Status_Viewer",
           "path": "Modules/Status/Status_Viewer.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "StatusModule",
