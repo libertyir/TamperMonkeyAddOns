@@ -4,6 +4,7 @@
         static description = "Discover administrative interfaces on the current domain";
         static icon = "🔐";
 
+        static resourceScope = "origin-root-directory";
         static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
