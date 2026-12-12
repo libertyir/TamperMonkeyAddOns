@@ -13,17 +13,18 @@
         constructor(...args) {
             super(...args);
             this.running = false;
-            this.onCommand = event => this.handleCommand(event?.detail || {});
+            this.onCommand = null;
         }
 
         async init() {
-            window.addEventListener("aih:debugmode:command", this.onCommand);
+            const namespace = globalThis.AnonymousInspectorDebugMode = globalThis.AnonymousInspectorDebugMode || {};
+            namespace.business = this;
             this.available = true;
             return true;
         }
 
-        async handleCommand(command) {
-            const action = String(command.action || "");
+        async execute(action) {
+            action = String(action || "");
             if (this.running || !["deep-analyze", "clear-data"].includes(action)) return false;
 
             const analyzer = globalThis.AnonymousInspectorDebugMode?.analyzer;
@@ -61,7 +62,9 @@
         }
 
         destroy() {
-            window.removeEventListener("aih:debugmode:command", this.onCommand);
+            if (globalThis.AnonymousInspectorDebugMode?.business === this) {
+                delete globalThis.AnonymousInspectorDebugMode.business;
+            }
         }
     }
 
