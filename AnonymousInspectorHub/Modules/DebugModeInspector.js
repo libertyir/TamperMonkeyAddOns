@@ -662,7 +662,7 @@
 
             this.scannedAt = new Date().toISOString();
 
-            this.results = this.results.filter(result => result?.platform === "Passive Monitoring");
+            this.results = this.results.filter(result => ["Passive Monitoring", "Saved Findings"].includes(result?.platform));
 
             this.detectedPlatforms = [...(this.detectedPlatforms || [])];
 
@@ -895,6 +895,8 @@
             // 15. Analyze evidence
             // ----------------------------------------------
 
+            await this.persistAnalysisFindings(this.results);
+
             const analysis =
                 await this.evidenceAnalyzer.analyze({
                     results: this.results,
@@ -1018,8 +1020,10 @@
                 this.passiveFindings.clear();
                 for (const row of rows || []) {
                     if (row?.ModuleId !== DebugModeInspector.id || row?.Site !== location.hostname) continue;
-                    const finding = row.Payload && typeof row.Payload === "object" ? row.Payload : null;
-                    if (finding?.id) this.passiveFindings.set(finding.id, finding);
+                    const finding = row.Payload && typeof row.Payload === "object" ? { ...row.Payload } : null;
+                    if (!finding) continue;
+                    finding.id = finding.id || row.Id || row.Key || this.createFindingId(finding);
+                    this.passiveFindings.set(finding.id, finding);
                 }
                 this.refreshPassiveResult();
             } catch (error) {
@@ -1031,10 +1035,10 @@
             const findings = [...this.passiveFindings.values()];
             const index = this.results.findIndex(item => item.platform === "Passive Monitoring");
             const result = {
-                platform: "Passive Monitoring",
-                status: "Monitoring",
+                platform: "Saved Findings",
+                status: "Saved",
                 findings,
-                metadata: { ...this.passiveStats, monitoring: this.monitoring, passive: true }
+                metadata: { ...this.passiveStats, monitoring: this.monitoring, passive: true, historical: true }
             };
             if (index >= 0) this.results[index] = result;
             else this.results.unshift(result);
@@ -1047,7 +1051,8 @@
 
         async persistPassiveFinding(finding) {
             if (!Framework.Data?.Findings?.save) return;
-            const id = this.createFindingId(finding);
+            const id = finding.id || this.createFindingId(finding);
+            finding.id = id;
             const record = {
                 Id: id,
                 Site: location.hostname,
@@ -1059,6 +1064,51 @@
             };
             this.persistQueue = this.persistQueue.catch(() => {}).then(() => Framework.Data.Findings.save(record, id));
             await this.persistQueue;
+        }
+
+        async persistAnalysisFindings(results = this.results) {
+            const pending = [];
+            for (const result of results || []) {
+                for (const item of Array.isArray(result?.findings) ? result.findings : []) {
+                    if (!item || typeof item !== "object") continue;
+                    const finding = { ...item, analysisStage: item.analysisStage || result.platform || "DebugMode" };
+                    const id = finding.id || this.createFindingId(finding);
+                    finding.id = id;
+                    if (this.passiveFindings.has(id)) continue;
+                    this.passiveFindings.set(id, finding);
+                    pending.push(this.persistPassiveFinding(finding));
+                }
+            }
+            if (pending.length) {
+                await Promise.all(pending);
+                this.refreshPassiveResult();
+            }
+            return pending.length;
+        }
+
+        async clearSavedData() {
+            await this.persistQueue.catch(() => {});
+            if (Framework.Data?.Findings?.getAll && Framework.Data?.Findings?.delete) {
+                const rows = await Framework.Data.Findings.getAll();
+                for (const row of rows || []) {
+                    if (row?.ModuleId !== DebugModeInspector.id || row?.Site !== location.hostname) continue;
+                    const key = row.Id || row.Key;
+                    if (key !== undefined && key !== null) await Framework.Data.Findings.delete(key);
+                }
+            }
+            this.passiveFindings.clear();
+            this.results = [];
+            this.detectedPlatforms = [];
+            this.report = null;
+            this.vulnerabilityReport = null;
+            this.scannedAt = null;
+            this.scanDuration = 0;
+            this.error = null;
+            this.dependencyErrors = [];
+            this.passiveStats = { responses: 0, pages: 0, findings: 0, lastObservedAt: null };
+            this.refreshPassiveResult();
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "saved-data-cleared", { site: location.hostname });
+            return true;
         }
 
         mergeObservedPlatforms(detections, fingerprintResult, response) {
@@ -1274,7 +1324,8 @@
             this.scannedAt = new Date().toISOString();
             this.dependencyErrors = [];
             this.vulnerabilityReport = null;
-            this.report = null;
+            // Keep the previous report/results visible while this run adds new evidence.
+            this.report = this.report || {};
             try {
                 await this.inspectCurrentPageNow();
                 await this.loadSharedDependencies();
@@ -1312,7 +1363,7 @@
                     platformMap.set("DotNet", dotnet);
                 }
                 this.detectedPlatforms = [...platformMap.values()];
-                this.results = this.results.filter(result => result?.platform === "Passive Monitoring");
+                this.results = this.results.filter(result => ["Passive Monitoring", "Saved Findings"].includes(result?.platform));
                 this.results.push({
                     platform: "Platform and Framework Identification", status: "Completed",
                     findings: Array.isArray(fingerprintResult.findings) ? fingerprintResult.findings : [],
@@ -1343,6 +1394,7 @@
                 }
                 this.detectedPlatforms = [...platformMap.values()];
 
+                await this.persistAnalysisFindings(this.results);
                 const analysis = await this.evidenceAnalyzer.analyze({
                     results: this.results, detectedPlatforms: this.detectedPlatforms, context
                 });
@@ -1663,6 +1715,16 @@
             });
             deepButton.disabled = this.deepAnalysisRunning;
             root.appendChild(deepButton);
+            root.appendChild(this.createButton("🗑 Clear Debug Data", async () => {
+                if (!window.confirm("Clear all saved DebugMode findings and analysis results for this site? This cannot be undone.")) return;
+                try {
+                    await this.clearSavedData();
+                    root.replaceWith(this.render());
+                } catch (error) {
+                    this.error = "Unable to clear DebugMode data: " + (error?.message || String(error));
+                    root.replaceWith(this.render());
+                }
+            }));
             root.appendChild(this.createButton("📄 Copy full report",()=>Framework.copy(JSON.stringify(this.getResult(),null,2))));
             return root;
         }
