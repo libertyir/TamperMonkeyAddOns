@@ -6,7 +6,7 @@
         static title = "Web Structure Inspector";
         static description = "View observed website resources and explicitly run directory, sensitive-search, or Grabber operations.";
         static icon = "📁";
-        static providerId = "WebStructureInspector_Provider";
+        static providerId = "WebStructureInspector_Provider";static resourceScope="origin-root-directory";
         static alwaysVisible = true;
         static showInMenu = true;
 
