@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.257",
+  "Version": "1.1.258",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -1614,7 +1614,7 @@
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager",
           "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
-          "version": "1.0.3",
+          "version": "1.0.4",
           "type": "javascript",
           "required": false,
           "role": "component",
