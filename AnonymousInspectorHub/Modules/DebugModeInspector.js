@@ -460,7 +460,7 @@
                 maxResponseSize:
                     DebugModeInspector.maxResponseSize,
 
-                allowedMethods: ["GET", "HEAD", "OPTIONS"]
+                allowedMethods: ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
             });
         }
 
@@ -1219,14 +1219,92 @@
 
         async runDeepAnalysis() {
             this.deepAnalysisRunning = true;
+            this.scanStartedAt = Date.now();
+            this.scannedAt = new Date().toISOString();
+            this.dependencyErrors = [];
+            this.vulnerabilityReport = null;
+            this.report = null;
             try {
+                // Refresh the current DOM observation, but do not invoke the
+                // platform sweep, extension prober, resource crawler, or CVE lookup.
                 await this.inspectCurrentPageNow();
-                await this.runInspection();
+                await this.loadSharedDependencies();
+                this.requestManagerInstance?.destroy?.();
+                this.requestManagerInstance = this.createRequestManager();
+
+                if (!this.diagnosticsScanner) {
+                    throw new Error("Controlled DiagnosticsScanner is unavailable.");
+                }
+
+                this.diagnosticsScanner.maxProbes = 30;
+                this.diagnosticsScanner.randomPathCount = 2;
+                const context = {
+                    origin: location.origin,
+                    hostname: location.hostname,
+                    pathname: location.pathname,
+                    url: location.href,
+                    pageContent: this.collectCurrentPageContent()
+                };
+                const diagnosticResult = await this.diagnosticsScanner.run({
+                    ...context,
+                    requestManager: this.requestManagerInstance
+                });
+
+                const findings = Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [];
+                this.results = this.results.filter(result => result?.platform === "Passive Monitoring");
+                this.results.push({
+                    platform: "Controlled Error Diagnostics",
+                    status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
+                    findings,
+                    metadata: diagnosticResult?.metadata || {},
+                    error: diagnosticResult?.metadata?.error || null
+                });
+
+                const platformMap = new Map();
+                for (const finding of findings) {
+                    if (!["platform-identification", "framework-version-disclosure"].includes(finding.type)) continue;
+                    if (!finding.platform) continue;
+                    const entry = platformMap.get(finding.platform) || { id: finding.platform, confidence: finding.confidence || 0.9, evidence: [] };
+                    entry.evidence.push({ type: finding.type, value: finding.value || finding.title });
+                    platformMap.set(finding.platform, entry);
+                }
+                this.detectedPlatforms = [...platformMap.values()];
+
+                const analysis = await this.evidenceAnalyzer.analyze({
+                    results: this.results,
+                    detectedPlatforms: this.detectedPlatforms,
+                    context
+                });
+                this.report = await this.reportBuilder.build({
+                    ...analysis,
+                    context,
+                    scannedAt: this.scannedAt,
+                    duration: Date.now() - this.scanStartedAt,
+                    detectionMode: "controlled-error-stimulation",
+                    detectedPlatforms: this.detectedPlatforms,
+                    selectedPlatforms: [],
+                    results: this.results,
+                    dependencyErrors: this.dependencyErrors,
+                    vulnerabilityReport: null
+                });
+                this.report = this.report && typeof this.report === "object" ? this.report : {};
+                this.report.detectionMode = "controlled-error-stimulation";
+                this.report.selectedPlatforms = [];
+                this.report.requestStatistics = this.requestManagerInstance?.getStatistics?.() || null;
+                this.report.dependencyErrors = this.dependencyErrors.slice();
+                this.scanDuration = Date.now() - this.scanStartedAt;
+                this.initialized = true;
+                this.available = true;
+                this.error = null;
+                return this.report;
+            } catch (error) {
+                this.error = error?.message || String(error);
+                this.dependencyErrors.push({ platform: "Controlled Error Diagnostics", message: this.error });
+                throw error;
             } finally {
                 this.deepAnalysisRunning = false;
                 this.refreshPassiveResult();
             }
-            return this.report;
         }
 
         // ==================================================
