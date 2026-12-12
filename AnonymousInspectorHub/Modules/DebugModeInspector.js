@@ -662,7 +662,7 @@
 
             this.scannedAt = new Date().toISOString();
 
-            this.results = this.results.filter(result => ["Passive Monitoring", "Saved Findings"].includes(result?.platform));
+            // Preserve prior analysis stages; new results are appended and deduplicated in the report.
 
             this.detectedPlatforms = [...(this.detectedPlatforms || [])];
 
@@ -1383,7 +1383,7 @@
                     platformMap.set("DotNet", dotnet);
                 }
                 this.detectedPlatforms = [...platformMap.values()];
-                this.results = this.results.filter(result => ["Passive Monitoring", "Saved Findings"].includes(result?.platform));
+                // Preserve prior analysis stages; new results are appended and deduplicated in the report.
                 this.results.push({
                     platform: "Platform and Framework Identification", status: "Completed",
                     findings: Array.isArray(fingerprintResult.findings) ? fingerprintResult.findings : [],
