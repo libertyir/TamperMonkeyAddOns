@@ -15,6 +15,9 @@
             "Detect exposed debugging interfaces, development error pages and known platform vulnerabilities.";
 
         static icon = "🔍";
+        static autoInitialize = true;
+        static initializeOnStartup = true;
+        static keepAliveAfterScan = true;
 
         static scanPolicy = {
             scope: "origin-root",
@@ -126,6 +129,16 @@
             this.scanDuration = 0;
 
             this.initialized = false;
+
+            this.responseContentAnalyzer = null;
+            this.monitoring = false;
+            this.resourceUnsubscribe = null;
+            this.pageObserver = null;
+            this.pageInspectTimer = null;
+            this.persistQueue = Promise.resolve();
+            this.passiveFindings = new Map();
+            this.passiveStats = { responses: 0, pages: 0, findings: 0, lastObservedAt: null };
+            this.onPageNavigation = () => this.scheduleCurrentPageInspection();
         }
 
         // ==================================================
@@ -304,6 +317,14 @@
 
             this.vulnerabilityLookup = null;
             this.diagnosticsScanner = null;
+            try {
+                await this.loadScript("Modules_File_Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer");
+                if (typeof namespace.ResponseContentAnalyzer === "function") {
+                    this.responseContentAnalyzer = new namespace.ResponseContentAnalyzer({ maxBodyLength: 1024 * 1024, maxCandidates: 100 });
+                }
+            } catch (error) {
+                this.dependencyErrors.push({ platform: "Response Content Analyzer", message: error.message });
+            }
             try {
                 await this.loadScript("Modules_File_Modules_DebugModeInspector_DebugModeInspector_Diagnostics");
                 if (typeof namespace.DiagnosticsScanner === "function") {
@@ -635,9 +656,9 @@
 
             this.scannedAt = new Date().toISOString();
 
-            this.results = [];
+            this.results = this.results.filter(result => result?.platform === "Passive Monitoring");
 
-            this.detectedPlatforms = [];
+            this.detectedPlatforms = [...(this.detectedPlatforms || [])];
 
             this.dependencyErrors = [];
 
@@ -937,10 +958,17 @@
 
         async init() {
             try {
-                await this.runInspection();
+                await this.loadSharedDependencies();
+                await this.restorePassiveFindings();
+                await this.startMonitoring();
 
+                this.initialized = true;
                 this.available = true;
-
+                this.error = null;
+                Framework.Diagnostics?.log("info", "DebugModeInspector", "passive-monitoring-started", {
+                    origin: location.origin,
+                    resourceChannel: Boolean(this.resourceUnsubscribe)
+                });
                 return true;
 
             } catch (error) {
@@ -955,6 +983,204 @@
 
                 throw error;
             }
+        }
+
+        // ==================================================
+        // PASSIVE MONITORING
+        // ==================================================
+
+        createFindingId(finding) {
+            const raw = [location.origin, finding.url || location.href, finding.type, finding.title, finding.value].join("|");
+            let hash = 2166136261;
+            for (let i = 0; i < raw.length; i++) {
+                hash ^= raw.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return "debug-" + (hash >>> 0).toString(16);
+        }
+
+        async restorePassiveFindings() {
+            if (!Framework.Data?.Findings?.getAll) return;
+            try {
+                const rows = await Framework.Data.Findings.getAll();
+                this.passiveFindings.clear();
+                for (const row of rows || []) {
+                    if (row?.ModuleId !== DebugModeInspector.id || row?.Site !== location.hostname) continue;
+                    const finding = row.Payload && typeof row.Payload === "object" ? row.Payload : null;
+                    if (finding?.id) this.passiveFindings.set(finding.id, finding);
+                }
+                this.refreshPassiveResult();
+            } catch (error) {
+                console.warn("[DebugModeInspector] Passive findings restore failed.", error);
+            }
+        }
+
+        refreshPassiveResult() {
+            const findings = [...this.passiveFindings.values()];
+            const index = this.results.findIndex(item => item.platform === "Passive Monitoring");
+            const result = {
+                platform: "Passive Monitoring",
+                status: "Monitoring",
+                findings,
+                metadata: { ...this.passiveStats, monitoring: this.monitoring, passive: true }
+            };
+            if (index >= 0) this.results[index] = result;
+            else this.results.unshift(result);
+            this.passiveStats.findings = findings.length;
+            this.report = this.report || {};
+            this.report.passiveMonitoring = { ...this.passiveStats, monitoring: this.monitoring };
+            window.dispatchEvent(new CustomEvent("aih:debug-findings-change", { detail: { count: findings.length } }));
+            window.dispatchEvent(new CustomEvent("aih:menu-refresh"));
+        }
+
+        async persistPassiveFinding(finding) {
+            if (!Framework.Data?.Findings?.save) return;
+            const id = this.createFindingId(finding);
+            const record = {
+                Id: id,
+                Site: location.hostname,
+                ModuleId: DebugModeInspector.id,
+                Url: finding.url || location.href,
+                Type: finding.type || "debug-observation",
+                FoundAt: finding.observedAt || new Date().toISOString(),
+                Payload: finding
+            };
+            this.persistQueue = this.persistQueue.catch(() => {}).then(() => Framework.Data.Findings.save(record, id));
+            await this.persistQueue;
+        }
+
+        async processObservedResponse(response, source = "ResourceScanner") {
+            const body = typeof response?.body === "string" ? response.body :
+                typeof response?.content === "string" ? response.content : "";
+            if (!body) return 0;
+            const normalized = {
+                ...response,
+                body,
+                url: response.url || location.href,
+                status: Number(response.status || response.httpStatus || 0),
+                method: response.method || "GET"
+            };
+            this.passiveStats.responses++;
+            this.passiveStats.lastObservedAt = new Date().toISOString();
+
+            const candidates = [];
+            if (this.errorSignatureAnalyzer?.analyze) {
+                candidates.push(...this.errorSignatureAnalyzer.analyze(normalized, {
+                    source: "Passive " + source,
+                    url: normalized.url
+                }));
+            }
+            if (this.responseContentAnalyzer?.analyze) {
+                candidates.push(...this.responseContentAnalyzer.analyze(normalized, {
+                    source: "Passive " + source,
+                    url: normalized.url
+                }));
+            }
+
+            const server = normalized.headers?.server || normalized.headers?.Server;
+            if (server) {
+                candidates.push({
+                    id: "server-header-" + String(server).slice(0, 80),
+                    platform: "Web Server",
+                    type: "server-identification",
+                    classification: "fingerprint",
+                    confidence: 0.9,
+                    severity: "info",
+                    title: "Web server identified from response headers",
+                    value: String(server).slice(0, 200),
+                    url: normalized.url,
+                    httpStatus: normalized.status,
+                    source: "Passive " + source
+                });
+            }
+
+            let added = 0;
+            for (const finding of candidates) {
+                finding.url = finding.url || normalized.url;
+                finding.method = finding.method || normalized.method;
+                finding.httpStatus = finding.httpStatus || normalized.status || null;
+                finding.observedAt = finding.observedAt || this.passiveStats.lastObservedAt;
+                const id = this.createFindingId(finding);
+                if (this.passiveFindings.has(id)) continue;
+                finding.id = id;
+                this.passiveFindings.set(id, finding);
+                await this.persistPassiveFinding(finding).catch(error =>
+                    console.warn("[DebugModeInspector] Finding persistence failed.", error)
+                );
+                added++;
+            }
+            if (added) this.refreshPassiveResult();
+            return added;
+        }
+
+        scheduleCurrentPageInspection() {
+            if (this.pageInspectTimer) clearTimeout(this.pageInspectTimer);
+            this.pageInspectTimer = setTimeout(() => {
+                this.pageInspectTimer = null;
+                const body = document.documentElement?.outerHTML || document.body?.innerText || "";
+                if (!body) return;
+                this.passiveStats.pages++;
+                this.processObservedResponse({
+                    body: body.slice(0, 1024 * 1024),
+                    url: location.href,
+                    status: 0,
+                    method: "DOCUMENT"
+                }, "CurrentPage").catch(error =>
+                    console.warn("[DebugModeInspector] Current page analysis failed.", error)
+                );
+            }, 400);
+        }
+
+        async startMonitoring() {
+            if (this.monitoring) return true;
+            this.monitoring = true;
+
+            if (typeof MutationObserver !== "undefined" && document.documentElement) {
+                this.pageObserver = new MutationObserver(() => this.scheduleCurrentPageInspection());
+                this.pageObserver.observe(document.documentElement, {
+                    subtree: true, childList: true, characterData: true, attributes: false
+                });
+            }
+            window.addEventListener("popstate", this.onPageNavigation);
+            window.addEventListener("hashchange", this.onPageNavigation);
+            this.scheduleCurrentPageInspection();
+
+            const resourceScanner = Framework.ResourceScanner;
+            if (resourceScanner && typeof resourceScanner.on === "function") {
+                try {
+                    const unsubscribe = await resourceScanner.on("resource:content", event => {
+                        const data = event?.data || {};
+                        this.processObservedResponse({
+                            body: data.content || "",
+                            url: data.url || location.href,
+                            status: data.status || data.httpStatus || data.response?.status || 0,
+                            method: data.method || data.response?.method || "GET",
+                            headers: data.headers || data.response?.headers || {},
+                            contentType: data.contentType || null,
+                            truncated: data.truncated === true
+                        }, data.source || "ResourceScanner").catch(error =>
+                            console.warn("[DebugModeInspector] Resource response analysis failed.", error)
+                        );
+                    });
+                    if (typeof unsubscribe === "function") this.resourceUnsubscribe = unsubscribe;
+                } catch (error) {
+                    console.warn("[DebugModeInspector] ResourceScanner subscription failed; CurrentPage monitoring remains active.", error);
+                }
+            }
+
+            this.refreshPassiveResult();
+            return true;
+        }
+
+        async runDeepAnalysis() {
+            this.deepAnalysisRunning = true;
+            try {
+                await this.runInspection();
+            } finally {
+                this.deepAnalysisRunning = false;
+                this.refreshPassiveResult();
+            }
+            return this.report;
         }
 
         // ==================================================
@@ -1244,6 +1470,20 @@
             if(this.dependencyErrors.length||this.error) {
                 root.appendChild(this.createElement("div","aih-report-error",[this.error,...this.dependencyErrors.map(x=>x.platform+": "+x.message)].filter(Boolean).join(" | ")));
             }
+            const deepButton = this.createButton(this.deepAnalysisRunning ? "⏳ Deep Analyze running..." : "🔬 Deep Analyze", async () => {
+                if (this.deepAnalysisRunning) return;
+                deepButton.disabled = true;
+                deepButton.textContent = "⏳ Deep Analyze running...";
+                try {
+                    await this.runDeepAnalysis();
+                } catch (error) {
+                    this.error = error?.message || String(error);
+                }
+                const replacement = this.render();
+                root.replaceWith(replacement);
+            });
+            deepButton.disabled = this.deepAnalysisRunning;
+            root.appendChild(deepButton);
             root.appendChild(this.createButton("📄 Copy full report",()=>Framework.copy(JSON.stringify(this.getResult(),null,2))));
             return root;
         }
@@ -1559,6 +1799,15 @@
         // ==================================================
 
         destroy() {
+            this.monitoring = false;
+            if (this.pageObserver) this.pageObserver.disconnect();
+            this.pageObserver = null;
+            window.removeEventListener("popstate", this.onPageNavigation);
+            window.removeEventListener("hashchange", this.onPageNavigation);
+            if (this.pageInspectTimer) clearTimeout(this.pageInspectTimer);
+            this.pageInspectTimer = null;
+            if (typeof this.resourceUnsubscribe === "function") this.resourceUnsubscribe();
+            this.resourceUnsubscribe = null;
             if (
                 this.requestManagerInstance &&
                 typeof this.requestManagerInstance.destroy === "function"
