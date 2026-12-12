@@ -1463,7 +1463,7 @@
             });
 
             for (const instance of manager.getActiveInstances()) {
-                if (instance?.constructor?.id === "WebStructureInspector") {
+                if (instance?.constructor?.id === "WebStructureInspector_Business") {
                     if (typeof instance.resetForRefresh === "function") {
                         await instance.resetForRefresh();
                     } else if (instance.store) {

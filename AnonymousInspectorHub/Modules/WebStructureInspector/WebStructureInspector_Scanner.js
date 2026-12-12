@@ -1,148 +1,80 @@
 (function (Framework) {
     "use strict";
 
-    class WebStructureInspectorScanner extends Framework.BaseModule {
+    class WebStructureInspector_Scanner extends Framework.BaseModule {
         static id = "WebStructureInspector_Scanner";
+        static title = "Web Structure Scanner";
+        static description = "Executes explicit operations requested by the Web Structure form.";
+        static icon = "🔎";
         static autoInitialize = true;
         static initializeOnStartup = true;
         static alwaysInitialize = true;
-        static showInMenu = false;
         static keepAliveAfterScan = true;
         static passiveOnly = true;
+        static showInMenu = false;
 
-        static scanPolicy = {
-            scope: "origin-root",
-            defaultTTL: "7d"
-        };
-
-        // Manifest asset IDs are the only dependency identifiers.
-        static dependencies = [
-            "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceStore",
-            "Modules_WebStructureInspectorModule_WebStructureInspector.ResourceAnalyzer",
-            "Modules_WebStructureInspectorModule_WebStructureInspector.Collector",
-            "Modules_WebStructureInspectorModule_WebStructureInspector.DirectoryScanner",
-            "Modules_WebStructureInspectorModule_WebStructureInspector.SensitiveScanner"
-        ];
-
-        constructor() {
-            super();
-
-            this.cancelled = false;
-            this.module = null;
-            this.directoryScanner = null;
-            this.sensitiveScanner = null;
-            this.collector = null;
+        constructor(...args) {
+            super(...args);
+            this.business = null;
         }
 
-        async loadDependencies() {
+        async init() {
             const namespace = globalThis.AnonymousInspectorWebStructure;
+            const business = namespace?.business;
 
-            for (const assetId of WebStructureInspectorScanner.dependencies) {
-                const current = globalThis.AnonymousInspectorWebStructure;
-
-                if (
-                    current &&
-                    current.ResourceStore &&
-                    current.ResourceAnalyzer &&
-                    current.Collector &&
-                    current.DirectoryScanner &&
-                    current.SensitiveScanner
-                ) {
-                    break;
-                }
-
-                const source = Framework.getAssetTextById(assetId);
-
-                if (typeof source !== "string" || !source.trim()) {
-                    throw new Error(
-                        "Unable to load Web Structure dependency asset: " + assetId
-                    );
-                }
-
-                new Function(
-                    "Framework",
-                    source + "\n//# sourceURL=asset://" + assetId
-                )(Framework);
+            if (!business?.available) {
+                throw new Error("Web Structure Business is unavailable.");
             }
 
-            const ns = globalThis.AnonymousInspectorWebStructure ||
-                namespace;
-
-            const required = [
-                "ResourceStore",
-                "ResourceAnalyzer",
-                "Collector",
-                "DirectoryScanner",
-                "SensitiveScanner"
-            ];
-
-            for (const name of required) {
-                if (typeof ns?.[name] !== "function") {
-                    throw new Error(
-                        "Web Structure component is unavailable: " + name
-                    );
-                }
-            }
-
-            return ns;
+            this.business = business;
+            business.scanner = this;
+            namespace.scanner = this;
+            this.available = true;
+            return true;
         }
 
-        async loadSettings() {
-            const defaults = {
-                sensitiveScope: "both",
-                grabberScope: "same-origin",
-                sensitiveDetection: "both"
-            };
-
-            const saved = await Framework.Storage.getMetadata(
-                "web-structure-settings:" + location.origin
-            );
-
-            return {
-                ...defaults,
-                ...(saved && typeof saved === "object" ? saved : {})
-            };
-        }
-
-        // WebStructure is a passive observer during the global Start lifecycle.
-        // Directory Browsing, Sensitive Search and Grabber are invoked only
-        // by their dedicated controls in the WebStructure form.
-        // Keep this scanner component passive so a generic scan request can
-        // never trigger those operations implicitly.
+        // The global Start lifecycle must never perform WebStructure scans.
+        // Real work is exposed only through the explicit form commands below.
         async scan() {
             return {
                 passive: true,
                 skipped: true,
-                reason: "WebStructure operations require an explicit form action.",
-                origin: location.origin,
-                capturedAt: new Date().toISOString()
+                reason: "Use the dedicated Web Structure form actions.",
+                origin: location.origin
             };
         }
 
-        async stop() {
-            this.cancelled = true;
+        scanDirectory(url) {
+            return this.business.scanDirectory(url);
+        }
 
-            if (this.directoryScanner) {
-                this.directoryScanner.stop();
-            }
+        scanAllDirectories() {
+            return this.business.scanAllDirectories();
+        }
 
-            if (this.collector) {
-                this.collector.stop();
-            }
+        scanSensitive(url) {
+            return this.business.scanSensitive(url);
+        }
+
+        runGrabber(url) {
+            return this.business.runGrabber(url);
         }
 
         async destroy() {
-            await this.stop();
+            if (this.business?.scanner === this) {
+                this.business.scanner = null;
+            }
 
-            this.module = null;
-            this.directoryScanner = null;
-            this.sensitiveScanner = null;
-            this.collector = null;
+            const namespace = globalThis.AnonymousInspectorWebStructure;
+            if (namespace?.scanner === this) namespace.scanner = null;
+
+            this.business = null;
+            this.available = false;
         }
     }
 
     Framework.register(
-        WebStructureInspectorScanner.id,
-        WebStructureInspectorScanner
+        WebStructureInspector_Scanner.id,
+        WebStructureInspector_Scanner
     );
 })(Framework);

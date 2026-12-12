@@ -386,14 +386,14 @@
                     this.button(
                         "Scan",
                         () => this.execute(() =>
-                            this.module.scanDirectory(node.url)
+                            this.module.scanner.scanDirectory(node.url)
                         ),
                         "wsi-small"
                     ),
                     this.button(
                         "Sensitive",
                         () => this.execute(() =>
-                            this.module.scanSensitive(node.url)
+                            this.module.scanner.scanSensitive(node.url)
                         ),
                         "wsi-small"
                     )
@@ -460,7 +460,7 @@
         async runSensitiveSearch() {
             // Sensitive paths are global and root-relative. Scanning the
             // current directory as a second scope repeats the same candidates.
-            return this.module.scanSensitive(location.origin + "/");
+            return this.module.scanner.scanSensitive(location.origin + "/");
         }
 
         render() {
@@ -523,7 +523,7 @@
                 this.button(
                     "Scan All Directories",
                     () => this.execute(() =>
-                        this.module.scanAllDirectories()
+                        this.module.scanner.scanAllDirectories()
                     )
                 ),
                 this.button(
@@ -535,7 +535,7 @@
                 this.button(
                     "Grabber",
                     () => this.execute(() =>
-                        this.module.runGrabber(location.href)
+                        this.module.scanner.runGrabber(location.href)
                     )
                 ),
             );

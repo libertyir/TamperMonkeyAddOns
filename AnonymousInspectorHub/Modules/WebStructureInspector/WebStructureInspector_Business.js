@@ -1,11 +1,15 @@
 (function (Framework) {
     "use strict";
 
-    class WebStructureInspector extends Framework.BaseModule {
-        static id = "WebStructureInspector";
-        static providerId = "WebStructureInspector_Provider";
+    class WebStructureInspector_Business extends Framework.BaseModule {
+        static id = "WebStructureInspector_Business";
         static autoInitialize = true;
         static initializeOnStartup = true;
+        static alwaysInitialize = true;
+        static keepAliveAfterScan = true;
+        static passiveOnly = true;
+        static showInMenu = false;
+        static providerId = "WebStructureInspector_Provider";
         static title = "Web Structure Inspector";
         static description = "Persistent website resource and directory explorer";
         static icon = "📁";
@@ -35,6 +39,8 @@
 
             this.available = false;
             this.error = null;
+            this.watching = false;
+            this.scanner = null;
 
             this.namespace = null;
             this.store = null;
@@ -101,7 +107,7 @@
                 required.every(name => typeof ns[name] === "function");
 
             if (!dependenciesReady) {
-                for (const assetId of WebStructureInspector.dependencies) {
+                for (const assetId of WebStructureInspector_Business.dependencies) {
                     await this.loadDependency(assetId);
                 }
                 ns = globalThis.AnonymousInspectorWebStructure;
@@ -175,7 +181,7 @@
                     : "both";
         }
 
-        async init(context = {}) {
+        async init() {
             this.available = false;
             this.error = null;
 
@@ -183,84 +189,76 @@
                 await this.loadDependencies();
 
                 const siteIntelligence = Framework.SiteIntelligence;
-                if (!siteIntelligence || typeof siteIntelligence.getAllResourceReferences !== "function") {
+                if (
+                    !siteIntelligence ||
+                    typeof siteIntelligence.getAllResourceReferences !== "function" ||
+                    typeof siteIntelligence.getAllResources !== "function"
+                ) {
                     throw new Error("Site Intelligence service is unavailable.");
-                }
-
-                // Viewer mode consumes the live in-memory Site Intelligence index.
-                // It must not read the selected persistence adapter or start collection.
-                if (context.result?.source === "site-intelligence-memory") {
-                    if (siteIntelligence.on) {
-                        this.siteIntelligenceUnsubscribe = siteIntelligence.on(
-                            "resource:scanned",
-                            event => {
-                                this.handleCentralResourceScanned(event).catch(error =>
-                                    console.warn(
-                                        "[WebStructureInspector] Resource sync failed:",
-                                        error
-                                    )
-                                );
-                            }
-                        );
-                    }
-
-                    window.addEventListener("aih:api-endpoint", this.apiEndpointHandler);
-                    window.addEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
-                    this.available = true;
-                    window.dispatchEvent(new Event("aih:webstructure-ready"));
-                    return;
                 }
 
                 await this.loadSettings();
-                if (this.siteIntelligenceUnsubscribe) {
-                    this.siteIntelligenceUnsubscribe();
-                    this.siteIntelligenceUnsubscribe = null;
-                }
-                if (siteIntelligence?.on) {
-                    this.siteIntelligenceUnsubscribe = siteIntelligence.on(
-                        "resource:scanned",
-                        event => {
-                            this.handleCentralResourceScanned(event).catch(error =>
-                                console.warn(
-                                    "[WebStructureInspector] Resource sync failed:",
-                                    error
-                                )
-                            );
-                        }
-                    );
-                }
 
-                if (!siteIntelligence || typeof siteIntelligence.getAllResources !== "function") {
-                    throw new Error("Site Intelligence service is unavailable.");
-                }
-
-                // Core is the single source of truth; do not mirror its records into a module store.
-
-                // Passive collection only. No directory requests are made here.
-                await this.collector.collectCurrentPage();
-                this.collector.start();
-
-                window.addEventListener("aih:api-endpoint", this.apiEndpointHandler);
-                window.addEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
-                window.dispatchEvent(new Event("aih:webstructure-ready"));
+                const namespace = globalThis.AnonymousInspectorWebStructure =
+                    globalThis.AnonymousInspectorWebStructure || {};
+                namespace.business = this;
 
                 this.available = true;
-
+                return true;
             } catch (error) {
                 this.available = false;
                 this.error = error.message || String(error);
-
-                if (this.collector) {
-                    this.collector.stop();
-                }
-
-                console.error(
-                    "[WebStructureInspector] Initialization failed:",
-                    error
-                );
-
+                console.error("[WebStructureInspector] Business initialization failed:", error);
                 throw error;
             }
+        }
+
+        // Watcher owns the passive observation lifecycle. Business exposes
+        // start/stop hooks so the watcher can control it without duplicating
+        // collection logic or creating another ResourceScanner.
+        async startWatching() {
+            if (this.watching) return true;
+
+            const siteIntelligence = Framework.SiteIntelligence;
+            if (!siteIntelligence || typeof siteIntelligence.getAllResources !== "function") {
+                throw new Error("Site Intelligence service is unavailable.");
+            }
+
+            if (siteIntelligence.on) {
+                this.siteIntelligenceUnsubscribe = siteIntelligence.on(
+                    "resource:scanned",
+                    event => {
+                        this.handleCentralResourceScanned(event).catch(error =>
+                            console.warn("[WebStructureInspector] Resource sync failed:", error)
+                        );
+                    }
+                );
+            }
+
+            await this.collector.collectCurrentPage();
+            this.collector.start();
+
+            window.addEventListener("aih:api-endpoint", this.apiEndpointHandler);
+            window.addEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
+            window.dispatchEvent(new Event("aih:webstructure-ready"));
+
+            this.watching = true;
+            return true;
+        }
+
+        async stopWatching() {
+            if (this.collector) this.collector.stop();
+
+            if (this.siteIntelligenceUnsubscribe) {
+                this.siteIntelligenceUnsubscribe();
+                this.siteIntelligenceUnsubscribe = null;
+            }
+
+            window.removeEventListener("aih:api-endpoint", this.apiEndpointHandler);
+            window.removeEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
+
+            this.watching = false;
+            return true;
         }
 
         isDefinitiveResourceFailure(record = {}) {
@@ -490,7 +488,7 @@
         }
 
         getMetadata() {
-            let icon = WebStructureInspector.icon;
+            let icon = WebStructureInspector_Business.icon;
 
             if (this.store) {
                 const sensitive = this.store.getSensitive();
@@ -507,9 +505,9 @@
             }
 
             return {
-                id: WebStructureInspector.id,
-                title: WebStructureInspector.title,
-                description: WebStructureInspector.description,
+                id: WebStructureInspector_Business.id,
+                title: WebStructureInspector_Business.title,
+                description: WebStructureInspector_Business.description,
                 icon
             };
         }
@@ -803,25 +801,21 @@
             this.uiManager?.refresh();
         }
 
-        destroy() {
-            if (this.collector) {
-                this.collector.stop();
-            }
-
-            if (this.siteIntelligenceUnsubscribe) {
-                this.siteIntelligenceUnsubscribe();
-                this.siteIntelligenceUnsubscribe = null;
-            }
-            window.removeEventListener("aih:api-endpoint", this.apiEndpointHandler);
-            window.removeEventListener("aih:api-analyzer-ready", this.apiAnalyzerReadyHandler);
-
+        async destroy() {
+            await this.stopWatching();
             this.available = false;
+
+            const namespace = globalThis.AnonymousInspectorWebStructure;
+            if (namespace?.business === this) {
+                namespace.business = null;
+            }
         }
+
     }
 
     Framework.register(
-        WebStructureInspector.id,
-        WebStructureInspector
+        WebStructureInspector_Business.id,
+        WebStructureInspector_Business
     );
 
 })(Framework);

@@ -9,6 +9,7 @@
 
         async init() {
             this.available = true;
+            return true;
         }
 
         render() {
@@ -23,18 +24,11 @@
 
     Framework.registerDescriptor(WebStructureInspectorModule.id, {
         components: [
-            {
-                id: "WebStructureInspector_Scanner",
-                type: "module"
-            },
-            {
-                id: "WebStructureInspector",
-                type: "module"
-            },
-            {
-                id: "WebStructureInspector_Provider",
-                type: "provider"
-            }
+            { id: "WebStructureInspector_Business", type: "module" },
+            { id: "WebStructureInspector_Scanner", type: "module" },
+            { id: "WebStructureInspector_Watcher", type: "module" },
+            { id: "WebStructureInspector_Viewer", type: "module" },
+            { id: "WebStructureInspector_Provider", type: "provider" }
         ]
     });
 })(Framework);

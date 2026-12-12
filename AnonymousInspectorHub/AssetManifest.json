@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.251",
+  "Version": "1.1.252",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -534,7 +534,7 @@
         {
           "id": "Modules_WebStructureInspectorModule_Entry",
           "path": "Modules/WebStructureInspectorModule.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "WebStructureInspectorModule",
@@ -1614,22 +1614,12 @@
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager",
           "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
-          "version": "1.0.2",
+          "version": "1.0.3",
           "type": "javascript",
           "required": false,
           "role": "component",
           "moduleId": "WebStructureInspectorModule",
           "componentId": "WebStructureInspector_UIManager"
-        },
-        {
-          "id": "Modules_WebStructureInspectorModule_WebStructureInspector",
-          "path": "Modules/WebStructureInspector/WebStructureInspector.js",
-          "version": "1.0.4",
-          "type": "javascript",
-          "required": false,
-          "moduleId": "WebStructureInspectorModule",
-          "componentId": "WebStructureInspector",
-          "role": "component"
         },
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Provider",
@@ -1644,7 +1634,7 @@
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Scanner",
           "path": "Modules/WebStructureInspector/WebStructureInspector_Scanner.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "WebStructureInspectorModule",
@@ -1845,6 +1835,36 @@
           "required": false,
           "moduleId": "DebugModeInspector",
           "componentId": "DebugModeInspector_Business",
+          "role": "component"
+        },
+        {
+          "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Business",
+          "path": "Modules/WebStructureInspector/WebStructureInspector_Business.js",
+          "version": "1.0.5",
+          "type": "javascript",
+          "required": false,
+          "moduleId": "WebStructureInspectorModule",
+          "componentId": "WebStructureInspector_Business",
+          "role": "component"
+        },
+        {
+          "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Watcher",
+          "path": "Modules/WebStructureInspector/WebStructureInspector_Watcher.js",
+          "version": "1.0.0",
+          "type": "javascript",
+          "required": false,
+          "moduleId": "WebStructureInspectorModule",
+          "componentId": "WebStructureInspector_Watcher",
+          "role": "component"
+        },
+        {
+          "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Viewer",
+          "path": "Modules/WebStructureInspector/WebStructureInspector_Viewer.js",
+          "version": "1.0.0",
+          "type": "javascript",
+          "required": false,
+          "moduleId": "WebStructureInspectorModule",
+          "componentId": "WebStructureInspector_Viewer",
           "role": "component"
         }
       ]
