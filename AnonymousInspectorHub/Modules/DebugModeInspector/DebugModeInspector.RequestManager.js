@@ -366,9 +366,9 @@
         // ==================================================
 
         async performRawRequest(url, method, timeout, headers, options = {}) {
-            const service = this.Framework?.SiteIntelligence;
+            const service = this.Framework?.ResourceScanner;
             if (!service || typeof service.requestRaw !== "function") {
-                throw new Error("Core raw-request transport is unavailable.");
+                throw new Error("ResourceScanner raw-request transport is unavailable.");
             }
             const response = await service.requestRaw(url.href, {
                 source: "DebugModeInspector.RequestManager",
@@ -388,29 +388,24 @@
                     status >= 400 ? "http-error" : "network-error",
                 error: status >= 400 ? "HTTP " + status : null
             };
-            // Analyze every captured 403/404 response body across all modules; never retain bodies.
-            if ((status === 403 || status === 404) && this.contentAnalyzer) {
-                const findings = this.contentAnalyzer.analyze(result, { url: result.url, source: "RequestManager HTTP " + status });
+            // Analyze every active response body across every probe; bodies stay in memory only.
+            if (this.contentAnalyzer && (body || status >= 400)) {
+                const findings = this.contentAnalyzer.analyze(result, {
+                    url: result.url,
+                    source: "Deep Analyze HTTP " + status
+                });
                 for (const finding of findings) {
-                    const signature = (finding.candidates || [])
-                        .map(candidate => String(candidate.path || "").toLowerCase())
-                        .sort()
-                        .join("|");
+                    const signature = [finding.type, finding.platform, finding.value, finding.url].join("|");
                     const duplicate = this.contentFindings.find(item =>
-                        item.httpStatus === finding.httpStatus &&
-                        (item.candidates || []).map(candidate => String(candidate.path || "").toLowerCase()).sort().join("|") === signature
+                        [item.type, item.platform, item.value, item.url].join("|") === signature
                     );
                     if (duplicate) {
                         duplicate.occurrences = (Number(duplicate.occurrences) || 1) + 1;
-                        duplicate.observedUrls = Array.isArray(duplicate.observedUrls) ? duplicate.observedUrls : [duplicate.url].filter(Boolean);
-                        if (finding.url && !duplicate.observedUrls.includes(finding.url) && duplicate.observedUrls.length < 5) {
-                            duplicate.observedUrls.push(finding.url);
-                        }
                     } else {
                         finding.occurrences = 1;
                         finding.observedUrls = finding.url ? [finding.url] : [];
                         this.contentFindings.push(finding);
-                        if (this.contentFindings.length > 100) this.contentFindings.shift();
+                        if (this.contentFindings.length > 300) this.contentFindings.shift();
                     }
                 }
             }
