@@ -35,7 +35,7 @@ class RequestLogsUI extends Framework.BaseSettings {
         pagination.append(previous, pageLabel, next);
         container.append(
             el("div", { textContent: "Application diagnostics and HTTP request history", style: "font-size:16px;font-weight:bold;color:#fff;" }),
-            el("div", { textContent: "Debug entries are kept in a bounded in-memory buffer for the current page session. HTTP request records remain in GM storage. Request and response bodies are not copied into this viewer.", style: "font-size:12px;color:#aaa;line-height:1.6;margin-top:6px;" }),
+            el("div", { textContent: "Developer debug entries use a separate short-lived in-memory buffer and are shown only when Level is set to Debug. They are never persisted. Standard application diagnostics use a separate bounded buffer; HTTP request records remain in GM storage. Request and response bodies are not copied into this viewer.", style: "font-size:12px;color:#aaa;line-height:1.6;margin-top:6px;" }),
             controls, summary, list, pagination
         );
 
@@ -49,7 +49,7 @@ class RequestLogsUI extends Framework.BaseSettings {
         };
         const readAll = async () => {
             const [http] = await Promise.all([readHttp()]);
-            const app = Framework.Diagnostics?.snapshot?.() || [];
+            const app = Framework.Diagnostics?.snapshot?.({ includeDebug: level.value === "debug" }) || [];
             return [...http, ...app.map(item => ({ ...item, kind: "app" }))].sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
         };
         const renderLogs = async () => {
@@ -64,7 +64,7 @@ class RequestLogsUI extends Framework.BaseSettings {
             const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
             currentPage = Math.min(Math.max(0, currentPage), pages - 1);
             const visible = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-            summary.textContent = filtered.length + " matching / " + all.length + " stored or in-memory events · " + pageSize + " per page · newest first · Level: " + (Framework.Diagnostics?.getLevel?.() || "info");
+            summary.textContent = filtered.length + " matching / " + all.length + " events · " + pageSize + " per page · newest first · Level: " + (Framework.Diagnostics?.getLevel?.() || "info") + " · Separate developer buffer: " + (Framework.Diagnostics?.snapshot?.({ level: "debug" }).length || 0) + "/250";
             pageLabel.textContent = "Page " + (currentPage + 1) + " / " + pages;
             setButtonState(previous, currentPage === 0);
             setButtonState(next, currentPage >= pages - 1);
