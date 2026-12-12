@@ -7,7 +7,7 @@
         constructor(options = {}) {
             this.maxProbes = options.maxProbes ?? 30;
             this.randomPathCount = options.randomPathCount ?? 2;
-            this.methods = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"];
+            this.methods = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE", "PROPFIND", "COPY", "MOVE", "LOCK", "UNLOCK", "SEARCH"];
             this.errorSignatureAnalyzer = typeof namespace.ErrorSignatureAnalyzer === "function"
                 ? new namespace.ErrorSignatureAnalyzer()
                 : null;
@@ -62,6 +62,9 @@
                     // Plain Server headers on successful responses are not useful
                     // debugging evidence. Keep version disclosure only on errors.
                     if (finding.type === "server-identification") continue;
+                    // Expected 404 responses are recorded in the probe log, not
+                    // promoted to findings unless their bodies expose diagnostics. 
+                    if (finding.type === "http-error-response" && Number(response.status) === 404) continue;
                     if (finding.type === "server-version-disclosure" && Number(response.status) < 400) continue;
                     const key = [finding.type, finding.platform, finding.value, response.method, url].join("|");
                     if (seen.has(key)) continue;
@@ -174,6 +177,7 @@
             for (const finding of manager.getContentFindings?.() || []) {
                 if (["server-identification", "server-version-disclosure"].includes(finding.type) &&
                     Number(finding.httpStatus) < 400) continue;
+                if (finding.type === "http-error-response" && Number(finding.httpStatus) === 404) continue;
                 const key = [finding.type, finding.platform, finding.value, finding.method, finding.url].join("|");
                 if (seen.has(key)) continue;
                 seen.add(key);
