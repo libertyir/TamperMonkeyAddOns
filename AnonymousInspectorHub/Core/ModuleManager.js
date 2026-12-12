@@ -1288,6 +1288,11 @@
                 this.activeInstances.get(instanceKey);
 
             if (activeInstance) {
+                // Passive observers are long-lived services, not cached scan results.
+                if (ModuleClass.passiveOnly === true) {
+                    return activeInstance;
+                }
+
                 const ttl = await this.getEffectiveTTL(
                     id,
                     ModuleClass
@@ -1336,17 +1341,18 @@
                 scope
             );
 
-            const ttl = await this.getEffectiveTTL(
-                id,
-                ModuleClass
-            );
+            // Passive-only components are initialized as live observers. Their
+            // durable data belongs to their Provider, never to ModuleManager's scan cache.
+            const passiveOnly = ModuleClass.passiveOnly === true;
+            const ttl = passiveOnly
+                ? null
+                : await this.getEffectiveTTL(id, ModuleClass);
 
-            const cachedRecord = await this.getScanRecord(
-                id,
-                scope
-            );
+            const cachedRecord = passiveOnly
+                ? null
+                : await this.getScanRecord(id, scope);
 
-            if (this.isScanRecordValid(cachedRecord, ttl)) {
+            if (!passiveOnly && this.isScanRecordValid(cachedRecord, ttl)) {
                 const restored = await this.restoreCachedInstance(
                     id,
                     ModuleClass,
@@ -1393,6 +1399,11 @@
                         instanceKey,
                         instance
                     );
+
+                    // Passive observers have no scan execution/result lifecycle.
+                    if (passiveOnly) {
+                        return instance;
+                    }
 
                     const execution = await this.recordExecution(
                         id,
