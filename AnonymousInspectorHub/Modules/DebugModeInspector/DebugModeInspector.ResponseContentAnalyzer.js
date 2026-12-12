@@ -292,16 +292,31 @@
             }
 
             const server = response.headers?.server || response.headers?.Server;
-            if (server) add({
-                id: "response-server-" + String(server).slice(0, 100),
-                platform: "Web Server",
-                type: "server-identification",
-                classification: "server-fingerprint",
-                confidence: 0.9,
-                severity: "info",
-                title: "Web server identified from response headers",
-                value: String(server).slice(0, 240)
-            });
+            if (server) {
+                add({
+                    id: "response-server-" + String(server).slice(0, 100),
+                    platform: "Web Server",
+                    type: "server-identification",
+                    classification: "server-fingerprint",
+                    confidence: 0.9,
+                    severity: "info",
+                    title: "Web server identified from response headers",
+                    value: String(server).slice(0, 240)
+                });
+                const serverVersion = String(server).match(/\b(Apache|nginx|Microsoft-IIS|LiteSpeed|Caddy|Tomcat)\/?([0-9]+(?:\.[0-9]+){1,3})?/i);
+                if (serverVersion?.[2]) {
+                    add({
+                        id: "server-version-" + serverVersion[1].toLowerCase() + "-" + serverVersion[2],
+                        platform: "Web Server",
+                        type: "server-version-disclosure",
+                        classification: "server-version-disclosed",
+                        confidence: 0.98,
+                        severity: "medium",
+                        title: "Web server version disclosed",
+                        value: serverVersion[1] + " " + serverVersion[2]
+                    });
+                }
+            }
 
             return findings;
         }
