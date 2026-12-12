@@ -10,19 +10,27 @@
             this.pathPattern = /(?:[A-Z]:[\\/](?:inetpub|wwwroot|users|home|sites|app|xampp|wamp)[^\\s"'<>]{0,400}|\/(?:var\/www|home\/[^/]+|srv\/www|usr\/share\/nginx|opt\/[^/]+|app)\/[^\s"'<>]{1,400})/gi;
             this.sourcePattern = /(?:in\s+|from\s+|file\s*[:=]?\s*["']?)(\/?(?:[\w.@-]+\/)+[\w.@-]+\.(?:php\d*|phtml|inc|asp|aspx|jsp|jspx|py|rb|js|ts|java|go|cs|vb))(?::(\d+))?/gi;
             this.frameworks = [
-                { platform: "Laravel", pattern: /Laravel|Illuminate\\|laravel\\framework|Whoops!|Ignition/i, version: /Laravel\s+v?([0-9]+(?:\.[0-9]+){1,2})/i },
-                { platform: "Symfony", pattern: /Symfony\\Component\\|Symfony Exception|Symfony\\Bundle\\|symfony\/http-kernel/i, version: /Symfony(?:\s+Framework)?\s+v?([0-9]+(?:\.[0-9]+){1,2})/i },
-                { platform: "PHP", pattern: /PHP (?:Fatal error|Warning|Parse error)|Uncaught (?:Error|Exception)|PHP Version/i, version: /PHP\s+Version\s*:?\s*([0-9]+(?:\.[0-9]+){1,2})/i },
-                { platform: "ASP.NET", pattern: /Server Error in ['"]\/['"] Application|ASP\.NET|System\.Web\.HttpException|Microsoft\.AspNetCore/i, version: /ASP\.NET Version:\s*([0-9.]+)/i },
+                { platform: "ASP.NET Core", pattern: /Microsoft\.AspNetCore|Developer Exception Page/i, version: /ASP\.NET Core\s+v?([0-9.]+)/i },
+                { platform: ".NET Framework", pattern: /\.NET Framework Version:|System\.Web\.|Server Error in ['"]\/['"] Application/i, version: /\.NET Framework Version:\s*([0-9.]+)/i },
+                { platform: "ASP.NET", pattern: /ASP\.NET Version:|ASP\.NET Runtime Error|System\.Web\.HttpException/i, version: /ASP\.NET Version:\s*([0-9.]+)/i },
+                { platform: "Symfony", pattern: /Symfony\\Component\\|Symfony Exception|symfony\/http-kernel/i, version: /Symfony(?: Framework)?\s+v?([0-9.]+)/i },
+                { platform: "Laravel", pattern: /Laravel|Illuminate\\|laravel\\framework|Whoops!|Ignition/i, version: /Laravel\s+v?([0-9.]+)/i },
+                { platform: "PHP", pattern: /PHP (?:Fatal error|Warning|Parse error)|Uncaught (?:Error|Exception)|PHP Version/i, version: /PHP\s+Version\s*:?\s*([0-9.]+)/i },
                 { platform: "Django", pattern: /Django Version:|django\.core\.|Using the URLconf defined in/i, version: /Django Version:\s*([0-9.]+)/i },
-                { platform: "Flask", pattern: /Werkzeug Debugger|Flask application|werkzeug\.exceptions/i, version: null },
+                { platform: "FastAPI / Starlette", pattern: /FastAPI|starlette\.exceptions|Starlette Exception/i, version: /FastAPI\s+([0-9.]+)/i },
+                { platform: "Flask / Werkzeug", pattern: /Werkzeug Debugger|Flask application|werkzeug\.exceptions/i, version: /Werkzeug\s+([0-9.]+)/i },
+                { platform: "Python", pattern: /Traceback \(most recent call last\)|Python\s+[23]\.\d+/i, version: /Python\s+([23]\.\d+(?:\.\d+)?)/i },
                 { platform: "Node.js", pattern: /Node\.js v[0-9]|Error: Cannot find module|node:internal\//i, version: /Node\.js v([0-9.]+)/i },
-                { platform: "Java", pattern: /java\.lang\.[A-Za-z]+Exception|org\.springframework\.|Whitelabel Error Page/i, version: null },
-                { platform: "Ruby on Rails", pattern: /ActionController::|ActionDispatch::|Rails\.root/i, version: null },
+                { platform: "Next.js / Nuxt", pattern: /Next\.js|next\/dist\/|Nuxt\.js|nuxt\/dist\//i, version: /(?:Next|Nuxt)\.js\s+v?([0-9.]+)/i },
+                { platform: "Java / Spring", pattern: /java\.lang\.[A-Za-z]+Exception|org\.springframework\.|Whitelabel Error Page|ServletException/i, version: /(?:Java|JDK|Spring Boot)\s+(?:version\s*)?([0-9.]+)/i },
+                { platform: "Apache Tomcat", pattern: /Apache Tomcat|org\.apache\.catalina|catalina\.servlet/i, version: /Apache Tomcat\/([0-9.]+)/i },
+                { platform: "Ruby on Rails", pattern: /ActionController::|ActionDispatch::|Rails\.root/i, version: /Rails\s+([0-9.]+)/i },
+                { platform: "Go", pattern: /panic:|goroutine \d+ \[running\]:|runtime\/panic\.go/i, version: /go([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i },
+                { platform: "Rust", pattern: /thread '.*' panicked|panicked at .*\.rs:\d+|actix_web::|axum::/i, version: /rustc\s+([0-9.]+)/i },
                 { platform: "ThinkPHP", pattern: /think\\(?:exception|db)\\|vendor\/topthink\/framework/i, version: /ThinkPHP\s+v?([0-9.]+)/i },
-                { platform: "WordPress", pattern: /wp-includes\/|wp-content\/|WP_Error|WordPress/i, version: /WordPress\s+([0-9.]+)/i },
-                { platform: "Go", pattern: /panic:|goroutine \d+ \[running\]:|runtime\/panic.go/i, version: null },
-                { platform: "ColdFusion", pattern: /ColdFusion\s+(?:Error|Exception)|coldfusion\.runtime\./i, version: /ColdFusion\s+([0-9.]+)/i }
+                { platform: "WordPress / Drupal / Joomla / Magento", pattern: /wp-includes\/|wp-content\/|Drupal\\Core\\|Joomla!|Magento\\Framework\\|magento\/framework/i, version: /(?:WordPress|Drupal|Joomla|Magento)\s+([0-9.]+)/i },
+                { platform: "ColdFusion", pattern: /ColdFusion\s+(?:Error|Exception)|coldfusion\.runtime\./i, version: /ColdFusion\s+([0-9.]+)/i },
+                { platform: "Phoenix / Elixir", pattern: /Phoenix\.Controller|Plug\.Conn|ErlangError|Elixir\./i, version: /Phoenix\s+v?([0-9.]+)/i }
             ];
         }
 
@@ -37,14 +45,20 @@
 
         analyze(response, options = {}) {
             const body = typeof response?.body === "string" ? response.body.slice(0, this.maxBodyLength) : "";
-            const status = Number(response.status ?? response.httpStatus) || null;
-            if (!body && !(status >= 400 && status <= 599)) return [];
+            const transportStatus = Number(response.status ?? response.httpStatus) || null;
+            let status = transportStatus;
+            if (!body && !(status >= 400 && status <= 599) && !(response.headers?.server || response.headers?.Server)) return [];
             const text = body
                 .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
                 .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
                 .replace(/<[^>]+>/g, " ")
                 .replace(/&(?:nbsp|quot|#39|amp);/gi, " ")
                 .replace(/\s+/g, " ");
+            let inferredStatus = false;
+            if (!status) {
+                const statusMatch = text.match(/\b(400|401|403|404|405|408|413|429|500|501|502|503|504)\s+(Bad Request|Unauthorized|Forbidden|Not Found|Method Not Allowed|Request Timeout|Content Too Large|Too Many Requests|Internal Server Error|Not Implemented|Bad Gateway|Service Unavailable|Gateway Timeout)\b/i);
+                if (statusMatch) { status = Number(statusMatch[1]); inferredStatus = true; }
+            }
             const findings = [];
             const seen = new Set();
             const add = finding => {
@@ -60,7 +74,7 @@
                 });
             };
 
-            if (status >= 400 && status <= 599) {
+            if (transportStatus >= 400 && transportStatus <= 599) {
                 const reasons = {
                     400: "Bad Request", 401: "Unauthorized", 403: "Forbidden",
                     404: "Not Found", 405: "Method Not Allowed", 408: "Request Timeout",
@@ -81,10 +95,45 @@
                 });
             }
 
+            if (inferredStatus) {
+                add({
+                    id: "http-error-page-indicator-" + status + "-" + (options.url || response.url || "page"),
+                    platform: "HTTP",
+                    type: "http-error-page-indicator",
+                    classification: "error-page-indicator",
+                    confidence: 0.94,
+                    severity: "info",
+                    title: "HTTP " + status + " error-page indicator",
+                    description: "The rendered page identifies an HTTP error status; the original transport status was not available to the page observer.",
+                    value: "HTTP " + status
+                });
+            }
+
             const errorLike = (status >= 400 && status <= 599) ||
-                /Symfony Exception|Whoops!|Ignition|Exception Details:|Exception Type:|[A-Za-z_$][\\w.$]*Exception\\b|Stack trace|Traceback|Server Error|Fatal error|MethodNotAllowedHttpException|HTTP\\s+5\\d\\d/i.test(text);
+                /Symfony Exception|Whoops!|Ignition|Exception Details:|Exception Type:|[A-Za-z_$][\\w.$]*Exception\\b|Stack trace|Traceback|Server Error|Fatal error|MethodNotAllowedHttpException|Method Not Allowed|Internal Server Error|Not Implemented|Developer Exception Page|Werkzeug Debugger|Whitelabel Error Page|panic:|goroutine \\d+ \\[running\\]/i.test(text);
 
             if (errorLike) {
+                const exposedDebuggers = [
+                    ["Werkzeug Interactive Debugger", /Werkzeug Debugger|PIN:\s*[0-9-]+/i],
+                    ["Laravel Ignition / Whoops", /Ignition Solutions|Whoops!|\/_ignition\//i],
+                    ["Django Technical Debug Page", /Django Version:|Using the URLconf defined in|DEBUG\s*=\s*True/i],
+                    ["ASP.NET Detailed Error Page", /Server Error in ['"]\/['"] Application|Exception Details:|Source Error:/i],
+                    ["Symfony Exception Page", /Symfony Exception|ExceptionListener|Whoops\\Exception\\ErrorException/i]
+                ];
+                for (const [name, pattern] of exposedDebuggers) {
+                    if (!pattern.test(text)) continue;
+                    add({
+                        id: "debugger-exposure-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                        platform: "Debugging Interface",
+                        type: "debugger-exposure",
+                        classification: "debug-interface-exposed",
+                        confidence: 0.99,
+                        severity: "critical",
+                        title: name + " exposed",
+                        description: "A detailed interactive or technical debugging interface is exposed in the response.",
+                        value: name
+                    });
+                }
                 for (const framework of this.frameworks) {
                     if (!framework.pattern.test(text)) continue;
                     const versionMatch = framework.version ? text.match(framework.version) : null;
@@ -99,6 +148,19 @@
                         description: "Framework-specific exception or diagnostic content was observed in a response.",
                         value: versionMatch ? framework.platform + " " + versionMatch[1] : framework.platform
                     });
+                    if (versionMatch) {
+                        add({
+                            id: "framework-version-" + framework.platform.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + versionMatch[1],
+                            platform: framework.platform,
+                            type: "framework-version-disclosure",
+                            classification: "runtime-version-disclosed",
+                            confidence: 0.98,
+                            severity: "medium",
+                            title: framework.platform + " version disclosed",
+                            description: "The response exposes an identifiable framework or runtime version.",
+                            value: framework.platform + " " + versionMatch[1]
+                        });
+                    }
                 }
 
                 const methodError = text.match(/The\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s+method\s+is\s+not\s+supported\s+for\s+route\s+([^\.\s]+)[\s\S]{0,240}?Supported\s+methods:\s*([A-Z,\s|]+)/i);
