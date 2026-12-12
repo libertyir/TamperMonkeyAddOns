@@ -318,7 +318,6 @@
             this.vulnerabilityLookup = null;
             this.diagnosticsScanner = null;
             try {
-                await this.loadScript("Modules_File_Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer");
                 if (typeof namespace.ResponseContentAnalyzer === "function") {
                     this.responseContentAnalyzer = new namespace.ResponseContentAnalyzer({ maxBodyLength: 1024 * 1024, maxCandidates: 100 });
                 }
@@ -1123,8 +1122,8 @@
                 this.processObservedResponse({
                     body: body.slice(0, 1024 * 1024),
                     url: location.href,
-                    status: 0,
-                    method: "DOCUMENT"
+                    status: Number(performance.getEntriesByType("navigation")[0]?.responseStatus) || 0,
+                    method: "GET"
                 }, "CurrentPage").catch(error =>
                     console.warn("[DebugModeInspector] Current page analysis failed.", error)
                 );
