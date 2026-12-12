@@ -2,11 +2,6 @@
     "use strict";
 
     class DSStoreProvider extends Framework.BaseProvider {
-        constructor() {
-            super();
-            this.pendingScans = new Map();
-        }
-
         matchesResource(resource) {
             const raw = typeof resource === "string"
                 ? resource
@@ -44,6 +39,8 @@
             }
         }
 
+        // Provider lookups are read-only. They run during startup/menu refresh,
+        // so they must never start a Scanner or issue network requests.
         async getResult(context = {}) {
             const currentUrl = context.url ||
                 context.resource?.url ||
@@ -76,45 +73,7 @@
                 return record.data;
             }
 
-            // WebStructure can discover a .DS_Store resource without having
-            // run the dedicated DS_Store scanner first. Scan on explicit
-            // Viewer open instead of advertising a Viewer that cannot load.
-            let pending = this.pendingScans.get(currentDirectory);
-            if (!pending) {
-                pending = Framework.ResourceScanner.withActive(() =>
-                    Framework.Scanners.start(
-                        "DS_Store_Scanner",
-                        {
-                            url: currentUrl,
-                            fileUrl,
-                            directoryUrl: currentDirectory,
-                            force: true
-                        },
-                        "DS_StoreModule"
-                    )
-                );
-                this.pendingScans.set(currentDirectory, pending);
-            }
-
-            try {
-                const result = await pending;
-                if (
-                    !result ||
-                    result.available === false ||
-                    !Array.isArray(result.records) ||
-                    result.directoryUrl !== currentDirectory
-                ) {
-                    throw new Error(
-                        result?.unavailableReason ||
-                        "The .DS_Store scan did not produce a usable result."
-                    );
-                }
-                return result;
-            } finally {
-                if (this.pendingScans.get(currentDirectory) === pending) {
-                    this.pendingScans.delete(currentDirectory);
-                }
-            }
+            return null;
         }
 
         async getStatus(context = {}) {
