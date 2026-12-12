@@ -212,6 +212,13 @@
 
             const known = await this.collectKnownUrls(context, origin);
 
+            // Always test the currently displayed route with safe methods.
+            // HEAD/OPTIONS can expose a framework's 405 handling without
+            // submitting forms or changing application state.
+            const currentUrl = context.url || location.href;
+            await send(currentUrl, "current-page-HEAD", { method: "HEAD" });
+            await send(currentUrl, "current-page-OPTIONS", { method: "OPTIONS" });
+
             // 1. Inspect URLs already present in SiteIntelligence (plus the
             // current page). This is a bounded read-only list, never a crawl.
             for (const url of known.urls) {
