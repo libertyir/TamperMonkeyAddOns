@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.246",
+    "Version": "1.1.247",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -1840,7 +1840,7 @@
                 {
                     "id": "Modules_DebugModeInspector_DebugModeInspector_Business",
                     "path": "Modules/DebugModeInspector/DebugModeInspector_Business.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",
