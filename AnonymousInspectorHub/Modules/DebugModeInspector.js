@@ -460,7 +460,7 @@
                 maxResponseSize:
                     DebugModeInspector.maxResponseSize,
 
-                allowedMethods: ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
+                allowedMethods: ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE", "PROPFIND", "COPY", "MOVE", "LOCK", "UNLOCK", "SEARCH"]
             });
         }
 
@@ -1236,7 +1236,7 @@
                     throw new Error("Controlled DiagnosticsScanner is unavailable.");
                 }
 
-                this.diagnosticsScanner.maxProbes = 30;
+                this.diagnosticsScanner.maxProbes = 40;
                 this.diagnosticsScanner.randomPathCount = 2;
                 const context = {
                     origin: location.origin,
@@ -1641,7 +1641,7 @@
             };
             addContext("Response URL",finding.url);
             addContext("Request path",finding.requestPath || finding.url && (() => { try { const u = new URL(finding.url); return u.pathname + u.search; } catch { return null; } })());
-            addContext("Exception type",finding.exceptionType || finding.exception || finding.exceptionClass);
+            addContext("Exception type",finding.exceptionType || finding.exception || finding.exceptionClass || (finding.type==="server-exception" ? finding.value : null));
             addContext("Route",finding.route || finding.routeName || finding.requestRoute);
             addContext("Request URI",finding.requestUri || finding.uri);
             addContext("Allowed methods",Array.isArray(finding.allowedMethods) ? finding.allowedMethods.join(", ") : finding.allowedMethods);
