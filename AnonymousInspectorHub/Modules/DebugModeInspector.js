@@ -943,8 +943,9 @@
         async init() {
             try {
                 await this.loadSharedDependencies();
-                await this.restorePassiveFindings();
                 await this.startMonitoring();
+                await this.restorePassiveFindings();
+                this.refreshPassiveResult();
 
                 this.initialized = true;
                 this.available = true;
@@ -1025,7 +1026,7 @@
             if (!Framework.Data?.Findings?.getAll) return;
             try {
                 const rows = await Framework.Data.Findings.getAll();
-                this.passiveFindings.clear();
+                // Merge restored history with any findings observed during startup.
                 for (const row of rows || []) {
                     if (row?.ModuleId !== DebugModeInspector.id ||
                         this.normalizeFindingSite(row?.Site) !== this.normalizeFindingSite()) continue;
@@ -1337,6 +1338,23 @@
             this.routeCheckTimer = setInterval(() => {
                 if (location.href !== this.lastObservedUrl) { this.lastObservedUrl = location.href; this.scheduleCurrentPageInspection(); }
             }, 750);
+            // Inspect the live DOM before awaiting any external service subscription
+            // or historical SiteIntelligence snapshot.
+            try {
+                const contentLength = this.collectCurrentPageContent().length;
+                const findingsAdded = await this.inspectCurrentPageNow();
+                Framework.Diagnostics?.log("info", "DebugModeInspector", "current-page-dom-inspected", {
+                    url: location.href,
+                    contentLength,
+                    findingsAdded,
+                    platformDetector: Boolean(this.platformDetector),
+                    responseContentAnalyzer: Boolean(this.responseContentAnalyzer)
+                });
+            } catch (error) {
+                Framework.Diagnostics?.log("error", "DebugModeInspector", "current-page-dom-inspection-failed", {
+                    message: error?.message || String(error)
+                });
+            }
             try {
                 const unsubscribe = await Framework.ResourceScanner.on("resource:content", event => {
                     const data = event?.data || {};
@@ -1367,14 +1385,6 @@
                 clearTimeout(this.pageInspectTimer);
                 this.pageInspectTimer = null;
             }
-            const inspected = await this.inspectCurrentPageNow();
-            Framework.Diagnostics?.log("info", "DebugModeInspector", "current-page-dom-inspected", {
-                url: location.href,
-                contentLength: this.collectCurrentPageContent().length,
-                findingsAdded: inspected,
-                platformDetector: Boolean(this.platformDetector),
-                responseContentAnalyzer: Boolean(this.responseContentAnalyzer)
-            });
             this.refreshPassiveResult();
             return true;
         }
