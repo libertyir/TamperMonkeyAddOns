@@ -49,7 +49,15 @@
                 // Site-wide dashboards are not actions for individual resources.
                 if (scope === "global") return false;
 
-                if (scope === "origin-root-directory") {
+                if (scope === "directory") {
+                    if (resource.type !== "directory") return false;
+                    try {
+                        const url = new URL(resource.url || resource.path || "", location.href);
+                        if (url.origin !== location.origin) return false;
+                    } catch {
+                        return false;
+                    }
+                } else if (scope === "origin-root-directory") {
                     if (resource.type !== "directory") return false;
                     try {
                         const url = new URL(resource.url || resource.path || "", location.href);
