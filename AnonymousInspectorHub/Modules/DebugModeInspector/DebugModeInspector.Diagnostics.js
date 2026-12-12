@@ -61,8 +61,8 @@
                 for (const finding of signatures) {
                     // Plain Server headers on successful responses are not useful
                     // debugging evidence. Keep version disclosure only on errors.
-                    if (["server-identification", "server-version-disclosure"].includes(finding.type) &&
-                        Number(response.status) < 400) continue;
+                    if (finding.type === "server-identification") continue;
+                    if (finding.type === "server-version-disclosure" && Number(response.status) < 400) continue;
                     const key = [finding.type, finding.platform, finding.value, response.method, url].join("|");
                     if (seen.has(key)) continue;
                     seen.add(key);
