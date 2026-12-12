@@ -5,6 +5,7 @@
         static id = "DebugModeInspector_Business";
         static title = "Debug Mode Business";
         static description = "Handles DebugMode viewer commands.";
+        static passiveOnly = true;
         static autoInitialize = true;
         static initializeOnStartup = true;
         static alwaysInitialize = true;
