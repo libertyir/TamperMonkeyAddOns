@@ -25,7 +25,8 @@
             { id: "DebugModeInspector_Scanner", type: "module" },
             { id: "DebugModeInspector_Watcher", type: "module" },
             { id: "DebugModeInspector_Viewer", type: "module" },
-            { id: "DebugModeInspector_Provider", type: "provider" }
+            { id: "DebugModeInspector_Provider", type: "provider" },
+            { id: "DebugModeInspector_Business", type: "module" }
         ]
     });
 })(Framework);
