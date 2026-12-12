@@ -1064,7 +1064,9 @@
                     const finding = row.Payload && typeof row.Payload === "object"
                         ? this.sanitizePersistentFinding(row.Payload) : null;
                     if (!finding || !this.isPersistentSecurityFinding(finding)) continue;
-                    finding.id = finding.id || row.Id || row.Key || this.createFindingId(finding);
+                    // Re-key legacy path-scoped records into the domain-level identity
+                    // in memory. Existing historical rows remain untouched.
+                    finding.id = this.createFindingId(finding);
                     this.passiveFindings.set(finding.id, finding);
                 }
                 this.refreshPassiveResult();
@@ -1217,8 +1219,8 @@
                 typeof response?.content === "string" ? response.content : "";
             const headers = response?.headers && typeof response.headers === "object" ? response.headers : {};
             const status = Number(response?.status ?? response?.httpStatus ?? response?.record?.httpStatus) || 0;
-            const hasServerHeader = Boolean(headers.server || headers.Server);
-            if (!body && !(status >= 400 && status <= 599) && !hasServerHeader) return 0;
+            // Even an empty body can carry security-relevant response headers.
+            // Every ResourceScanner response event is analyzed, regardless of status/body.
             const normalized = {
                 ...response, body: body.slice(0, 1024 * 1024), headers,
                 url: response.url || location.href, status,
