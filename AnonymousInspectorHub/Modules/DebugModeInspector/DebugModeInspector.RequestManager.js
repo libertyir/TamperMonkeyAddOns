@@ -34,7 +34,7 @@
             this.allowedMethods = new Set(
                 Array.isArray(options.allowedMethods)
                     ? options.allowedMethods.map(method => String(method).toUpperCase())
-                    : ["GET", "HEAD", "OPTIONS"]
+                    : ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
             );
 
             this.requestCount = 0;
@@ -396,7 +396,10 @@
                 const findings = this.contentAnalyzer.analyze(result, {
                     url: result.url,
                     source: "Deep Analyze HTTP " + status
-                });
+                }).filter(finding =>
+                    !["server-identification", "server-version-disclosure"].includes(finding.type) ||
+                    (status >= 400 && finding.type === "server-version-disclosure")
+                );
                 for (const finding of findings) {
                     const signature = [finding.type, finding.platform, finding.value, finding.url].join("|");
                     const duplicate = this.contentFindings.find(item =>
