@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.201",
+    "Version": "1.1.202",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -673,11 +673,21 @@
                 {
                     "id": "Modules_CommonTestFilesModule_CommonTestFiles_Scanner",
                     "path": "Modules/CommonTestFiles/CommonTestFiles_Scanner.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "CommonTestFilesModule",
                     "componentId": "CommonTestFiles_Scanner",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_CommonTestFilesModule_CommonTestFiles_PleskTest",
+                    "path": "Modules/CommonTestFiles/CommonTestFiles.PleskTest.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "CommonTestFilesModule",
+                    "componentId": "CommonTestFiles_PleskTest",
                     "role": "component"
                 },
                 {
