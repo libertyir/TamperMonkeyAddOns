@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="راهنمای نصب، اتصال و استفاده از پروژه‌های TamperMonkeyAddOns">
+<title>TamperMonkey Add-Ons | راهنما و شروع سریع</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131b2e;--panel2:#18233a;--line:#2a3854;--text:#e9eef8;--muted:#a9b7ce;--accent:#70b7ff;--green:#73d6ad;--orange:#ffc477}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0,#1b3150 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.85 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.wrap{max-width:1120px;margin:auto;padding:28px 20px 70px}
+header{padding:42px 0 30px;border-bottom:1px solid var(--line)}.eyebrow{color:var(--green);font-weight:700;letter-spacing:.04em}
+h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.3;margin:10px 0}h2{font-size:1.5rem;margin:0 0 14px}h3{font-size:1.12rem;margin:0 0 8px}p{margin:8px 0;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}nav a,.link{border:1px solid var(--line);border-radius:9px;padding:8px 13px;background:#111a2b}
+section{margin-top:30px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:15px}
+.card{background:linear-gradient(145deg,var(--panel),#10182a);border:1px solid var(--line);border-radius:15px;padding:19px;min-width:0}
+.card p{margin:8px 0 14px}.meta{font-size:.86rem;color:var(--muted)}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.btn{display:inline-block;background:var(--accent);color:#071321;padding:8px 13px;border-radius:8px;font-weight:700}.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+ol,ul{padding-right:22px;color:var(--muted)}li{margin:5px 0}code{direction:ltr;unicode-bidi:embed;background:#0a1221;border:1px solid var(--line);padding:2px 6px;border-radius:5px;color:#d9e8ff}
+.notice{border-right:3px solid var(--orange);padding:10px 14px;background:#201d1a;border-radius:8px;color:#e8d8c4}.ok{border-right-color:var(--green)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.step{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.num{color:var(--green);font-weight:800}
+footer{border-top:1px solid var(--line);margin-top:38px;padding-top:20px;color:var(--muted);font-size:.9rem}
+.en{direction:ltr;text-align:left;border-top:1px dashed var(--line);margin-top:12px;padding-top:10px;font-size:.92rem}
+@media(max-width:600px){.wrap{padding:16px 13px 45px}header{padding-top:25px}.card{padding:15px}}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+<div class="eyebrow">LIBERTYIR · USERSCRIPT COLLECTION</div>
+<h1>راهنمای پروژه‌های Tampermonkey</h1>
+<p>نصب سریع، اتصال و راهنمای استفاده از اسکریپت‌ها و ابزارهای این مخزن؛ همراه با توضیح ChatGPT Manager.</p>
+<div class="en">A practical installation, connection and usage guide for the userscripts and browser tools in this repository.</div>
+<nav>
+<a href="#quick">شروع سریع</a><a href="#projects">پروژه‌ها</a><a href="#aih">Anonymous Inspector Hub</a><a href="#chatgpt">ChatGPT Manager</a><a href="#troubleshoot">عیب‌یابی</a><a href="https://github.com/libertyir/TamperMonkeyAddOns">مخزن GitHub</a>
+</nav>
+</header>
+
+<section id="quick">
+<h2>شروع سریع و اتصال اولیه</h2>
+<div class="steps">
+<div class="step"><div class="num">01 · نصب افزونه</div><p>افزونه <a href="https://www.tampermonkey.net/">Tampermonkey</a> را برای مرورگرت نصب و فعال کن.</p></div>
+<div class="step"><div class="num">02 · نصب اسکریپت</div><p>لینک نصب هر پروژه را باز کن؛ Tampermonkey صفحه نصب را نشان می‌دهد. گزینه Install را بزن.</p></div>
+<div class="step"><div class="num">03 · فعال‌سازی</div><p>در Dashboard مطمئن شو اسکریپت نصب و Enabled است. در صورت نیاز صفحه هدف را Refresh کن.</p></div>
+<div class="step"><div class="num">04 · اجرا</div><p>بسته به پروژه، ابزار از منوی Tampermonkey، منوی شناور صفحه یا به‌صورت خودکار فعال می‌شود.</p></div>
+</div>
+<p class="notice ok">به‌روزرسانی: اسکریپت‌هایی که از لینک Raw همین مخزن نصب شده‌اند، در صورت داشتن metadata به‌روزرسانی، از همان منبع نسخه جدید را دریافت می‌کنند. نصب مجدد معمولاً لازم نیست.</p>
+</section>
+
+<section id="projects">
+<h2>فهرست پروژه‌ها</h2>
+<div class="grid">
+<article class="card">
+<h3>Anonymous Inspector Hub (AIH)</h3><div class="meta">ابزار ماژولار بررسی منابع و شواهد فنی وب‌سایت</div>
+<p>مشاهده ساختار و منابع، تحلیل API، بررسی افشای فایل‌ها و پیکربندی‌ها، کشف داده حساس و بررسی خطاها و اطلاعات تشخیصی. عملیات فعال باید فقط در محدوده مجاز انجام شود.</p>
+<div class="actions"><a class="btn" href="https://raw.githubusercontent.com/libertyir/TamperMonkeyAddOns/main/AnonymousInspectorHub/AnonymousInspectorHub.user.js">نصب AIH</a><a class="btn secondary" href="https://libertyir.github.io/TamperMonkeyAddOns/AnonymousInspectorHub/help/">راهنمای کامل AIH</a><a class="btn secondary" href="https://github.com/libertyir/TamperMonkeyAddOns/tree/main/AnonymousInspectorHub">سورس</a></div>
+<div class="meta">Userscript: 1.1.7 · Manifest بررسی‌شده: 1.1.265</div>
+</article>
+<article class="card">
+<h3>ChatGPT Manager</h3><div class="meta">مدیریت گفتگوها و Projects حساب ChatGPT</div>
+<p>فهرست و جست‌وجوی گفتگوها، مشاهده فعال و آرشیوشده، عملیات گروهی، انتقال گفتگو بین پروژه‌ها و ساخت/تغییرنام/حذف پروژه‌ها. رابط فارسی و انگلیسی دارد.</p>
+<div class="actions"><a class="btn" href="https://raw.githubusercontent.com/libertyir/TamperMonkeyAddOns/main/ChatGPTManager/ChatGPTManager.user.js">نصب ChatGPT Manager</a><a class="btn secondary" href="https://libertyir.github.io/TamperMonkeyAddOns/ChatGPTManager/Index.html">اجرای مستقل</a><a class="btn secondary" href="https://github.com/libertyir/TamperMonkeyAddOns/tree/main/ChatGPTManager">سورس و README</a></div>
+<div class="meta">Userscript: 0.7.4 · برای عملیات حساب، Broker در تب واردشده ChatGPT لازم است.</div>
+</article>
+<article class="card">
+<h3>DS_Store Finder &amp; Viewer</h3><div class="meta">ابزار مستقل Simples</div>
+<p>فایل <code>.DS_Store</code> مسیر جاری را بررسی و در صورت معتبر بودن، نام ورودی‌های ذخیره‌شده در آن را در یک پنجره نمایش می‌دهد.</p>
+<div class="actions"><a class="btn" href="https://raw.githubusercontent.com/libertyir/TamperMonkeyAddOns/main/Simples/DS_Store-Viewer.js">نصب DS_Store Viewer</a><a class="btn secondary" href="https://github.com/libertyir/TamperMonkeyAddOns/blob/main/Simples/DS_Store-Viewer.js">مشاهده کد</a></div>
+<div class="meta">Version: 2.0 · مستقل از AIH</div>
+</article>
+<article class="card">
+<h3>Git Config Inspector</h3><div class="meta">ابزار مستقل Simples</div>
+<p>مسیر نسبی <code>.git/config</code> را با درخواست same-origin بررسی می‌کند؛ در صورت تشخیص ساختار Git config معتبر، آیکون نمایش داده و محتوای فایل را در پنجره قابل کپی باز می‌کند.</p>
+<div class="actions"><a class="btn" href="https://raw.githubusercontent.com/libertyir/TamperMonkeyAddOns/main/Simples/GitConfigInspector.js">نصب Git Config Inspector</a><a class="btn secondary" href="https://github.com/libertyir/TamperMonkeyAddOns/blob/main/Simples/GitConfigInspector.js">مشاهده کد</a></div>
+<div class="meta">Version: 1.0 · مستقل از AIH</div>
+</article>
+<article class="card">
+<h3>TradingView GoPro Dialog Remover</h3><div class="meta">اسکریپت سبک TradingView</div>
+<p>در صفحات Chart سایت TradingView، پنجره‌های تبلیغ ارتقا به GoPro را بررسی می‌کند و در صورت پیدا شدن، آن پنجره را می‌بندد.</p>
+<div class="actions"><a class="btn" href="https://raw.githubusercontent.com/libertyir/TamperMonkeyAddOns/main/Tradingview/TradingviewGoproRemove.js">نصب TradingView script</a><a class="btn secondary" href="https://github.com/libertyir/TamperMonkeyAddOns/blob/main/Tradingview/TradingviewGoproRemove.js">مشاهده کد</a></div>
+<div class="meta">فقط روی <code>tradingview.com/chart/</code> اجرا می‌شود.</div>
+</article>
+</div>
+</section>
+
+<section id="aih">
+<h2>اتصال و استفاده از Anonymous Inspector Hub</h2>
+<div class="card">
+<h3>نصب و اولین اجرا</h3>
+<ol>
+<li>از دکمه نصب بالا، Userscript مربوط به AIH را نصب و فعال کن.</li>
+<li>یک صفحه HTTP/HTTPS باز کن و دکمه شناور AIH یا فرمان AIH را از منوی Tampermonkey اجرا کن.</li>
+<li>در Settings، قوانین سایت و ماژول‌های مورد نیاز را بررسی کن.</li>
+<li>ماژول‌ها و Viewerها را بر اساس نیاز فعال کن؛ وجود یک Asset در Manifest به‌معنی اجرای خودکار آن نیست.</li>
+<li>برای مشاهده منابع و شواهد، از Web Structure و Viewerهای متناسب استفاده کن. عملیات فعال را فقط با مجوز و در محدوده مشخص اجرا کن.</li>
+</ol>
+<h3>انتخاب و اتصال Storage</h3>
+<ul>
+<li><b>GM:</b> گزینه ساده و پیش‌فرض برای ذخیره داده‌های عملیاتی در فضای Tampermonkey.</li>
+<li><b>Web API:</b> اتصال HTTP به Agent محلی یا سرور API؛ آدرس endpoint و Bearer token را در تنظیمات Data Provider وارد کن.</li>
+<li><b>WebSocket:</b> اتصال پایدار به Agent سازگار از طریق مسیر WebSocket.</li>
+</ul>
+<p>تنظیمات پایه، پیکربندی ماژول‌ها، اطلاعات اتصال و cache فایل‌های AssetManager در GM باقی می‌مانند. تغییر Adapter به‌تنهایی داده‌های قبلی را منتقل یا همگام نمی‌کند.</p>
+<h3>راه‌اندازی Agent محلی (اختیاری)</h3>
+<ol>
+<li>Python 3.10+ نصب باشد.</li>
+<li>وارد پوشه <code>AnonymousInspectorHub/Agent</code> شو و محیط مجازی بساز؛ فایل <code>requirements.txt</code> را نصب کن.</li>
+<li>از <code>.env.example</code> یک فایل <code>.env</code> بساز و سپس <code>python run.py</code> را اجرا کن.</li>
+<li>Agent به‌صورت پیش‌فرض روی <code>127.0.0.1:8787</code> اجرا می‌شود و Bearer token را تولید و در فایل خصوصی <code>.agent-token</code> ذخیره می‌کند.</li>
+<li>در AIH آدرس <code>http://127.0.0.1:8787/api/v1</code> و Token را وارد کن و WebAPI یا WebSocket را انتخاب کن.</li>
+</ol>
+<p><a href="https://github.com/libertyir/TamperMonkeyAddOns/blob/main/AnonymousInspectorHub/Agent/README.md">راهنمای کامل Agent و تنظیم SQLite / MySQL / SQL Server</a></p>
+<p class="notice">AIH را فقط روی سایت‌هایی استفاده کن که مالک آن‌ها هستی یا مجوز بررسی‌شان را داری. Agent محلی را بدون HTTPS، محدودیت دسترسی و پیکربندی امنیتی مناسب روی شبکه عمومی منتشر نکن.</p>
+</div>
+</section>
+
+<section id="chatgpt">
+<h2>ChatGPT Manager چیست و چگونه وصل می‌شود؟</h2>
+<div class="card">
+<p>ChatGPT Manager یک ابزار سمت مرورگر برای مدیریت گفتگوها و پروژه‌های حساب ChatGPT است. این ابزار دو شیوه اجرا دارد:</p>
+<ul>
+<li><b>حالت Tampermonkey:</b> از منوی Tampermonkey روی هر صفحه، پنجره مدیریت را باز می‌کند.</li>
+<li><b>حالت مستقل:</b> صفحه GitHub Pages رابط برنامه را باز می‌کند؛ برای عملیات روی حساب همچنان به Broker نیاز دارد.</li>
+</ul>
+<h3>اتصال سریع Broker</h3>
+<ol>
+<li>Userscript را نصب و فعال کن؛ اسکریپت روی صفحات وب اجرا می‌شود تا منوی Manager در دسترس باشد.</li>
+<li>یک تب <a href="https://chatgpt.com/">ChatGPT</a> باز کن و وارد حساب خودت شو. تب باید باز بماند و Userscript در آن فعال باشد.</li>
+<li>در هر صفحه‌ای منوی Tampermonkey را باز و گزینه <b>ChatGPT Manager</b> را انتخاب کن؛ یا صفحه مستقل را باز کن.</li>
+<li>Manager از طریق Broker فعال در تب احراز هویت‌شده، درخواست‌های مجاز حساب را ارسال می‌کند. وضعیت اتصال در خود برنامه مشخص می‌شود.</li>
+</ol>
+<h3>چه کارهایی انجام می‌دهد؟</h3>
+<ul>
+<li>فهرست‌کردن و جست‌وجوی گفتگوها و تفکیک گفتگوهای فعال و آرشیوشده.</li>
+<li>بایگانی، بازیابی، تغییر نام، حذف و انتقال گفتگوها؛ امکان اجرای عملیات گروهی.</li>
+<li>مشاهده و مدیریت Projects شامل ساخت، تغییر نام و حذف پروژه و انتخاب پروژه مقصد برای گفتگو.</li>
+<li>نمایش پیشرفت، خطاها و نتیجه عملیات؛ رابط فارسی/انگلیسی و تنظیم پوسته.</li>
+</ul>
+<p class="notice">این پروژه از endpointهای داخلی وب ChatGPT استفاده می‌کند، نه از OpenAI Public API. این endpointها رسمی و تضمین‌شده نیستند و ممکن است تغییر کنند. توکن نشست باید داخل تب ChatGPT باقی بماند و نباید در GM Storage، localStorage، DOM یا لاگ‌ها ذخیره شود. عملیات حذف گفتگو یا پروژه را با دقت انجام بده.</p>
+<div class="actions"><a class="btn" href="https://raw.githubusercontent.com/libertyir/TamperMonkeyAddOns/main/ChatGPTManager/ChatGPTManager.user.js">نصب</a><a class="btn secondary" href="https://libertyir.github.io/TamperMonkeyAddOns/ChatGPTManager/Index.html">بازکردن Manager</a><a class="btn secondary" href="https://github.com/libertyir/TamperMonkeyAddOns/blob/main/ChatGPTManager/README.md">راهنمای پروژه</a></div>
+</div>
+</section>
+
+<section id="troubleshoot">
+<h2>عیب‌یابی سریع</h2>
+<div class="card">
+<ul>
+<li><b>منوی اسکریپت دیده نمی‌شود:</b> بررسی کن Tampermonkey فعال باشد، اسکریپت Enabled باشد و صفحه بعد از نصب Refresh شده باشد.</li>
+<li><b>AIH باز نمی‌شود:</b> Console مرورگر را برای خطای بارگذاری AssetManager یا main.js بررسی کن؛ سپس Asset Cache را از تنظیمات AIH تازه‌سازی کن.</li>
+<li><b>ChatGPT Manager باز می‌شود ولی به حساب وصل نیست:</b> تب ChatGPT را باز و وارد حساب شو، Userscript را در آن تب فعال نگه دار و دوباره وضعیت Broker را بررسی کن.</li>
+<li><b>داده‌های ChatGPT ناقص‌اند یا عملیات خطا می‌دهد:</b> احتمال تغییر endpoint داخلی وجود دارد؛ خطای واقعی و پاسخ redacted باید بررسی شود، نه اینکه ساختار پاسخ حدس زده شود.</li>
+<li><b>اسکریپت مستقل اثری ندارد:</b> دامنه و مسیر صفحه را با بخش @match آن مقایسه کن؛ بعضی اسکریپت‌ها فقط در مسیر مشخص فعال می‌شوند.</li>
+</ul>
+</div>
+</section>
+
+<footer>
+<p>مخزن اصلی: <a href="https://github.com/libertyir/TamperMonkeyAddOns">github.com/libertyir/TamperMonkeyAddOns</a></p>
+<p>این راهنما بر اساس فایل‌ها و metadata موجود در شاخه main تهیه شده است. وضعیت واقعی endpointها و رفتار اجرایی باید در مرورگر بررسی شود.</p>
+<div class="en">This guide reflects the repository files and metadata on main. Live endpoint behavior and browser execution still require runtime verification.</div>
+</footer>
+</div></body></html>
