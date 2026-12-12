@@ -1,0 +1,169 @@
+{
+  "generatedFrom": "AssetManifest.json",
+  "manifestVersion": "1.1.250",
+  "auditedAt": "2026-12-13",
+  "modules": [
+    {
+      "id": "AdminPanelModule",
+      "title": "AdminPanel Inspector",
+      "en": "Inspect exposed administrative-panel paths and artifacts.",
+      "fa": "بررسی مسیرها و نشانه‌های پنل مدیریت افشاشده."
+    },
+    {
+      "id": "ApachiServerStatusModule",
+      "title": "Apache Server Status",
+      "en": "Inspect Apache server-status exposure.",
+      "fa": "بررسی صفحهٔ وضعیت Apache."
+    },
+    {
+      "id": "ApiAnalyzerModule",
+      "title": "API Analyzer",
+      "en": "Passively observe same-site and related-subdomain API/network exchanges.",
+      "fa": "مشاهدهٔ passive تبادل API و شبکه در سایت و زیردامنه‌های مرتبط."
+    },
+    {
+      "id": "ApiDocsModule",
+      "title": "API Docs Inspector",
+      "en": "Detect and inspect API documentation interfaces.",
+      "fa": "شناسایی و بررسی رابط مستندات API."
+    },
+    {
+      "id": "CommonTestFilesModule",
+      "title": "Common Test Files",
+      "en": "Check common test/sample artifacts, including the Plesk workflow where implemented.",
+      "fa": "بررسی فایل‌های تست/نمونه، از جمله جریان Plesk در صورت پیاده‌سازی."
+    },
+    {
+      "id": "DS_StoreModule",
+      "title": "DS_Store Inspector",
+      "en": "Parse exposed macOS .DS_Store metadata.",
+      "fa": "تحلیل فرادادهٔ DS_Store افشاشده."
+    },
+    {
+      "id": "DebugModeInspector",
+      "title": "Debug Mode Inspector",
+      "en": "Passively observe page/response evidence and run controlled diagnostics on request.",
+      "fa": "مشاهدهٔ passive شواهد صفحه/پاسخ و اجرای بررسی کنترل‌شده با درخواست کاربر."
+    },
+    {
+      "id": "DirectoryBrowsingModule",
+      "title": "Directory Browsing",
+      "en": "Inspect directory-listing exposure and entries.",
+      "fa": "بررسی directory listing و ورودی‌های آن."
+    },
+    {
+      "id": "EnvFileModule",
+      "title": "Environment File Inspector",
+      "en": "Inspect exposed environment/configuration files.",
+      "fa": "بررسی فایل‌های env و پیکربندی افشاشده."
+    },
+    {
+      "id": "GitConfigModule",
+      "title": "Git Config Inspector",
+      "en": "Inspect exposed Git configuration and remotes.",
+      "fa": "بررسی فایل پیکربندی Git و remoteها."
+    },
+    {
+      "id": "GitRepositoryInspectorModule",
+      "title": "Git Repository Inspector",
+      "en": "Inspect exposed Git metadata without downloading repository objects.",
+      "fa": "بررسی فرادادهٔ Git بدون دریافت objectهای مخزن."
+    },
+    {
+      "id": "GraphQLModule",
+      "title": "GraphQL Inspector",
+      "en": "Inspect GraphQL endpoint/schema evidence.",
+      "fa": "بررسی شواهد endpoint و schema گراف‌کیوال."
+    },
+    {
+      "id": "HealthCheckModule",
+      "title": "Health Check Inspector",
+      "en": "Inspect common health-check endpoints.",
+      "fa": "بررسی endpointهای health check."
+    },
+    {
+      "id": "ImageFileViewerModule",
+      "title": "Image File Viewer",
+      "en": "Internal image preview and file-hash viewer.",
+      "fa": "نمایشگر داخلی تصویر و hash فایل."
+    },
+    {
+      "id": "JavaScriptViewerModule",
+      "title": "JavaScript Viewer",
+      "en": "View original or unminified JavaScript source where supported.",
+      "fa": "نمایش سورس JavaScript اصلی یا خواناتر در صورت پشتیبانی."
+    },
+    {
+      "id": "MetricsModule",
+      "title": "Metrics Inspector",
+      "en": "Inspect exposed application/server metrics endpoints.",
+      "fa": "بررسی endpointهای metrics افشاشده."
+    },
+    {
+      "id": "OpenAPIModule",
+      "title": "OpenAPI Inspector",
+      "en": "Inspect OpenAPI documents and specifications.",
+      "fa": "بررسی مستندات و مشخصات OpenAPI."
+    },
+    {
+      "id": "PhpInfoModule",
+      "title": "PHP Info Inspector",
+      "en": "Inspect exposed PHP information pages.",
+      "fa": "بررسی صفحات phpinfo افشاشده."
+    },
+    {
+      "id": "PlainTextViewerModule",
+      "title": "Plain Text Viewer",
+      "en": "Internal viewer for text, source, CSS, JavaScript, XML and JSON.",
+      "fa": "نمایشگر داخلی متن، سورس، CSS، JavaScript، XML و JSON."
+    },
+    {
+      "id": "RedocModule",
+      "title": "ReDoc Inspector",
+      "en": "Detect and view ReDoc API documentation.",
+      "fa": "شناسایی و نمایش مستندات ReDoc."
+    },
+    {
+      "id": "ScalarModule",
+      "title": "Scalar Inspector",
+      "en": "Detect and view Scalar API documentation.",
+      "fa": "شناسایی و نمایش مستندات Scalar."
+    },
+    {
+      "id": "SensitiveDataInspectorModule",
+      "title": "Sensitive Data Inspector",
+      "en": "Monitor current page and managed resources for exposed secrets and credentials.",
+      "fa": "پایش صفحه و منابع مدیریت‌شده برای یافتن secret و credential افشاشده."
+    },
+    {
+      "id": "ServerInfoModule",
+      "title": "Server Info Inspector",
+      "en": "Inspect server and platform identification information.",
+      "fa": "بررسی اطلاعات شناسایی سرور و پلتفرم."
+    },
+    {
+      "id": "StatusModule",
+      "title": "Status Inspector",
+      "en": "Inspect common status endpoints and pages.",
+      "fa": "بررسی endpointها و صفحات وضعیت."
+    },
+    {
+      "id": "SwaggerUIModule",
+      "title": "Swagger UI Inspector",
+      "en": "Detect and view Swagger UI API documentation.",
+      "fa": "شناسایی و نمایش مستندات Swagger UI."
+    },
+    {
+      "id": "VisualStudioInspectorModule",
+      "title": "Visual Studio Workspace Inspector",
+      "en": "Inspect exposed .vs workspace artifacts and related project data.",
+      "fa": "بررسی داده‌های workspace افشاشدهٔ Visual Studio."
+    },
+    {
+      "id": "WebStructureInspectorModule",
+      "title": "Web Structure Inspector",
+      "en": "Persistently collect and explore observed resources, routes, files and directory evidence.",
+      "fa": "جمع‌آوری پایدار و نمایش منابع، مسیرها، فایل‌ها و شواهد پوشه‌ای."
+    }
+  ]
+}
