@@ -1015,8 +1015,7 @@
                 "physical-filesystem-path", "source-file-path",
                 "response-content-path-disclosure", "debug-error-signature",
                 "server-version-disclosure", "dotnet-runtime-version-disclosure",
-                "server-software-fingerprint", "framework-version-fingerprint",
-                "active-platform-finding"
+                "framework-version-fingerprint", "active-platform-finding"
             ]);
             return Boolean(finding && typeof finding === "object" && allowedTypes.has(String(finding.type || "")));
         }
