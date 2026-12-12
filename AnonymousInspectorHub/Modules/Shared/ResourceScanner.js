@@ -92,6 +92,10 @@
             }
         }
 
+        hasContentObservers() {
+            return (this.listeners.get("resource:content")?.size || 0) > 0;
+        }
+
         publishContent(url, content, metadata = {}) {
             if (typeof url !== "string" || typeof content !== "string") return false;
             let normalizedUrl;
@@ -959,12 +963,14 @@
                 // Only explicit access-denied and missing-resource responses
                 // are terminal at the core layer. All other outcomes continue
                 // to GET so the requesting module can validate the body.
-                if ((status === 403 || status === 404) && !options.allowErrorContent && !options.needContent) {
+                const observeErrorContent = this.hasContentObservers();
+                if ((status === 403 || status === 404) && !options.allowErrorContent && !options.needContent && !observeErrorContent) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
-                // Content observers need the actual 403/404 response body.
-                return this.processGet(url, options);
+                // Passive observers need error-page bodies even when the requesting
+                // module (for example Grabber) did not ask ResourceScanner to return them.
+                return this.processGet(url, { ...options, observeErrorContent });
 
             } finally {
                 this.releaseResponse(response);
@@ -993,7 +999,7 @@
                 // The core only owns transport/access checks for explicit
                 // 403 and 404 responses. Every other HTTP response body is
                 // handed to the requesting module without semantic inspection.
-                if ((status === 403 || status === 404) && !options.allowErrorContent) {
+                if ((status === 403 || status === 404) && !options.allowErrorContent && !options.observeErrorContent) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
@@ -1006,6 +1012,14 @@
                 const headers = response.headers;
 
                 if (status === 403 || status === 404) {
+                    if (options.observeErrorContent && content) {
+                        this.publishContent(url, content, {
+                            status, contentType: headers["content-type"] || null,
+                            headers, method: "GET", source: options.source || "ResourceScanner",
+                            contentLength: this.parseLength(headers["content-length"]) || content.length,
+                            truncated: bodyRead.truncated === true
+                        });
+                    }
                     const failure = await this.saveHttpFailure(url, response, options);
                     return {
                         ...failure,
@@ -1015,6 +1029,17 @@
                         headers,
                         contentValidated: false
                     };
+                }
+
+                // Error bodies (including 5xx) are useful to passive diagnostics
+                // even when the requesting module only needs the HTTP result.
+                if (status >= 400 && options.observeErrorContent && content) {
+                    this.publishContent(url, content, {
+                        status, contentType: headers["content-type"] || null,
+                        headers, method: "GET", source: options.source || "ResourceScanner",
+                        contentLength: this.parseLength(headers["content-length"]) || content.length,
+                        truncated: bodyRead.truncated === true
+                    });
                 }
                 // Detect generic custom 403/404 pages even when the server
                 // incorrectly returns HTTP 200. Domain-specific validation

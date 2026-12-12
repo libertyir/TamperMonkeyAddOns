@@ -1061,6 +1061,42 @@
             await this.persistQueue;
         }
 
+        mergeObservedPlatforms(detections, fingerprintResult, response) {
+            const merged = new Map((this.detectedPlatforms || []).map(item => [item.id, { ...item, evidence: Array.isArray(item.evidence) ? [...item.evidence] : [] }]));
+            const add = item => {
+                if (!item || typeof item.id !== "string") return;
+                const current = merged.get(item.id) || { id: item.id, confidence: 0, version: null, evidence: [] };
+                current.confidence = Math.max(Number(current.confidence) || 0, Number(item.confidence) || 0);
+                current.version = item.version || current.version || null;
+                for (const evidence of item.evidence || []) {
+                    const value = typeof evidence === "string" ? evidence : evidence.value || evidence.type || "";
+                    if (value && !current.evidence.some(existing => (typeof existing === "string" ? existing : existing.value || existing.type || "") === value)) current.evidence.push(evidence);
+                }
+                merged.set(item.id, current);
+            };
+            for (const item of detections || []) add(item);
+            for (const item of fingerprintResult?.metadata?.platforms || []) add(item);
+            this.detectedPlatforms = [...merged.values()].sort((a, b) => b.confidence - a.confidence);
+            const generatedFindings = Array.isArray(fingerprintResult?.findings) ? fingerprintResult.findings : [];
+            const index = this.results.findIndex(item => item.platform === "Platform and Framework Identification");
+            const existing = index >= 0 ? this.results[index] : {
+                platform: "Platform and Framework Identification", status: "Observed",
+                findings: [], metadata: { platforms: [], passiveFingerprinting: true }
+            };
+            const byKey = new Map((existing.findings || []).map(item => [[item.type, item.platform, item.title, item.value, item.url].join("|"), item]));
+            for (const finding of generatedFindings) {
+                const enriched = { ...finding, url: finding.url || response.url, source: finding.source || "Observed response" };
+                byKey.set([enriched.type, enriched.platform, enriched.title, enriched.value, enriched.url].join("|"), enriched);
+            }
+            existing.findings = [...byKey.values()];
+            existing.metadata = { ...(existing.metadata || {}), platforms: this.detectedPlatforms, passiveFingerprinting: true, lastObservedUrl: response.url || null };
+            existing.status = "Observed";
+            if (index >= 0) this.results[index] = existing;
+            else this.results.push(existing);
+            this.report = this.report || {};
+            this.report.detectedPlatforms = this.detectedPlatforms;
+        }
+
         async processObservedResponse(response, source = "ResourceScanner") {
             const body = typeof response?.body === "string" ? response.body :
                 typeof response?.content === "string" ? response.content : "";
@@ -1077,6 +1113,20 @@
             this.passiveStats.responses++;
             this.passiveStats.lastObservedAt = new Date().toISOString();
             const candidates = [];
+            try {
+                const platformDetections = this.platformDetector?.detectResponse?.({
+                    body: normalized.body, headers: normalized.headers, url: normalized.url, status: normalized.status
+                }) || [];
+                const fingerprintResult = this.frameworkFingerprinter?.run?.({
+                    detectedPlatforms: platformDetections,
+                    context: { responseContent: normalized.body, responseUrl: normalized.url, responseHeaders: normalized.headers, status: normalized.status }
+                }) || null;
+                if (platformDetections.length || fingerprintResult?.metadata?.platforms?.length) {
+                    this.mergeObservedPlatforms(platformDetections, fingerprintResult, normalized);
+                }
+            } catch (error) {
+                Framework.Diagnostics?.log("warn", "DebugModeInspector", "passive-platform-analysis-failed", { source, message: error?.message });
+            }
             try {
                 if (this.errorSignatureAnalyzer?.analyze) candidates.push(...(this.errorSignatureAnalyzer.analyze(normalized, { source: "Passive " + source, url: normalized.url }) || []));
             } catch (error) { Framework.Diagnostics?.log("warn", "DebugModeInspector", "passive-signature-analysis-failed", { source, message: error?.message }); }

@@ -6,11 +6,14 @@
     class FrameworkFingerprinter {
         run(input = {}) {
             const detected = Array.isArray(input.detectedPlatforms) ? input.detectedPlatforms : [];
-            const html = document.documentElement?.outerHTML?.slice(0, 250000) || "";
-            const text = document.body?.innerText?.slice(0, 100000) || "";
-            const generator = document.querySelector('meta[name="generator" i]')?.getAttribute("content") || "";
+            const responseContent = typeof input.context?.responseContent === "string" ? input.context.responseContent.slice(0, 1024 * 1024) : null;
+            const html = responseContent !== null ? responseContent.slice(0, 250000) : (document.documentElement?.outerHTML?.slice(0, 250000) || "");
+            const text = responseContent !== null ? responseContent.slice(0, 100000) : (document.body?.innerText?.slice(0, 100000) || "");
+            const generator = responseContent !== null
+                ? (responseContent.match(/<meta\b[^>]*name\s*=\s*["']generator["'][^>]*content\s*=\s*["']([^"']{1,160})["']/i)?.[1] || "")
+                : (document.querySelector('meta[name="generator" i]')?.getAttribute("content") || "");
             const evidenceText = detected.flatMap(item => (item.evidence || []).map(evidence => evidence.value || "")).join("\n");
-            const sample = html + "\n" + text + "\n" + generator + "\n" + evidenceText;
+            const sample = responseContent !== null ? responseContent + "\n" + generator + "\n" + evidenceText : html + "\n" + text + "\n" + generator + "\n" + evidenceText;
             const definitions = [
                 { id: "ThinkPHP", version: /ThinkPHP(?:\s+(?:Framework\s*)?)?\s*[vV]?\s*(\d+(?:\.\d+){1,2})/i, marker: /think[\\/]exception[\\/]|vendor[\\/]topthink[\\/]framework|thinkphp[\\/]library[\\/]think|ThinkPHP/i },
                 { id: "Laravel", version: /Laravel Framework\s+v?([\d.]+)/i, marker: /Illuminate\\|Laravel Framework/i },
@@ -40,7 +43,7 @@
                     id: definition.id,
                     confidence,
                     version: versionMatch?.[1] || null,
-                    source: detectedItem ? "PlatformDetector + passive page evidence" : "Passive page evidence"
+                    source: detectedItem ? (responseContent !== null ? "PlatformDetector + observed response" : "PlatformDetector + passive page evidence") : (responseContent !== null ? "Observed response content" : "Passive page evidence")
                 });
 
                 if (definition.id === "Nginx" && detectedItem) {
@@ -55,7 +58,7 @@
                         description: "Nginx-compatible response headers or a characteristic default error page were detected. This identifies the responding web-server layer, not necessarily the application origin.",
                         value: versionMatch ? versionMatch[0] : "nginx (version not disclosed)",
                         source: "Passive response-header and error-page fingerprint",
-                        url: location.href
+                        url: input.context?.responseUrl || location.href
                     });
                 } else if (versionMatch) {
                     findings.push({
@@ -79,7 +82,8 @@
                 metadata: {
                     platforms,
                     generator: generator.slice(0, 160),
-                    passiveOnly: true
+                    passiveOnly: true,
+                    source: responseContent !== null ? "Observed response" : "Current page"
                 }
             };
         }

@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.220",
+    "Version": "1.1.221",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -743,7 +743,7 @@
                 {
                     "id": "Modules_DebugModeInspector_Entry",
                     "path": "Modules/DebugModeInspector.js",
-                    "version": "1.0.13",
+                    "version": "1.0.14",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",
@@ -848,7 +848,7 @@
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_FrameworkFingerprinter",
                     "path": "Modules/DebugModeInspector/DebugModeInspector.FrameworkFingerprinter.js",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
@@ -896,7 +896,7 @@
                 {
                     "id": "Modules_File_Modules_DebugModeInspector_DebugModeInspector_PlatformDetector",
                     "path": "Modules/DebugModeInspector/DebugModeInspector.PlatformDetector.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": false,
                     "role": "external"
@@ -1438,7 +1438,7 @@
                 {
                     "id": "Modules_File_Modules_Shared_ResourceScanner",
                     "path": "Modules/Shared/ResourceScanner.js",
-                    "version": "1.0.8",
+                    "version": "1.0.9",
                     "type": "javascript",
                     "required": false,
                     "role": "external"

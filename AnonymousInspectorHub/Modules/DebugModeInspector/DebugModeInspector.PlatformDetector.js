@@ -648,11 +648,11 @@
                 )
             );
 
-            evidence.push(
-                ...this.matchGlobals(
-                    signature.globals || []
-                )
-            );
+            if (context.includeGlobals !== false) {
+                evidence.push(
+                    ...this.matchGlobals(signature.globals || [])
+                );
+            }
 
             evidence.push(
                 ...this.matchGenerator(
@@ -695,6 +695,35 @@
         // ==================================================
         // DETECT ALL PLATFORMS
         // ==================================================
+
+        detectResponse(response = {}) {
+            const text = String(response.body || response.content || "").slice(0, 1024 * 1024);
+            const headers = {};
+            for (const [name, value] of Object.entries(response.headers || {})) {
+                headers[String(name).toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value ?? "");
+            }
+            const paths = [];
+            try {
+                const base = new URL(response.url || location.href, location.href);
+                paths.push(base.pathname);
+                for (const match of text.matchAll(/(?:src|href|action)\s*=\s*["']([^"'<>]+)["']/gi)) {
+                    try {
+                        const candidate = new URL(match[1], base);
+                        if (candidate.origin === base.origin) paths.push(candidate.pathname);
+                    } catch { }
+                }
+            } catch { }
+            const generator = text.match(/<meta\b[^>]*name\s*=\s*["']generator["'][^>]*content\s*=\s*["']([^"']{1,160})["']/i)?.[1]
+                || text.match(/<meta\b[^>]*content\s*=\s*["']([^"']{1,160})["'][^>]*name\s*=\s*["']generator["']/i)?.[1]
+                || "";
+            const context = { text, headers, paths: [...new Set(paths)], generator, includeGlobals: false };
+            const results = [];
+            for (const [platformId, signature] of Object.entries(PlatformDetector.signatures)) {
+                const result = this.detectOne(platformId, signature, context);
+                if (result) results.push({ ...result, source: "ResourceScanner response" });
+            }
+            return results.sort((a, b) => b.confidence - a.confidence);
+        }
 
         async detect(context = {}) {
             const text = this.getPageText().slice(0, 500000);
