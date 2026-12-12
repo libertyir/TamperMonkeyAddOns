@@ -49,7 +49,7 @@
             let status = transportStatus;
             if (!body && !(status >= 400 && status <= 599) && !(response.headers?.server || response.headers?.Server)) return [];
             const text = body
-                .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+                .replace(/<script\b[^>]*>|<\/script>/gi, " ")
                 .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
                 .replace(/<[^>]+>/g, " ")
                 .replace(/&(?:nbsp|quot|#39|amp);/gi, " ")
@@ -111,6 +111,36 @@
 
             const errorLike = (status >= 400 && status <= 599) ||
                 /Symfony Exception|Whoops!|Ignition|Exception Details:|Exception Type:|[A-Za-z_$][\\w.$]*Exception\\b|Stack trace|Traceback|Server Error|Fatal error|MethodNotAllowedHttpException|Method Not Allowed|Internal Server Error|Not Implemented|Developer Exception Page|Werkzeug Debugger|Whitelabel Error Page|panic:|goroutine \\d+ \\[running\\]/i.test(text);
+
+            // Fingerprint every observed page/response, even when it is not an error page.
+            for (const framework of this.frameworks) {
+                if (!framework.pattern.test(text)) continue;
+                const versionMatch = framework.version ? text.match(framework.version) : null;
+                add({
+                    id: "response-platform-" + framework.platform.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                    platform: framework.platform,
+                    type: "platform-identification",
+                    classification: "framework-fingerprint",
+                    confidence: 0.96,
+                    severity: "info",
+                    title: framework.platform + " identified in server response",
+                    description: "Framework-specific markers were observed in the page or response content.",
+                    value: versionMatch ? framework.platform + " " + versionMatch[1] : framework.platform
+                });
+                if (versionMatch) {
+                    add({
+                        id: "framework-version-" + framework.platform.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + versionMatch[1],
+                        platform: framework.platform,
+                        type: "framework-version-disclosure",
+                        classification: "runtime-version-disclosed",
+                        confidence: 0.98,
+                        severity: "medium",
+                        title: framework.platform + " version disclosed",
+                        description: "The page or response exposes an identifiable framework or runtime version.",
+                        value: framework.platform + " " + versionMatch[1]
+                    });
+                }
+            }
 
             if (errorLike) {
                 const exposedDebuggers = [
