@@ -380,6 +380,13 @@ Collector passive دیگر فقط به‌دلیل مشاهدهٔ URL درخوا�
 
 آزمایش کاربر نشان داد حجم زیاد GM حتی بدون خواندن payload می‌تواند مصرف حافظهٔ مرورگر را بالا ببرد. جدایی تنظیمات پایه از دادهٔ عملیاتی تثبیت شد.
 
+### 2026-12-11 — Sensitive Data validation and persistence
+- Tightened detector validation and reduced false positives; corrected cryptocurrency/address validation and removed the unrequested Ripple public-address detection path.
+- Added key-value SensitiveData persistence with separate source metadata and current-site restore/clear behavior.
+- Expanded passive managed-content delivery and independent CurrentPage monitoring; added Git remote URL detection and Plesk test-page signature detection.
+
+در ۱۱ دسامبر اعتبارسنجی Detectorها دقیق‌تر شد و False Positive کاهش یافت؛ ساختار ذخیره‌سازی Key/Value با Source جدا شد؛ بازیابی و پاک‌سازی به سایت جاری محدود شد؛ پایش CurrentPage و محتوای مدیریت‌شده گسترش یافت و تشخیص Git remote و صفحهٔ تست Plesk اضافه شد.
+
 ### 2026-12-12/13 — Diagnostics and DebugMode
 - Separated developer Debug logs into a short-lived bounded in-memory buffer; not persisted.
 - Removed DebugMode's global Diagnostics level side effect and excluded internal AIH logs from target-site reports.
@@ -387,9 +394,9 @@ Collector passive دیگر فقط به‌دلیل مشاهدهٔ URL درخوا�
 - Fixed passive-only scanner queue/cache lifecycle and passive observer ModuleManager result-cache behavior.
 - Fixed Viewer menu eligibility for a passive analyzer.
 - Made Business a required Viewer dependency, initialized before Viewer, kept alive, and called directly by Viewer.
-- Latest audited manifest: 1.1.250, ForceLoad false.
+- Latest audited manifest: 1.1.250, ForceLoad false. The bilingual documentation site, project landing page, searchable 27-module catalog and local SVG icon set were published on 2026-12-13. The full commit chronology is linked from `help/history.html`.
 
-لاگ‌های Debug توسعه به بافر کوتاه‌عمر و غیرپایدار جدا منتقل شدند. اثر جانبی تغییر Diagnostics سراسری از DebugMode حذف شد. معماری passive و نقش Watcher/Analyzer/Provider/Business/Viewer اصلاح شد. مشکلات چرخهٔ عمر passive و وابستگی الزامی Viewer به Business رفع شد. آخرین Manifest بررسی‌شده 1.1.250 و ForceLoad برابر false است.
+لاگ‌های Debug توسعه به بافر کوتاه‌عمر و غیرپایدار جدا منتقل شدند. اثر جانبی تغییر Diagnostics سراسری از DebugMode حذف شد. معماری passive و نقش Watcher/Analyzer/Provider/Business/Viewer اصلاح شد. مشکلات چرخهٔ عمر passive و وابستگی الزامی Viewer به Business رفع شد. راهنمای دوزبانه، صفحهٔ اصلی پروژه، فهرست جست‌وجوپذیر ۲۷ ماژول و آیکون‌های SVG محلی نیز در ۱۳ دسامبر منتشر شدند. تاریخچهٔ commitها در `help/history.html` آمده است. آخرین Manifest بررسی‌شده 1.1.250 و ForceLoad برابر false است.
 
 ## 16. Known caveats / موارد نیازمند توجه
 
