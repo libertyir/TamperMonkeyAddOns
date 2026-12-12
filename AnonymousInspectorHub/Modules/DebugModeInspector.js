@@ -473,6 +473,7 @@
 
             const detected = await detector.detect({
                 origin: location.origin,
+                url: location.href,
                 hostname: location.hostname,
                 pathname: location.pathname,
 
@@ -1225,34 +1226,57 @@
             this.vulnerabilityReport = null;
             this.report = null;
             try {
-                // Refresh the current DOM observation, but do not invoke the
-                // platform sweep, extension prober, resource crawler, or CVE lookup.
                 await this.inspectCurrentPageNow();
                 await this.loadSharedDependencies();
                 this.requestManagerInstance?.destroy?.();
                 this.requestManagerInstance = this.createRequestManager();
 
-                if (!this.diagnosticsScanner) {
-                    throw new Error("Controlled DiagnosticsScanner is unavailable.");
-                }
-
-                this.diagnosticsScanner.maxProbes = 40;
-                this.diagnosticsScanner.randomPathCount = 2;
                 const context = {
-                    origin: location.origin,
-                    hostname: location.hostname,
-                    pathname: location.pathname,
-                    url: location.href,
+                    origin: location.origin, url: location.href,
+                    hostname: location.hostname, pathname: location.pathname,
                     pageContent: this.collectCurrentPageContent()
                 };
-                const diagnosticResult = await this.diagnosticsScanner.run({
-                    ...context,
-                    requestManager: this.requestManagerInstance
+
+                // Restore platform/framework identification without platform probes,
+                // crawling, extension checks, or vulnerability lookups.
+                const platformDetections = await this.detectPlatforms(context);
+                const fingerprintResult = this.frameworkFingerprinter?.run({
+                    detectedPlatforms: platformDetections, context
+                }) || { findings: [], metadata: { platforms: [] } };
+                const platformMap = new Map();
+                for (const item of platformDetections) {
+                    platformMap.set(item.id, { ...item, version: item.version || null, evidence: Array.isArray(item.evidence) ? item.evidence : [] });
+                }
+                for (const item of fingerprintResult.metadata?.platforms || []) {
+                    const current = platformMap.get(item.id) || { id: item.id, confidence: item.confidence || 0.7, evidence: [] };
+                    current.version = item.version || current.version || null;
+                    current.confidence = Math.max(Number(current.confidence) || 0, Number(item.confidence) || 0);
+                    platformMap.set(item.id, current);
+                }
+                const pageText = String(context.pageContent || "");
+                const frameworkVersion = pageText.match(/\.NET Framework Version\s*:\s*([0-9]+(?:\.[0-9]+){1,3})/i)?.[1];
+                const aspNetVersion = pageText.match(/ASP\.NET Version\s*:\s*([0-9]+(?:\.[0-9]+){1,3})/i)?.[1];
+                if (frameworkVersion || aspNetVersion) {
+                    const dotnet = platformMap.get("DotNet") || { id: "DotNet", confidence: 0.99, evidence: [] };
+                    dotnet.version = [frameworkVersion ? ".NET Framework " + frameworkVersion : null, aspNetVersion ? "ASP.NET " + aspNetVersion : null].filter(Boolean).join(" | ");
+                    platformMap.set("DotNet", dotnet);
+                }
+                this.detectedPlatforms = [...platformMap.values()];
+                this.results = this.results.filter(result => result?.platform === "Passive Monitoring");
+                this.results.push({
+                    platform: "Platform and Framework Identification", status: "Completed",
+                    findings: Array.isArray(fingerprintResult.findings) ? fingerprintResult.findings : [],
+                    metadata: { platforms: this.detectedPlatforms, passiveFingerprinting: true }
                 });
 
+                if (!this.diagnosticsScanner) throw new Error("Controlled DiagnosticsScanner is unavailable.");
+                this.diagnosticsScanner.maxProbes = 40;
+                this.diagnosticsScanner.randomPathCount = 2;
+                const diagnosticResult = await this.diagnosticsScanner.run({
+                    ...context, requestManager: this.requestManagerInstance
+                });
                 const findings = Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [];
                 const requestHistory = this.requestManagerInstance?.getHistory?.() || [];
-                this.results = this.results.filter(result => result?.platform === "Passive Monitoring");
                 this.results.push({
                     platform: "Controlled Error Diagnostics",
                     status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
@@ -1260,32 +1284,24 @@
                     metadata: { ...(diagnosticResult?.metadata || {}), requestHistory },
                     error: diagnosticResult?.metadata?.error || null
                 });
-
-                const platformMap = new Map();
                 for (const finding of findings) {
-                    if (!["platform-identification", "framework-version-disclosure"].includes(finding.type)) continue;
-                    if (!finding.platform) continue;
+                    if (!["platform-identification", "framework-version-disclosure"].includes(finding.type) || !finding.platform) continue;
                     const entry = platformMap.get(finding.platform) || { id: finding.platform, confidence: finding.confidence || 0.9, evidence: [] };
+                    if (/version/i.test(finding.type) && finding.value) entry.version = finding.value;
                     entry.evidence.push({ type: finding.type, value: finding.value || finding.title });
                     platformMap.set(finding.platform, entry);
                 }
                 this.detectedPlatforms = [...platformMap.values()];
 
                 const analysis = await this.evidenceAnalyzer.analyze({
-                    results: this.results,
-                    detectedPlatforms: this.detectedPlatforms,
-                    context
+                    results: this.results, detectedPlatforms: this.detectedPlatforms, context
                 });
                 this.report = await this.reportBuilder.build({
-                    ...analysis,
-                    context,
-                    scannedAt: this.scannedAt,
+                    ...analysis, context, scannedAt: this.scannedAt,
                     duration: Date.now() - this.scanStartedAt,
                     detectionMode: "controlled-error-stimulation",
-                    detectedPlatforms: this.detectedPlatforms,
-                    selectedPlatforms: [],
-                    results: this.results,
-                    dependencyErrors: this.dependencyErrors,
+                    detectedPlatforms: this.detectedPlatforms, selectedPlatforms: [],
+                    results: this.results, dependencyErrors: this.dependencyErrors,
                     vulnerabilityReport: null
                 });
                 this.report = this.report && typeof this.report === "object" ? this.report : {};
@@ -1512,7 +1528,7 @@
             platformSection.appendChild(this.createElement("h4","","🧩 Platform and framework identification"));
             const platformMap=new Map();
             for (const platform of this.detectedPlatforms) {
-                platformMap.set(platform.id,{id:platform.id,version:null,evidence:[]});
+                platformMap.set(platform.id,{id:platform.id,version:platform.version||null,evidence:(platform.evidence||[]).map(item=>item.value||item.type||"Platform fingerprint detected.")});
             }
             for (const result of this.results) {
                 if (result.detected !== true || !result.platform || /^(Generic|Other|Extension Prober|Framework Diagnostics)$/i.test(result.platform)) continue;
@@ -1539,19 +1555,11 @@
             for (const platform of platformMap.values()) {
                 const row=this.createElement("div","aih-report-row");
                 row.appendChild(this.createElement("div","aih-report-name","✓ " + platform.id));
-                row.appendChild(this.createElement("div","aih-report-detail",[...new Set(platform.evidence)].slice(0,2).join("; ")||"Platform fingerprint detected."));
+                row.appendChild(this.createElement("div","aih-report-detail",[...new Set(platform.evidence)].slice(0,3).join("; ")||"Platform fingerprint detected."));
                 row.appendChild(this.createElement("div","aih-report-version",platform.version||"Version unknown"));
                 platformSection.appendChild(row);
             }
             root.appendChild(platformSection);
-
-            const serverItems=unique.filter(item=>item.type==="server-version-disclosure" && Number(item.httpStatus)>=400);
-            if(serverItems.length) {
-                const serverSection=this.createElement("section","aih-report-section");
-                serverSection.appendChild(this.createElement("h4","","🖥️ Server version disclosed in error response"));
-                for(const item of serverItems) serverSection.appendChild(this.renderFinding(item));
-                root.appendChild(serverSection);
-            }
 
             if(routeSignals.length) {
                 const routeSection=this.createElement("section","aih-report-section");
@@ -1561,12 +1569,14 @@
                 root.appendChild(routeSection);
             }
 
-            const pathItems=unique.filter(item=>!routeSignals.includes(item)&&(item.type==="response-content-path-disclosure"||/path|endpoint|stack.trace|source.location/i.test(String(item.type||""))||Array.isArray(item.candidates)));
-            const otherItems=unique.filter(item=>!pathItems.includes(item)&&!routeSignals.includes(item)&&item.type!=="extension-response-behavior"&&!serverItems.includes(item));
+            const actionableItems=unique.filter(item=>
+                ["high","critical"].includes(String(item.severity||"").toLowerCase()) &&
+                ["debug-error-signature","debugger-exposure","server-exception","stack-trace","response-content-path-disclosure","debug-error-disclosure"].includes(item.type)
+            );
             const evidenceSection=this.createElement("section","aih-report-section");
-            evidenceSection.appendChild(this.createElement("h4","","🔎 Exposed paths and diagnostic findings"));
-            if(!pathItems.length&&!otherItems.length) evidenceSection.appendChild(this.createElement("div","aih-report-muted","No path disclosure or actionable diagnostic finding was extracted."));
-            for(const item of [...pathItems,...otherItems]) evidenceSection.appendChild(this.renderFinding(item));
+            evidenceSection.appendChild(this.createElement("h4","","🔎 Critical debug and error disclosures"));
+            if(!actionableItems.length) evidenceSection.appendChild(this.createElement("div","aih-report-muted","No critical debug interface, detailed exception, stack trace, or internal path disclosure was confirmed."));
+            for(const item of actionableItems) evidenceSection.appendChild(this.renderFinding(item));
             root.appendChild(evidenceSection);
 
             if(this.vulnerabilityReport) root.appendChild(this.renderVulnerabilityReport(this.vulnerabilityReport));

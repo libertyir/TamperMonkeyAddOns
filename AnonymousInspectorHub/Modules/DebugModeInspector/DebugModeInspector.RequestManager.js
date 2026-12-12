@@ -396,10 +396,7 @@
                 const findings = this.contentAnalyzer.analyze(result, {
                     url: result.url,
                     source: "Deep Analyze HTTP " + status
-                }).filter(finding =>
-                    !["server-identification", "server-version-disclosure"].includes(finding.type) ||
-                    (status >= 400 && finding.type === "server-version-disclosure")
-                );
+                }).filter(finding => !["server-identification", "server-version-disclosure"].includes(finding.type));
                 for (const finding of findings) {
                     const signature = [finding.type, finding.platform, finding.value, finding.url].join("|");
                     const duplicate = this.contentFindings.find(item =>

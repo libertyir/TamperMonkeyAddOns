@@ -59,13 +59,8 @@
                 }) || [];
 
                 for (const finding of signatures) {
-                    // Plain Server headers on successful responses are not useful
-                    // debugging evidence. Keep version disclosure only on errors.
-                    if (finding.type === "server-identification") continue;
-                    // Expected 404 responses are recorded in the probe log, not
-                    // promoted to findings unless their bodies expose diagnostics. 
-                    if (finding.type === "http-error-response" && Number(response.status) === 404) continue;
-                    if (finding.type === "server-version-disclosure" && Number(response.status) < 400) continue;
+                    if (!["high", "critical"].includes(String(finding.severity || "").toLowerCase())) continue;
+                    if (finding.type !== "debug-error-signature") continue;
                     const key = [finding.type, finding.platform, finding.value, response.method, url].join("|");
                     if (seen.has(key)) continue;
                     seen.add(key);
@@ -84,11 +79,12 @@
                     });
                 }
 
-                // Preserve generic stack/path disclosures not covered by the
-                // specialized signature catalogue, but never report generic 200 pages.
-                if (Number(response.status) < 400 || !body) return;
+                // Fallback extraction is restricted to genuine server-side diagnostics.
+                if (Number(response.status) < 500 || !body) return;
+                const diagnosticBody = /Exception|Fatal error|Traceback|Stack trace|Server Error in ['"]\/['"] Application|Werkzeug Debugger|Whoops!|Ignition|Django Version:/i.test(body);
+                if (!diagnosticBody) return;
                 const pathMatch = body.match(/(?:[A-Z]:[\\/](?:inetpub|wwwroot|users|home|sites|app)[^\s"'<>]{0,400}|\/(?:var\/www|home\/[^/]+|srv\/www|usr\/share\/nginx|opt\/[^/]+|app)\/[^\s"'<>]{1,400})/i);
-                const stackMatch = body.match(/(?:#\d+\s+|at\s+)[^\s]{1,220}(?:\([^)]*\))?/);
+                const stackMatch = body.match(/(?:#\d+\s+[^\r\n]+?\.(?:php|js|ts|java|py|rb):\d+|at\s+[^\r\n]+?\.(?:js|ts|java):\d+:\d+|File\s+["'][^"']+["'],\s*line\s+\d+)/i);
                 if (!pathMatch && !stackMatch) return;
                 const type = pathMatch ? "response-content-path-disclosure" : "stack-trace";
                 const key = [type, response.method, url, pathMatch?.[0] || stackMatch?.[0]].join("|");
@@ -175,9 +171,10 @@
             // Include the detailed response-content analyzer output. These records
             // contain framework versions, exception types, source paths and line numbers.
             for (const finding of manager.getContentFindings?.() || []) {
-                if (["server-identification", "server-version-disclosure"].includes(finding.type) &&
-                    Number(finding.httpStatus) < 400) continue;
-                if (finding.type === "http-error-response" && Number(finding.httpStatus) === 404) continue;
+                const platformFingerprint = ["platform-identification", "framework-version-disclosure"].includes(finding.type);
+                const actionableDisclosure = ["high", "critical"].includes(String(finding.severity || "").toLowerCase()) &&
+                    ["debugger-exposure", "server-exception", "stack-trace", "response-content-path-disclosure"].includes(finding.type);
+                if (!platformFingerprint && !actionableDisclosure) continue;
                 const key = [finding.type, finding.platform, finding.value, finding.method, finding.url].join("|");
                 if (seen.has(key)) continue;
                 seen.add(key);

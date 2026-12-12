@@ -272,6 +272,12 @@
                 globals: []
             },
 
+            IIS: {
+                headers: [{ name: "server", pattern: /Microsoft-IIS(?:\/[0-9.]+)?/i, weight: 0.88 }],
+                patterns: [/Microsoft-IIS\/[0-9.]+/i, /HTTP Error 500\.[0-9]+/i, /Detailed Error Information/i],
+                paths: [], globals: [], minimumConfidence: 0.15
+            },
+
             Nginx: {
                 headers: [
                     { name: "server", pattern: /(?:^|\s)(?:nginx(?:\/[\d.]+)?|openresty(?:\/[\d.]+)?)(?:\s|$)/i, weight: 0.82 },
@@ -670,16 +676,20 @@
                 return null;
             }
 
-            return {
-                id: platformId,
-
-                confidence,
-
-                evidence: evidence.slice(
-                    0,
-                    PlatformDetector.maximumEvidence
-                )
-            };
+            const serverHeader = String(context.headers?.server || "");
+            const poweredBy = String(context.headers?.["x-powered-by"] || "");
+            let version = null;
+            if (platformId === "IIS") version = serverHeader.match(/Microsoft-IIS\/([0-9]+(?:\.[0-9]+){0,3})/i)?.[1] || null;
+            else if (platformId === "Nginx") version = serverHeader.match(/(?:nginx|openresty)\/([0-9]+(?:\.[0-9]+){0,3})/i)?.[1] || null;
+            else if (platformId === "DotNet") {
+                const frameworkVersion = context.text.match(/\.NET Framework Version\s*:\s*([0-9]+(?:\.[0-9]+){1,3})/i)?.[1];
+                const aspNetVersion = context.text.match(/ASP\.NET Version\s*:\s*([0-9]+(?:\.[0-9]+){1,3})/i)?.[1]
+                    || context.headers?.["x-aspnet-version"] || poweredBy.match(/ASP\.NET\s*([0-9.]+)/i)?.[1];
+                version = [frameworkVersion ? ".NET Framework " + frameworkVersion : null, aspNetVersion ? "ASP.NET " + aspNetVersion : null].filter(Boolean).join(" | ") || null;
+            } else if (platformId === "PHP") version = poweredBy.match(/PHP\/?([0-9]+(?:\.[0-9]+){1,3})/i)?.[1] || context.headers?.["x-php-version"] || null;
+            else if (platformId === "ThinkPHP") version = context.text.match(/ThinkPHP(?:\s+(?:Framework\s*)?)?\s*[vV]?\s*([0-9]+(?:\.[0-9]+){1,2})/i)?.[1] || null;
+            else if (platformId === "WordPress") version = context.text.match(/WordPress\s+([0-9]+(?:\.[0-9]+){1,2})/i)?.[1] || null;
+            return { id: platformId, confidence, version, evidence: evidence.slice(0, PlatformDetector.maximumEvidence) };
         }
 
         // ==================================================
@@ -698,7 +708,7 @@
             if (context.requestManager && typeof context.requestManager.get === "function") {
                 try {
                     const response = await context.requestManager.get(
-                        context.origin || location.href,
+                        context.url || context.origin || location.href,
                         { cache: true }
                     );
                     headers = response?.headers || {};
