@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.250",
+  "Version": "1.1.251",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -1644,7 +1644,7 @@
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Scanner",
           "path": "Modules/WebStructureInspector/WebStructureInspector_Scanner.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "WebStructureInspectorModule",
