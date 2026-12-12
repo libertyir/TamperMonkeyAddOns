@@ -6,7 +6,7 @@
         static title = "Visual Studio Workspace Explorer";
         static description = "Workspace metadata, project tree and source code";
         static icon = "▦";
-        static providerId = "VisualStudioInspector_Provider";
+        static providerId = "VisualStudioInspector_Provider";static resourceScope="origin-root-directory";
 
         constructor() {
             super();
