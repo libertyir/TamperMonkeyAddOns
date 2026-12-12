@@ -17,6 +17,7 @@
         static icon = "🔍";
         static autoInitialize = true;
         static initializeOnStartup = true;
+        static alwaysInitialize = true;
         static keepAliveAfterScan = true;
 
         static scanPolicy = {
@@ -1003,8 +1004,47 @@
         // PASSIVE MONITORING
         // ==================================================
 
+        normalizeFindingSite(value = location.hostname) {
+            return String(value || "").trim().toLowerCase().replace(/\.$/, "");
+        }
+
+        isPersistentSecurityFinding(finding) {
+            const allowedTypes = new Set([
+                "platform-identification", "framework-version-disclosure",
+                "debugger-exposure", "server-exception", "stack-trace",
+                "physical-filesystem-path", "source-file-path",
+                "response-content-path-disclosure", "debug-error-signature",
+                "server-version-disclosure", "dotnet-runtime-version-disclosure",
+                "server-software-fingerprint", "framework-version-fingerprint",
+                "active-platform-finding"
+            ]);
+            return Boolean(finding && typeof finding === "object" && allowedTypes.has(String(finding.type || "")));
+        }
+
+        sanitizePersistentFinding(finding) {
+            const clean = { ...finding };
+            for (const key of ["body", "content", "rawContent", "responseBody", "pageContent", "html", "requestHistory", "resourceData", "responseText", "headers"]) {
+                delete clean[key];
+            }
+            clean.site = this.normalizeFindingSite();
+            return clean;
+        }
+
         createFindingId(finding) {
-            const raw = [location.origin, finding.url || location.href, finding.type, finding.title, finding.value].join("|");
+            const identity = {
+                site: this.normalizeFindingSite(),
+                type: finding.type || "",
+                platform: finding.platform || "",
+                title: finding.title || "",
+                value: finding.value || "",
+                exceptionType: finding.exceptionType || finding.exception || "",
+                stackTrace: finding.stackTrace || finding.stack || "",
+                sourceFile: finding.sourceFile || finding.file || "",
+                sourceLine: finding.sourceLine || finding.line || "",
+                route: finding.route || "",
+                version: finding.version || ""
+            };
+            const raw = JSON.stringify(identity);
             let hash = 2166136261;
             for (let i = 0; i < raw.length; i++) {
                 hash ^= raw.charCodeAt(i);
@@ -1019,9 +1059,11 @@
                 const rows = await Framework.Data.Findings.getAll();
                 this.passiveFindings.clear();
                 for (const row of rows || []) {
-                    if (row?.ModuleId !== DebugModeInspector.id || row?.Site !== location.hostname) continue;
-                    const finding = row.Payload && typeof row.Payload === "object" ? { ...row.Payload } : null;
-                    if (!finding) continue;
+                    if (row?.ModuleId !== DebugModeInspector.id ||
+                        this.normalizeFindingSite(row?.Site) !== this.normalizeFindingSite()) continue;
+                    const finding = row.Payload && typeof row.Payload === "object"
+                        ? this.sanitizePersistentFinding(row.Payload) : null;
+                    if (!finding || !this.isPersistentSecurityFinding(finding)) continue;
                     finding.id = finding.id || row.Id || row.Key || this.createFindingId(finding);
                     this.passiveFindings.set(finding.id, finding);
                 }
@@ -1033,7 +1075,7 @@
 
         refreshPassiveResult() {
             const findings = [...this.passiveFindings.values()];
-            const index = this.results.findIndex(item => item.platform === "Passive Monitoring");
+            const index = this.results.findIndex(item => item.platform === "Saved Findings");
             const result = {
                 platform: "Saved Findings",
                 status: "Saved",
@@ -1053,33 +1095,35 @@
             if (!Framework.Data?.Findings?.save) return;
             const id = finding.id || this.createFindingId(finding);
             finding.id = id;
+            const safeFinding = this.sanitizePersistentFinding(finding);
             const record = {
                 Id: id,
-                Site: location.hostname,
+                Site: this.normalizeFindingSite(),
                 ModuleId: DebugModeInspector.id,
                 Url: finding.url || location.href,
                 Type: finding.type || "debug-observation",
                 FoundAt: finding.observedAt || new Date().toISOString(),
-                Payload: finding
+                Payload: safeFinding
             };
             this.persistQueue = this.persistQueue.catch(() => {}).then(() => Framework.Data.Findings.save(record, id));
             await this.persistQueue;
         }
 
-        async persistAnalysisFindings(results = this.results) {
+        async persistAnalysisFindings(findings = []) {
             const pending = [];
-            for (const result of results || []) {
-                for (const item of Array.isArray(result?.findings) ? result.findings : []) {
-                    if (!item || typeof item !== "object") continue;
-                    const finding = { ...item, analysisStage: item.analysisStage || result.platform || "DebugMode" };
-                    const id = finding.id || this.createFindingId(finding);
-                    finding.id = id;
-                    if (this.passiveFindings.has(id)) continue;
-                    this.passiveFindings.set(id, finding);
-                    pending.push(this.persistPassiveFinding(finding).catch(error => {
-                        console.warn("[DebugModeInspector] Analysis finding persistence failed.", error);
-                    }));
-                }
+            for (const item of Array.isArray(findings) ? findings : []) {
+                if (!this.isPersistentSecurityFinding(item)) continue;
+                const finding = this.sanitizePersistentFinding({
+                    ...item,
+                    observedAt: item.observedAt || new Date().toISOString()
+                });
+                const id = finding.id || this.createFindingId(finding);
+                finding.id = id;
+                if (this.passiveFindings.has(id)) continue;
+                this.passiveFindings.set(id, finding);
+                pending.push(this.persistPassiveFinding(finding).catch(error => {
+                    console.warn("[DebugModeInspector] Analysis finding persistence failed.", error);
+                }));
             }
             if (pending.length) {
                 await Promise.all(pending);
@@ -1093,7 +1137,8 @@
             if (Framework.Data?.Findings?.getAll && Framework.Data?.Findings?.delete) {
                 const rows = await Framework.Data.Findings.getAll();
                 for (const row of rows || []) {
-                    if (row?.ModuleId !== DebugModeInspector.id || row?.Site !== location.hostname) continue;
+                    if (row?.ModuleId !== DebugModeInspector.id ||
+                        this.normalizeFindingSite(row?.Site) !== this.normalizeFindingSite()) continue;
                     const key = row.Id || row.Key;
                     if (key !== undefined && key !== null) await Framework.Data.Findings.delete(key);
                 }
@@ -1194,6 +1239,19 @@
                 if (platformDetections.length || fingerprintResult?.metadata?.platforms?.length) {
                     this.mergeObservedPlatforms(platformDetections, fingerprintResult, normalized);
                 }
+                for (const platform of platformDetections) {
+                    candidates.push({
+                        type: "platform-identification",
+                        platform: platform.id || platform.name || "Unknown",
+                        title: platform.name || platform.id || "Platform identified",
+                        value: platform.version || platform.name || platform.id || "Detected",
+                        confidence: platform.confidence || 0.8,
+                        severity: "info",
+                        url: normalized.url,
+                        source: "Passive " + source
+                    });
+                }
+                if (Array.isArray(fingerprintResult?.findings)) candidates.push(...fingerprintResult.findings);
             } catch (error) {
                 Framework.Diagnostics?.log("warn", "DebugModeInspector", "passive-platform-analysis-failed", { source, message: error?.message });
             }
@@ -1206,13 +1264,13 @@
             let added = 0;
             const localSeen = new Set();
             for (const finding of candidates) {
-                if (!finding || typeof finding !== "object") continue;
+                if (!this.isPersistentSecurityFinding(finding)) continue;
                 finding.url = finding.url || normalized.url;
                 finding.method = finding.method || normalized.method;
                 finding.httpStatus = finding.httpStatus || normalized.status || null;
                 finding.observedAt = finding.observedAt || this.passiveStats.lastObservedAt;
                 finding.source = finding.source || "Passive " + source;
-                const signature = [finding.type, finding.platform, finding.title, finding.value, finding.url].join("|");
+                const signature = [finding.type, finding.platform, finding.title, finding.value, finding.exceptionType, finding.stackTrace, finding.sourceFile, finding.sourceLine].join("|");
                 if (localSeen.has(signature)) continue;
                 localSeen.add(signature);
                 const id = this.createFindingId(finding);
@@ -1309,8 +1367,6 @@
             this.routeCheckTimer = setInterval(() => {
                 if (location.href !== this.lastObservedUrl) { this.lastObservedUrl = location.href; this.scheduleCurrentPageInspection(); }
             }, 750);
-            this.scheduleCurrentPageInspection();
-
             try {
                 const unsubscribe = await Framework.ResourceScanner.on("resource:content", event => {
                     const data = event?.data || {};
@@ -1334,6 +1390,11 @@
                 if (typeof onUpdated === "function") this.siteIntelligenceUnsubscribes.push(onUpdated);
                 await this.observeSiteIntelligenceResources();
             } catch (error) { console.warn("[DebugModeInspector] SiteIntelligence subscription failed.", error); }
+            if (this.pageInspectTimer) {
+                clearTimeout(this.pageInspectTimer);
+                this.pageInspectTimer = null;
+            }
+            await this.inspectCurrentPageNow();
             this.refreshPassiveResult();
             return true;
         }
@@ -1414,7 +1475,21 @@
                 }
                 this.detectedPlatforms = [...platformMap.values()];
 
-                await this.persistAnalysisFindings(this.results);
+                const durableAnalysisFindings = [
+                    ...(Array.isArray(fingerprintResult.findings) ? fingerprintResult.findings : []),
+                    ...findings,
+                    ...this.detectedPlatforms.map(platform => ({
+                        type: "platform-identification",
+                        platform: platform.id || platform.name || "Unknown",
+                        title: platform.name || platform.id || "Platform identified",
+                        value: platform.version || platform.name || platform.id || "Detected",
+                        confidence: platform.confidence || 0.8,
+                        severity: "info",
+                        url: location.href,
+                        source: "Deep Analyze"
+                    }))
+                ];
+                await this.persistAnalysisFindings(durableAnalysisFindings);
                 const analysis = await this.evidenceAnalyzer.analyze({
                     results: this.results, detectedPlatforms: this.detectedPlatforms, context
                 });
