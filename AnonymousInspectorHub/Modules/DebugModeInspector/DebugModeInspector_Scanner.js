@@ -21,6 +21,7 @@
         static initializeOnStartup = true;
         static alwaysInitialize = true;
         static keepAliveAfterScan = true;
+        static passiveOnly = true;
 
         static scanPolicy = {
             scope: "origin-root",
@@ -994,6 +995,8 @@
                 throw new Error("DebugModeInspector_Provider is unavailable or has an incompatible registration.");
             }
             window.addEventListener("aih:debugmode:observed-response",this.onObservedResponse);
+            const namespace = globalThis.AnonymousInspectorDebugMode = globalThis.AnonymousInspectorDebugMode || {};
+            namespace.analyzer = this;
             await this.restorePassiveFindings();this.initialized=true;this.available=true;this.error=null;
             Framework.Diagnostics?.log("info","DebugModeInspector_Scanner","scanner-ready",{provider:true,platformDetector:Boolean(this.platformDetector),responseContentAnalyzer:Boolean(this.responseContentAnalyzer)});return true;
         }
@@ -1353,10 +1356,9 @@
         // DOM HELPERS
         // ==================================================
 
-        async scan(context={}){await this.runDeepAnalysis(context);return this.provider?.getResult?this.provider.getResult():{available:false,site:location.hostname,findings:[]};}
         render(){return null;}
 
-        destroy(){window.removeEventListener("aih:debugmode:observed-response",this.onObservedResponse);if(this.requestManagerInstance?.destroy)this.requestManagerInstance.destroy();this.requestManagerInstance=null;this.initialized=false;}    }
+        destroy(){if(globalThis.AnonymousInspectorDebugMode?.analyzer===this)delete globalThis.AnonymousInspectorDebugMode.analyzer;window.removeEventListener("aih:debugmode:observed-response",this.onObservedResponse);if(this.requestManagerInstance?.destroy)this.requestManagerInstance.destroy();this.requestManagerInstance=null;this.initialized=false;}    }
 
     // ==================================================
     // REGISTER MODULE
