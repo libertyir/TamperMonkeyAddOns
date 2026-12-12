@@ -301,6 +301,7 @@
             if(this.dependencyErrors.length||this.error) {
                 root.appendChild(this.createElement("div","aih-report-error",[this.error,...this.dependencyErrors.map(x=>x.platform+": "+x.message)].filter(Boolean).join(" | ")));
             }
+            this.root = root;
             return root;
         }
 
