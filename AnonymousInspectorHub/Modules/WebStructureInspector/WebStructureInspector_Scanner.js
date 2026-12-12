@@ -3,6 +3,12 @@
 
     class WebStructureInspectorScanner extends Framework.BaseModule {
         static id = "WebStructureInspector_Scanner";
+        static autoInitialize = true;
+        static initializeOnStartup = true;
+        static alwaysInitialize = true;
+        static showInMenu = false;
+        static keepAliveAfterScan = true;
+        static passiveOnly = true;
 
         static scanPolicy = {
             scope: "origin-root",
@@ -98,114 +104,18 @@
             };
         }
 
-        async scan(context = {}) {
-            this.cancelled = false;
-
-            const origin = new URL(
-                context.origin || location.origin
-            ).origin;
-
-            if (origin !== location.origin) {
-                throw new Error(
-                    "Web Structure scanning is restricted to the current origin."
-                );
-            }
-
-            const rootUrl = origin + "/";
-            const ns = await this.loadDependencies();
-
-            if (this.cancelled) {
-                throw new Error("Web Structure scan was cancelled.");
-            }
-
-            const store = new ns.ResourceStore(Framework, origin);
-            const settings = await this.loadSettings();
-
-            await store.load();
-
-            this.module = {
-                settings,
-                store,
-                analyzer: new ns.ResourceAnalyzer()
-            };
-
-            this.directoryScanner = new ns.DirectoryScanner(
-                this.module
-            );
-
-            this.sensitiveScanner = new ns.SensitiveScanner(
-                this.module
-            );
-
-            this.collector = new ns.Collector(this.module);
-
-            const scanResults = {
-                pageCollection: null,
-                directory: null,
-                sensitive: null,
-                warnings: []
-            };
-
-            try {
-                scanResults.pageCollection =
-                    await this.collector.collectCurrentPage();
-            } catch (error) {
-                if (this.cancelled) {
-                    throw new Error("Web Structure scan was cancelled.");
-                }
-
-                scanResults.warnings.push(
-                    "Page collection: " + (error.message || String(error))
-                );
-            }
-
-            if (this.cancelled) {
-                throw new Error("Web Structure scan was cancelled.");
-            }
-
-            try {
-                scanResults.directory =
-                    await this.directoryScanner.scan(rootUrl);
-            } catch (error) {
-                if (this.cancelled) {
-                    throw new Error("Web Structure scan was cancelled.");
-                }
-
-                scanResults.warnings.push(
-                    "Directory scan: " + (error.message || String(error))
-                );
-            }
-
-            if (this.cancelled) {
-                throw new Error("Web Structure scan was cancelled.");
-            }
-
-            try {
-                scanResults.sensitive =
-                    await this.sensitiveScanner.scan(rootUrl);
-            } catch (error) {
-                if (this.cancelled) {
-                    throw new Error("Web Structure scan was cancelled.");
-                }
-
-                scanResults.warnings.push(
-                    "Sensitive scan: " + (error.message || String(error))
-                );
-            }
-
-            if (this.cancelled) {
-                throw new Error("Web Structure scan was cancelled.");
-            }
-
-            const records = store.getAll();
-
+        // WebStructure is a passive observer during the global Start lifecycle.
+        // Directory Browsing, Sensitive Search and Grabber are invoked only
+        // by their dedicated controls in the WebStructure form.
+        // Keep this scanner component passive so a generic scan request can
+        // never trigger those operations implicitly.
+        async scan() {
             return {
-                directoryUrl: rootUrl,
-                origin,
-                capturedAt: new Date().toISOString(),
-                totalResources: records.length,
-                resources: records,
-                scanResults
+                passive: true,
+                skipped: true,
+                reason: "WebStructure operations require an explicit form action.",
+                origin: location.origin,
+                capturedAt: new Date().toISOString()
             };
         }
 
