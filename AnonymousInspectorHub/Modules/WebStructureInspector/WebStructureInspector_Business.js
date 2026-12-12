@@ -9,9 +9,8 @@
         static keepAliveAfterScan = true;
         static passiveOnly = true;
         static showInMenu = false;
-        static providerId = "WebStructureInspector_Provider";
-        static title = "Web Structure Inspector";
-        static description = "Persistent website resource and directory explorer";
+        static title = "Web Structure Business";
+        static description = "Coordinates Web Structure state and explicit form operations.";
         static icon = "📁";
 
         // Reinitialize on every page load.
@@ -737,15 +736,7 @@
         }
 
         render() {
-            if (!this.uiManager) {
-                const element = Framework.createElement("div", {});
-                element.textContent =
-                    this.error || "Web Structure Inspector is not initialized.";
-
-                return element;
-            }
-
-            return this.uiManager.render();
+            return null;
         }
 
         getResult() {
