@@ -1553,13 +1553,13 @@
                 root.appendChild(serverSection);
             }
 
-            const routeSection=this.createElement("section","aih-report-section");
-            routeSection.appendChild(this.createElement("h4","","🧭 Unconfirmed framework route checks"));
             if(routeSignals.length) {
+                const routeSection=this.createElement("section","aih-report-section");
+                routeSection.appendChild(this.createElement("h4","","🧭 Unconfirmed framework route checks"));
                 for(const item of routeSignals) routeSection.appendChild(this.renderFinding(item));
-            } else routeSection.appendChild(this.createElement("div","aih-report-muted","No conventional framework routes returned a reportable response."));
-            routeSection.appendChild(this.createElement("div","aih-report-sub","A responding route is not sufficient to identify a framework. Confirmation requires independent framework-specific evidence."));
-            root.appendChild(routeSection);
+                routeSection.appendChild(this.createElement("div","aih-report-sub","A responding route is not sufficient to identify a framework. Confirmation requires independent framework-specific evidence."));
+                root.appendChild(routeSection);
+            }
 
             const pathItems=unique.filter(item=>!routeSignals.includes(item)&&(item.type==="response-content-path-disclosure"||/path|endpoint|stack.trace|source.location/i.test(String(item.type||""))||Array.isArray(item.candidates)));
             const otherItems=unique.filter(item=>!pathItems.includes(item)&&!routeSignals.includes(item)&&item.type!=="extension-response-behavior"&&!serverItems.includes(item));
