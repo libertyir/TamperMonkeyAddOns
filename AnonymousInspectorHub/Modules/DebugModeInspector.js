@@ -21,7 +21,7 @@
 
         static scanPolicy = {
             scope: "origin-root",
-            defaultTTL: "7d"
+            defaultTTL: "always"
         };
 
         // ==================================================
