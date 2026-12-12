@@ -169,6 +169,21 @@
                 await send(new URL(route.path, origin).href, "GET", "known-error-route:" + route.label);
             }
 
+            // Include the detailed response-content analyzer output. These records
+            // contain framework versions, exception types, source paths and line numbers.
+            for (const finding of manager.getContentFindings?.() || []) {
+                if (["server-identification", "server-version-disclosure"].includes(finding.type) &&
+                    Number(finding.httpStatus) < 400) continue;
+                const key = [finding.type, finding.platform, finding.value, finding.method, finding.url].join("|");
+                if (seen.has(key)) continue;
+                seen.add(key);
+                findings.push({
+                    ...finding,
+                    probe: "controlled-error-stimulation",
+                    requestPath: (() => { try { const u = new URL(finding.url); return u.pathname + u.search; } catch { return null; } })()
+                });
+            }
+
             return {
                 findings,
                 metadata: {
