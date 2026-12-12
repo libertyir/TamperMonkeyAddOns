@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.242",
+    "Version": "1.1.243",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -93,7 +93,7 @@
                 {
                     "id": "Core_ModuleRunner",
                     "path": "Core/ModuleRunner.js",
-                    "version": "1.0.19",
+                    "version": "1.0.20",
                     "type": "javascript",
                     "required": true
                 },
@@ -743,7 +743,7 @@
                 {
                     "id": "Modules_DebugModeInspector_Entry",
                     "path": "Modules/DebugModeInspector.js",
-                    "version": "1.0.26",
+                    "version": "1.0.1",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",
@@ -1800,7 +1800,7 @@
                 {
                     "id": "Modules_DebugModeInspector_DebugModeInspector_Scanner",
                     "path": "Modules/DebugModeInspector/DebugModeInspector_Scanner.js",
-                    "version": "1.0.5",
+                    "version": "1.0.6",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",
@@ -1820,7 +1820,7 @@
                 {
                     "id": "Modules_DebugModeInspector_DebugModeInspector_Viewer",
                     "path": "Modules/DebugModeInspector/DebugModeInspector_Viewer.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DebugModeInspector",
@@ -1835,6 +1835,16 @@
                     "required": false,
                     "moduleId": "DebugModeInspector",
                     "componentId": "DebugModeInspector_Provider",
+                    "role": "component"
+                },
+                {
+                    "id": "Modules_DebugModeInspector_DebugModeInspector_Business",
+                    "path": "Modules/DebugModeInspector/DebugModeInspector_Business.js",
+                    "version": "1.0.0",
+                    "type": "javascript",
+                    "required": false,
+                    "moduleId": "DebugModeInspector",
+                    "componentId": "DebugModeInspector_Business",
                     "role": "component"
                 }
             ]
