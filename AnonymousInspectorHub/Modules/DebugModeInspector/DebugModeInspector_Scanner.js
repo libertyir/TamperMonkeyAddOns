@@ -1151,7 +1151,7 @@
                 source, url: normalized.url, status: normalized.status,
                 bodyLength: normalized.body.length, candidates: candidates.length,
                 rejectedNonSecurity: rejected, persisted: added,
-                storageAvailable: typeof Framework.Data?.Findings?.save === "function"
+                providerAvailable: typeof this.provider?.saveFinding === "function"
             });
             if (added) this.refreshPassiveResult();
             return added;
