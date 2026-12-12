@@ -1,5 +1,5 @@
 {
-    "Version": "1.1.231",
+    "Version": "1.1.232",
     "ForceLoad": false,
     "EntryPoint": "main.js",
     "MaxConcurrency": 16,
@@ -713,7 +713,7 @@
                 {
                     "id": "Modules_DS_StoreModule_DS_Store_Provider",
                     "path": "Modules/DS_Store/DS_Store_Provider.js",
-                    "version": "1.0.2",
+                    "version": "1.0.3",
                     "type": "javascript",
                     "required": false,
                     "moduleId": "DS_StoreModule",
