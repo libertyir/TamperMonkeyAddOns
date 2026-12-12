@@ -1251,12 +1251,13 @@
                 });
 
                 const findings = Array.isArray(diagnosticResult?.findings) ? diagnosticResult.findings : [];
+                const requestHistory = this.requestManagerInstance?.getHistory?.() || [];
                 this.results = this.results.filter(result => result?.platform === "Passive Monitoring");
                 this.results.push({
                     platform: "Controlled Error Diagnostics",
                     status: diagnosticResult?.metadata?.completed === false ? "Partial" : "Completed",
                     findings,
-                    metadata: diagnosticResult?.metadata || {},
+                    metadata: { ...(diagnosticResult?.metadata || {}), requestHistory },
                     error: diagnosticResult?.metadata?.error || null
                 });
 
@@ -1544,29 +1545,13 @@
             }
             root.appendChild(platformSection);
 
-            const serverItems=unique.filter(item=>/\b(iis|apache|nginx|caddy|lighttpd|tomcat|kestrel)\b/i.test([item.platform,item.type,item.title,item.description,item.value].join(" ")));
-            const serverSection=this.createElement("section","aih-report-section");
-            serverSection.appendChild(this.createElement("h4","","🖥️ Web server"));
-            if(serverItems.length) for(const item of serverItems) serverSection.appendChild(this.renderFinding(item));
-            else serverSection.appendChild(this.createElement("div","aih-report-muted","Server software: Unknown. Current evidence does not reliably identify the web server."));
-            root.appendChild(serverSection);
-
-            const extensionResult=this.results.find(item=>item.platform==="Extension Prober");
-            const observations=extensionResult?.metadata?.observations||[];
-            const extensionItems=unique.filter(item=>item.type==="extension-response-behavior");
-            const extensionSection=this.createElement("section","aih-report-section");
-            extensionSection.appendChild(this.createElement("h4","","🔀 Script and file handler behavior"));
-            if(extensionItems.length) {
-                for(const item of extensionItems) {
-                    const row=this.createElement("article","aih-report-finding");
-                    row.appendChild(this.createElement("div","aih-report-head","Distinct handling: "+(item.value||"Unknown extensions")));
-                    row.appendChild(this.createElement("div","aih-report-description","These extension requests produced responses different from the randomized extensionless baseline. This indicates extension-specific routing or handler behavior; it does not prove that a matching file exists or executes."));
-                    row.appendChild(this.createElement("div","aih-report-sub","Web server: "+(serverItems.length?"See server evidence above.":"Unknown; extension behavior alone cannot identify IIS, Apache, or another server.")));
-                    extensionSection.appendChild(row);
-                }
-            } else extensionSection.appendChild(this.createElement("div","aih-report-muted","No extension-specific response behavior was distinct enough to report."));
-            if(observations.length) extensionSection.appendChild(this.createElement("div","aih-report-sub","Compared "+observations.length+" extensions with a randomized baseline: "+observations.map(x=>"."+x.extension).join(", ")));
-            root.appendChild(extensionSection);
+            const serverItems=unique.filter(item=>item.type==="server-version-disclosure" && Number(item.httpStatus)>=400);
+            if(serverItems.length) {
+                const serverSection=this.createElement("section","aih-report-section");
+                serverSection.appendChild(this.createElement("h4","","🖥️ Server version disclosed in error response"));
+                for(const item of serverItems) serverSection.appendChild(this.renderFinding(item));
+                root.appendChild(serverSection);
+            }
 
             const routeSection=this.createElement("section","aih-report-section");
             routeSection.appendChild(this.createElement("h4","","🧭 Unconfirmed framework route checks"));
@@ -1655,7 +1640,14 @@
                 context.appendChild(cell);
             };
             addContext("Response URL",finding.url);
-            if (Number(finding.occurrences) > 1) addContext("Repeated observations",finding.occurrences + " matching responses (grouped)");
+            addContext("Request path",finding.requestPath || finding.url && (() => { try { const u = new URL(finding.url); return u.pathname + u.search; } catch { return null; } })());
+            addContext("Exception type",finding.exceptionType || finding.exception || finding.exceptionClass);
+            addContext("Route",finding.route || finding.routeName || finding.requestRoute);
+            addContext("Request URI",finding.requestUri || finding.uri);
+            addContext("Allowed methods",Array.isArray(finding.allowedMethods) ? finding.allowedMethods.join(", ") : finding.allowedMethods);
+            addContext("Source file",finding.sourceFile || finding.file);
+            addContext("Source line",finding.line || finding.lineNumber);
+            addContext("Repeated observations",Number(finding.occurrences) > 1 ? finding.occurrences + " matching responses (grouped)" : null);
             if (Array.isArray(finding.observedUrls) && finding.observedUrls.length > 1) addContext("Other response URLs",finding.observedUrls.slice(1).join(", "));
             addContext("Request method",finding.method||(finding.type==="framework-diagnostic-route"?"HEAD":null));
             addContext("Test / probe",finding.probe||(finding.type==="framework-diagnostic-route"?"Conventional route metadata check":null));
