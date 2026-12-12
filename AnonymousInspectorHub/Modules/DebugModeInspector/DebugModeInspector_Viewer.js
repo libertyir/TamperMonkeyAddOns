@@ -21,6 +21,30 @@
             this.site = location.hostname;
             this.error = null;
             this.root = null;
+            this.operationStatus = "";
+            this.operationBusy = false;
+            this.onOperation = event => {
+                const detail = event?.detail || {};
+                if (detail.status === "started") {
+                    this.operationBusy = true;
+                    this.operationStatus = detail.action === "deep-analyze" ? "Deep analysis is running..." : "Clearing saved findings...";
+                } else {
+                    this.operationBusy = false;
+                    this.operationStatus = detail.status === "completed" ? "Operation completed." : (detail.message || "Operation failed.");
+                    this.reload().then(() => {
+                        if (this.root?.isConnected) {
+                            const next = this.render();
+                            this.root.replaceWith(next);
+                            this.root = next;
+                        }
+                    }).catch(error => { this.error = error?.message || String(error); });
+                }
+                if (this.root?.isConnected) {
+                    const status = this.root.querySelector("[data-debug-operation-status]");
+                    if (status) status.textContent = this.operationStatus;
+                    this.root.querySelectorAll("[data-debug-command]").forEach(button => { button.disabled = this.operationBusy; });
+                }
+            };
             this.onFindingsChanged = () => {
                 this.reload().then(() => {
                     if (this.root?.isConnected) {
@@ -42,6 +66,7 @@
                 throw new Error("DebugModeInspector_Provider is unavailable.");
             }
             window.addEventListener("aih:debug-findings-change", this.onFindingsChanged);
+            window.addEventListener("aih:debugmode:operation", this.onOperation);
             await this.reload(context.result);
             this.available = true;
             return true;
@@ -125,10 +150,31 @@
                 .aih-report-log{border-top:1px solid rgba(128,128,128,.25);padding-top:12px;margin-top:20px}
                 .aih-report-log summary{cursor:pointer;font-weight:650}.aih-report-log ul{margin:8px 0;padding-left:19px}.aih-report-log li{margin:5px 0;opacity:.72}
                 .aih-report-error{color:#d66;margin-top:10px;overflow-wrap:anywhere}
-                .aih-debug-button{cursor:pointer;margin-top:12px;padding:8px 13px;border:1px solid rgba(128,128,128,.4);border-radius:7px;background:rgba(128,128,128,.06);color:inherit}
+                .aih-debug-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.aih-debug-button{cursor:pointer;padding:8px 13px;border:1px solid rgba(128,128,128,.4);border-radius:7px;background:rgba(128,128,128,.06);color:inherit}.aih-debug-button:disabled{opacity:.5;cursor:wait}
                 @media(max-width:520px){.aih-report-row{grid-template-columns:1fr auto}.aih-report-detail{grid-column:1/-1;grid-row:2}.aih-report-context{grid-template-columns:1fr}}
             `;
             root.appendChild(style);
+
+            const controls = this.createElement("div", "aih-debug-controls");
+            const deepButton = this.createElement("button", "aih-debug-button", "Deep Analyze");
+            deepButton.type = "button";
+            deepButton.dataset.debugCommand = "deep-analyze";
+            deepButton.disabled = this.operationBusy;
+            deepButton.addEventListener("click", () => window.dispatchEvent(new CustomEvent("aih:debugmode:command", { detail: { action: "deep-analyze" } })));
+            const clearButton = this.createElement("button", "aih-debug-button", "Clear Data");
+            clearButton.type = "button";
+            clearButton.dataset.debugCommand = "clear-data";
+            clearButton.disabled = this.operationBusy;
+            clearButton.addEventListener("click", () => {
+                if (window.confirm("Clear all saved DebugMode findings for this domain?")) {
+                    window.dispatchEvent(new CustomEvent("aih:debugmode:command", { detail: { action: "clear-data" } }));
+                }
+            });
+            controls.append(deepButton, clearButton);
+            const operationStatus = this.createElement("div", "aih-report-sub", this.operationStatus);
+            operationStatus.dataset.debugOperationStatus = "true";
+            controls.appendChild(operationStatus);
+            root.appendChild(controls);
 
             const findings = this.results.flatMap(result => Array.isArray(result.findings) ? result.findings : []);
             const unique = [];
@@ -581,6 +627,7 @@
 
         destroy() {
             window.removeEventListener("aih:debug-findings-change", this.onFindingsChanged);
+            window.removeEventListener("aih:debugmode:operation", this.onOperation);
             this.provider = null;
             this.root = null;
         }
