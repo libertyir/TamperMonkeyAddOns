@@ -120,7 +120,10 @@
             // A size-limited response still contains useful leading content.
             // Publish that partial text and mark it, rather than dropping the
             // entire response merely because the body exceeded the read limit.
-            if (typeof result?.content === "string" && result.content.length > 0) {
+            const responseStatus = result?.httpStatus ?? result?.record?.httpStatus ??
+                (typeof result?.status === "number" ? result.status : 0);
+            if (typeof result?.content === "string" &&
+                (result.content.length > 0 || responseStatus >= 400)) {
                 this.publishContent(result.url, result.content, {
                     contentType: result.contentType || result.record?.contentType || null,
                     status: result.httpStatus ?? result.record?.httpStatus ?? (typeof result.status === "number" ? result.status : 0),
@@ -1217,7 +1220,7 @@
                         ok: response.status >= 200 && response.status < 300,
                         redirected: response.status >= 300 && response.status < 400
                     };
-                    if (read.content) {
+                    if (read.content || response.status >= 400) {
                         this.publishContent(result.url, read.content, {
                             status: result.status,
                             method,
