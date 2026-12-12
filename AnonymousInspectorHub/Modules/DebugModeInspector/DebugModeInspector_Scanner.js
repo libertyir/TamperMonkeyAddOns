@@ -628,7 +628,6 @@
         // ==================================================
 
         async runInspection() {
-            Framework.Diagnostics?.setLevel("debug");
             Framework.Diagnostics?.log("info", "DebugModeInspector_Scanner", "inspection-started", { origin: location.origin });
             this.scanStartedAt = Date.now();
 
@@ -933,7 +932,6 @@
             this.available = true;
             this.error = null;
             Framework.Diagnostics?.log("info", "DebugModeInspector_Scanner", "inspection-completed", { durationMs: this.scanDuration, platformCount: this.detectedPlatforms.length, resultCount: this.results.length });
-            this.report.diagnosticLog = Framework.Diagnostics?.snapshot?.() || [];
 
             return this.report;
         }
