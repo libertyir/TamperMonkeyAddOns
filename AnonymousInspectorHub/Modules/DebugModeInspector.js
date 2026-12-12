@@ -987,6 +987,9 @@
                 "server-version-disclosure", "dotnet-runtime-version-disclosure",
                 "framework-version-fingerprint", "active-platform-finding"
             ]);
+            // Keep only findings that describe a security-relevant disclosure.
+            // ThinkPHP's detector uses its own explicit disclosure type.
+            allowedTypes.add("thinkphp-debug-disclosure");
             return Boolean(finding && typeof finding === "object" && allowedTypes.has(String(finding.type || "")));
         }
 
@@ -1063,7 +1066,9 @@
         }
 
         async persistPassiveFinding(finding) {
-            if (!Framework.Data?.Findings?.save) return;
+            if (typeof Framework.Data?.Findings?.save !== "function") {
+                throw new Error("Framework.Data.Findings.save is unavailable.");
+            }
             const id = finding.id || this.createFindingId(finding);
             finding.id = id;
             const safeFinding = this.sanitizePersistentFinding(finding);
@@ -1076,14 +1081,30 @@
                 FoundAt: finding.observedAt || new Date().toISOString(),
                 Payload: safeFinding
             };
-            this.persistQueue = this.persistQueue.catch(() => {}).then(() => Framework.Data.Findings.save(record, id));
+            this.persistQueue = this.persistQueue.catch(() => {}).then(async () => {
+                await Framework.Data.Findings.save(record, id);
+                if (typeof Framework.Data.Findings.get === "function") {
+                    const stored = await Framework.Data.Findings.get(id);
+                    if (!stored) throw new Error("Finding write returned without a readable record: " + id);
+                }
+                Framework.Diagnostics?.log("info", "DebugModeInspector", "finding-persisted", {
+                    id, type: record.Type, site: record.Site, adapter: Framework.Data.getStatus?.()?.provider || null
+                });
+            });
             await this.persistQueue;
         }
 
-        async persistAnalysisFindings(findings = []) {
+        async persistAnalysisFindings(input = []) {
+            const entries = Array.isArray(input) ? input : [];
+            // Deep Analyze passes result sections; passive callers may pass findings.
+            // Normalize both shapes so we never test a result wrapper as a finding.
+            const findings = entries.flatMap(entry =>
+                Array.isArray(entry?.findings) ? entry.findings : [entry]
+            );
             const pending = [];
-            for (const item of Array.isArray(findings) ? findings : []) {
-                if (!this.isPersistentSecurityFinding(item)) continue;
+            let skipped = 0;
+            for (const item of findings) {
+                if (!this.isPersistentSecurityFinding(item)) { skipped++; continue; }
                 const finding = this.sanitizePersistentFinding({
                     ...item,
                     observedAt: item.observedAt || new Date().toISOString()
@@ -1091,15 +1112,25 @@
                 const id = finding.id || this.createFindingId(finding);
                 finding.id = id;
                 if (this.passiveFindings.has(id)) continue;
-                this.passiveFindings.set(id, finding);
-                pending.push(this.persistPassiveFinding(finding).catch(error => {
-                    console.warn("[DebugModeInspector] Analysis finding persistence failed.", error);
-                }));
+                pending.push((async () => {
+                    try {
+                        await this.persistPassiveFinding(finding);
+                        this.passiveFindings.set(id, finding);
+                    } catch (error) {
+                        Framework.Diagnostics?.log("error", "DebugModeInspector", "analysis-finding-persistence-failed", {
+                            id, type: finding.type, message: error?.message || String(error)
+                        });
+                        console.error("[DebugModeInspector] Analysis finding persistence failed.", error);
+                    }
+                })());
             }
-            if (pending.length) {
-                await Promise.all(pending);
-                this.refreshPassiveResult();
-            }
+            if (pending.length) await Promise.all(pending);
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "analysis-findings-persistence-summary", {
+                inputEntries: entries.length, candidateFindings: findings.length,
+                queued: pending.length, skippedNonSecurity: skipped,
+                savedInMemory: this.passiveFindings.size
+            });
+            if (pending.length) this.refreshPassiveResult();
             return pending.length;
         }
 
@@ -1233,9 +1264,10 @@
                 if (this.responseContentAnalyzer?.analyze) candidates.push(...(this.responseContentAnalyzer.analyze(normalized, { source: "Passive " + source, url: normalized.url }) || []));
             } catch (error) { Framework.Diagnostics?.log("warn", "DebugModeInspector", "passive-content-analysis-failed", { source, message: error?.message }); }
             let added = 0;
+            let rejected = 0;
             const localSeen = new Set();
             for (const finding of candidates) {
-                if (!this.isPersistentSecurityFinding(finding)) continue;
+                if (!this.isPersistentSecurityFinding(finding)) { rejected++; continue; }
                 finding.url = finding.url || normalized.url;
                 finding.method = finding.method || normalized.method;
                 finding.httpStatus = finding.httpStatus || normalized.status || null;
@@ -1247,10 +1279,23 @@
                 const id = this.createFindingId(finding);
                 if (this.passiveFindings.has(id)) continue;
                 finding.id = id;
-                this.passiveFindings.set(id, finding);
-                await this.persistPassiveFinding(finding).catch(error => console.warn("[DebugModeInspector] Finding persistence failed.", error));
-                added++;
+                try {
+                    await this.persistPassiveFinding(finding);
+                    this.passiveFindings.set(id, finding);
+                    added++;
+                } catch (error) {
+                    Framework.Diagnostics?.log("error", "DebugModeInspector", "finding-persistence-failed", {
+                        id, type: finding.type, source, message: error?.message || String(error)
+                    });
+                    console.error("[DebugModeInspector] Finding persistence failed.", error);
+                }
             }
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "observed-response-analysis-summary", {
+                source, url: normalized.url, status: normalized.status,
+                bodyLength: normalized.body.length, candidates: candidates.length,
+                rejectedNonSecurity: rejected, persisted: added,
+                storageAvailable: typeof Framework.Data?.Findings?.save === "function"
+            });
             if (added) this.refreshPassiveResult();
             return added;
         }
