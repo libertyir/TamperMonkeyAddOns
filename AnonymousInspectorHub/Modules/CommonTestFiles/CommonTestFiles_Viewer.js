@@ -4,6 +4,7 @@
         static title = "Common Test Files";
         static description = "Find common test pages and files";
         static icon = "🧪";
+        static resourceScope = "origin-root-directory";
         static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
