@@ -459,8 +459,8 @@
                     type: "button",
                     className: "wsi-button wsi-small wsi-viewer-button",
                     title: hint,
-                    "aria-label": hint
-                }, viewerIcon + " " + viewerTitle);
+                    "aria-label": viewerTitle + ": " + (viewer.description || "Open matching viewer")
+                }, viewerIcon);
 
                 viewButton.disabled = this.busy || Boolean(this.module.operation);
                 viewButton.addEventListener("click", () => this.execute(async () => {
