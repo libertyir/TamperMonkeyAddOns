@@ -43,7 +43,8 @@
             if (!resource || typeof resource !== "object") return [];
             return this.getCandidates().filter(viewer => {
                 const ModuleClass = viewer.ModuleClass;
-                const scope = ModuleClass.resourceScope || "provider";
+                const declaredScope = ModuleClass.resourceScope || ModuleClass.scanPolicy?.scope || "provider";
+                const scope = declaredScope === "origin-root" ? "origin-root-directory" : declaredScope;
 
                 // Site-wide dashboards are not actions for individual resources.
                 if (scope === "global") return false;
