@@ -7,6 +7,7 @@
         static icon = "🔍";
         static providerId = "DebugModeInspector_Provider";
         static alwaysVisible = true;
+        static showInMenu = true;
 
         constructor(...args) {
             super(...args);
