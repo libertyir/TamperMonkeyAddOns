@@ -977,8 +977,22 @@
 
         async init() {
             await this.loadPassiveDependencies();
-            this.provider = Framework.Providers?.get("DebugModeInspector_Provider","DebugModeInspector") || null;
-            if(!this.provider) throw new Error("DebugModeInspector_Provider is unavailable.");
+            const providerId = "DebugModeInspector_Provider";
+            const ownerId = "DebugModeInspector";
+            const providerCandidates = [
+                Framework.Providers?.get(ownerId + "::" + providerId),
+                Framework.Providers?.get(providerId, ownerId),
+                Framework.Providers?.get(providerId)
+            ];
+            this.provider = providerCandidates.find(provider =>
+                provider &&
+                typeof provider.getFindings === "function" &&
+                typeof provider.saveFinding === "function" &&
+                typeof provider.clearSite === "function"
+            ) || null;
+            if (!this.provider) {
+                throw new Error("DebugModeInspector_Provider is unavailable or has an incompatible registration.");
+            }
             window.addEventListener("aih:debugmode:observed-response",this.onObservedResponse);
             await this.restorePassiveFindings();this.initialized=true;this.available=true;this.error=null;
             Framework.Diagnostics?.log("info","DebugModeInspector_Scanner","scanner-ready",{provider:true,platformDetector:Boolean(this.platformDetector),responseContentAnalyzer:Boolean(this.responseContentAnalyzer)});return true;
