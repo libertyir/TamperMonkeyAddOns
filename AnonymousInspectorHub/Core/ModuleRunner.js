@@ -754,31 +754,50 @@
                     const scannerId = manager.getComponentRuntimeId(descriptorId, scannerLocalId);
                     const ScannerClass = manager.get(scannerId);
 
+                    const alwaysVisibleViewer =
+                        ViewerClass?.alwaysVisible === true;
+                    const hasExecutableScanner =
+                        !!ScannerClass &&
+                        typeof ScannerClass.prototype?.scan === "function";
+
                     if (
                         !ViewerClass ||
                         ViewerClass.showInMenu === false ||
                         typeof ViewerClass.providerId !== "string" ||
-                        !ScannerClass ||
-                        typeof ScannerClass.prototype?.scan !== "function"
+                        (!hasExecutableScanner && !alwaysVisibleViewer)
                     ) continue;
 
-                    const scopes = await manager.getModuleScopes(scannerId, ScannerClass);
+                    // Passive viewers can be opened without an executable Scanner
+                    // or a cached scan result.
+                    const scopes = hasExecutableScanner
+                        ? await manager.getModuleScopes(scannerId, ScannerClass)
+                        : [{
+                            scope: location.hostname,
+                            context: {
+                                site: location.hostname,
+                                hostname: location.hostname
+                            }
+                        }];
 
-                    const ttl = await manager.getEffectiveTTL(scannerId, ScannerClass);
+                    const ttl = hasExecutableScanner
+                        ? await manager.getEffectiveTTL(scannerId, ScannerClass)
+                        : 0;
 
                     for (const scopeInfo of scopes) {
-                        const cached = await this.getCachedScannerResult(
-                            scannerId,
-                            scopeInfo.scope,
-                            ttl,
-                            manager,
-                            {
-                                // TTL controls whether Play should rescan;
-                                // it must not control whether an existing
-                                // successful result can be opened after reload.
-                                allowExpired: true
-                            }
-                        );
+                        const cached = hasExecutableScanner
+                            ? await this.getCachedScannerResult(
+                                scannerId,
+                                scopeInfo.scope,
+                                ttl,
+                                manager,
+                                {
+                                    // TTL controls whether Play should rescan;
+                                    // it must not control whether an existing
+                                    // successful result can be opened after reload.
+                                    allowExpired: true
+                                }
+                            )
+                            : null;
 
                         const context = {
                             ...scopeInfo.context,
@@ -839,9 +858,6 @@
                             usableResult = cached.data;
                         }
 
-
-                        const alwaysVisibleViewer =
-                            ViewerClass.alwaysVisible === true;
 
                         if (
                             usableResult?.available === false ||
