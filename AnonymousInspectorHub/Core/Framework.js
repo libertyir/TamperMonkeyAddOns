@@ -2,7 +2,11 @@
 (function (root) {
     "use strict";
 
-    const diagnosticState = root.__AIH_DIAGNOSTIC_STATE__ || (root.__AIH_DIAGNOSTIC_STATE__ = { level: "info", entries: [], maxEntries: 4000 });
+    const diagnosticState = root.__AIH_DIAGNOSTIC_STATE__ || (root.__AIH_DIAGNOSTIC_STATE__ = { level: "info", entries: [], debugEntries: [], maxEntries: 4000, maxDebugEntries: 250 });
+    diagnosticState.entries = Array.isArray(diagnosticState.entries) ? diagnosticState.entries.filter(item => item?.level !== "debug") : [];
+    diagnosticState.debugEntries = Array.isArray(diagnosticState.debugEntries) ? diagnosticState.debugEntries : [];
+    diagnosticState.maxEntries = Number.isFinite(diagnosticState.maxEntries) ? diagnosticState.maxEntries : 4000;
+    diagnosticState.maxDebugEntries = Number.isFinite(diagnosticState.maxDebugEntries) ? diagnosticState.maxDebugEntries : 250;
     const diagnosticLevels = { off: 0, error: 1, warn: 2, info: 3, debug: 4 };
     diagnosticState.level = diagnosticLevels[diagnosticState.level] === undefined ? "info" : diagnosticState.level;
     const redactDiagnostic = value => {
@@ -12,7 +16,7 @@
         return value;
     };
     const diagnostics = root.AnonymousInspectorDiagnostics || (root.AnonymousInspectorDiagnostics = {
-        setLevel(level) { if (!Object.prototype.hasOwnProperty.call(diagnosticLevels, level)) throw new Error("Invalid diagnostic level: " + level); diagnosticState.level = level; return level; },
+        setLevel(level) { if (!Object.prototype.hasOwnProperty.call(diagnosticLevels, level)) throw new Error("Invalid diagnostic level: " + level); if (diagnosticState.level !== level && (level === "debug" || diagnosticState.level === "debug")) diagnosticState.debugEntries.length = 0; diagnosticState.level = level; return level; },
         getLevel() { return diagnosticState.level; },
         setEnabled(value) { return this.setLevel(value === true ? "debug" : "off"); },
         isEnabled() { return diagnosticState.level !== "off"; },
@@ -20,15 +24,24 @@
             const severity = Object.prototype.hasOwnProperty.call(diagnosticLevels, level) ? level : "info";
             if (severity === "off" || diagnosticLevels[severity] > diagnosticLevels[diagnosticState.level]) return null;
             const entry = Object.freeze({ timestamp: new Date().toISOString(), level: severity, scope: String(scope || "core").slice(0, 80), event: String(eventName || "event").slice(0, 120), details: redactDiagnostic(details) });
-            diagnosticState.entries.push(entry);
-            if (diagnosticState.entries.length > diagnosticState.maxEntries) diagnosticState.entries.splice(0, diagnosticState.entries.length - diagnosticState.maxEntries);
+            const target = severity === "debug" ? diagnosticState.debugEntries : diagnosticState.entries;
+            target.push(entry);
+            const limit = severity === "debug" ? diagnosticState.maxDebugEntries : diagnosticState.maxEntries;
+            if (target.length > limit) target.splice(0, target.length - limit);
             try { root.dispatchEvent(new CustomEvent("aih:diagnostic", { detail: entry })); } catch (_) {}
             const method = severity === "error" ? "error" : severity === "warn" ? "warn" : severity === "info" ? "info" : "debug";
             if (typeof console !== "undefined" && typeof console[method] === "function") console[method]("[AIH][" + entry.scope + "] " + entry.event, entry.details);
             return entry;
         },
-        snapshot(filter = {}) { return diagnosticState.entries.filter(item => (!filter.scope || item.scope === filter.scope) && (!filter.level || item.level === filter.level)).slice(); },
-        clear() { diagnosticState.entries.length = 0; }
+        snapshot(filter = {}) {
+            const source = filter.level === "debug"
+                ? diagnosticState.debugEntries
+                : filter.includeDebug === true
+                    ? [...diagnosticState.entries, ...diagnosticState.debugEntries]
+                    : diagnosticState.entries;
+            return source.filter(item => (!filter.scope || item.scope === filter.scope) && (!filter.level || item.level === filter.level)).slice();
+        },
+        clear() { diagnosticState.entries.length = 0; diagnosticState.debugEntries.length = 0; }
     });
     class FrameworkFactory {
         constructor(options = {}) {
