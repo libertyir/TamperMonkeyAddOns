@@ -119,7 +119,7 @@
                 manager.get(id)?.alwaysInitialize === true
             );
 
-            if (!options.loadOnly && alwaysInitializeIds.length) {
+            if (alwaysInitializeIds.length) {
                 await manager.initializeMany(
                     alwaysInitializeIds,
                     {
