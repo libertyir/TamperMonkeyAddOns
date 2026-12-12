@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.258",
+  "Version": "1.1.259",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -156,7 +156,7 @@
         {
           "id": "Core_ViewerRegistry",
           "path": "Core/ViewerRegistry.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": true
         },
@@ -1078,7 +1078,7 @@
         {
           "id": "Modules_GitRepositoryInspectorModule_GitRepositoryInspector_Viewer",
           "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "GitRepositoryInspectorModule",
@@ -1398,7 +1398,7 @@
         {
           "id": "Modules_SensitiveDataInspectorModule_SensitiveData_Viewer",
           "path": "Modules/SensitiveDataInspector/SensitiveData_Viewer.js",
-          "version": "1.0.4",
+          "version": "1.0.5",
           "type": "javascript",
           "required": false,
           "moduleId": "SensitiveDataInspectorModule",
@@ -1534,7 +1534,7 @@
         {
           "id": "Modules_VisualStudioInspectorModule_VisualStudioInspector_Viewer",
           "path": "Modules/VisualStudioInspector/VisualStudioInspector_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "VisualStudioInspectorModule",
@@ -1614,7 +1614,7 @@
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector.UIManager",
           "path": "Modules/WebStructureInspector/WebStructureInspector.UIManager.js",
-          "version": "1.0.4",
+          "version": "1.0.5",
           "type": "javascript",
           "required": false,
           "role": "component",
@@ -1860,7 +1860,7 @@
         {
           "id": "Modules_WebStructureInspectorModule_WebStructureInspector_Viewer",
           "path": "Modules/WebStructureInspector/WebStructureInspector_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "WebStructureInspectorModule",
