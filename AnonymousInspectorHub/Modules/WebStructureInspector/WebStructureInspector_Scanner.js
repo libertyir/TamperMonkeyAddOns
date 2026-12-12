@@ -101,6 +101,7 @@
         }
 
         async scanDirectory(rawUrl) {
+            const business = this.business;
             return business.executeOperation(
                 "directory",
                 async () => {
@@ -111,6 +112,7 @@
         }
 
         async scanAllDirectories() {
+            const business = this.business;
             return business.executeOperation(
                 "directory-all",
                 async () => {
@@ -200,6 +202,7 @@
         }
 
         async scanSensitive(rawUrl) {
+            const business = this.business;
             return business.executeOperation(
                 "sensitive",
                 async () => {
@@ -209,6 +212,7 @@
         }
 
         async runGrabber(startUrl = location.href) {
+            const business = this.business;
             return business.executeOperation(
                 "grabber",
                 async () => {
