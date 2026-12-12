@@ -1076,7 +1076,9 @@
                     finding.id = id;
                     if (this.passiveFindings.has(id)) continue;
                     this.passiveFindings.set(id, finding);
-                    pending.push(this.persistPassiveFinding(finding));
+                    pending.push(this.persistPassiveFinding(finding).catch(error => {
+                        console.warn("[DebugModeInspector] Analysis finding persistence failed.", error);
+                    }));
                 }
             }
             if (pending.length) {
