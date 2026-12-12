@@ -82,7 +82,7 @@
             }
 
             const errorLike = (status >= 400 && status <= 599) ||
-                /Symfony Exception|Whoops!|Ignition|Exception|Stack trace|Traceback|Server Error|Fatal error|MethodNotAllowedHttpException/i.test(text);
+                /Symfony Exception|Whoops!|Ignition|Exception Details:|Exception Type:|[A-Za-z_$][\\w.$]*Exception\\b|Stack trace|Traceback|Server Error|Fatal error|MethodNotAllowedHttpException|HTTP\\s+5\\d\\d/i.test(text);
 
             if (errorLike) {
                 for (const framework of this.frameworks) {
