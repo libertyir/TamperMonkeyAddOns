@@ -73,6 +73,40 @@
             return true;
         }
 
+        async executeCommand(action) {
+            if (this.operationBusy) return false;
+
+            const business = globalThis.AnonymousInspectorDebugMode?.business;
+            if (!business || typeof business.execute !== "function") {
+                this.operationStatus = "DebugMode Business is not initialized.";
+                const status = this.root?.querySelector("[data-debug-operation-status]");
+                if (status) status.textContent = this.operationStatus;
+                return false;
+            }
+
+            this.operationBusy = true;
+            this.operationStatus = action === "deep-analyze"
+                ? "Sending Deep Analyze command..."
+                : "Sending Clear Data command.";
+
+            if (this.root?.isConnected) {
+                const status = this.root.querySelector("[data-debug-operation-status]");
+                if (status) status.textContent = this.operationStatus;
+                this.root.querySelectorAll("[data-debug-command]").forEach(button => { button.disabled = true; });
+            }
+
+            try {
+                return await business.execute(action);
+            } catch (error) {
+                this.operationBusy = false;
+                this.operationStatus = error?.message || String(error);
+                const status = this.root?.querySelector("[data-debug-operation-status]");
+                if (status) status.textContent = this.operationStatus;
+                this.root?.querySelectorAll("[data-debug-command]").forEach(button => { button.disabled = false; });
+                return false;
+            }
+        }
+
         async reload() {
             const result = await this.provider.getResult({ site: this.site });
             this.findings = Array.isArray(result?.findings) ? result.findings : [];
@@ -161,14 +195,14 @@
             deepButton.type = "button";
             deepButton.dataset.debugCommand = "deep-analyze";
             deepButton.disabled = this.operationBusy;
-            deepButton.addEventListener("click", () => window.dispatchEvent(new CustomEvent("aih:debugmode:command", { detail: { action: "deep-analyze" } })));
+            deepButton.addEventListener("click", () => this.executeCommand("deep-analyze"));
             const clearButton = this.createElement("button", "aih-debug-button", "Clear Data");
             clearButton.type = "button";
             clearButton.dataset.debugCommand = "clear-data";
             clearButton.disabled = this.operationBusy;
             clearButton.addEventListener("click", () => {
                 if (window.confirm("Clear all saved DebugMode findings for this domain?")) {
-                    window.dispatchEvent(new CustomEvent("aih:debugmode:command", { detail: { action: "clear-data" } }));
+                    this.executeCommand("clear-data");
                 }
             });
             controls.append(deepButton, clearButton);
