@@ -19,7 +19,10 @@
                 { platform: "Node.js", pattern: /Node\.js v[0-9]|Error: Cannot find module|node:internal\//i, version: /Node\.js v([0-9.]+)/i },
                 { platform: "Java", pattern: /java\.lang\.[A-Za-z]+Exception|org\.springframework\.|Whitelabel Error Page/i, version: null },
                 { platform: "Ruby on Rails", pattern: /ActionController::|ActionDispatch::|Rails\.root/i, version: null },
-                { platform: "ThinkPHP", pattern: /think\\(?:exception|db)\\|vendor\/topthink\/framework/i, version: /ThinkPHP\s+v?([0-9.]+)/i }
+                { platform: "ThinkPHP", pattern: /think\\(?:exception|db)\\|vendor\/topthink\/framework/i, version: /ThinkPHP\s+v?([0-9.]+)/i },
+                { platform: "WordPress", pattern: /wp-includes\/|wp-content\/|WP_Error|WordPress/i, version: /WordPress\s+([0-9.]+)/i },
+                { platform: "Go", pattern: /panic:|goroutine \d+ \[running\]:|runtime\/panic.go/i, version: null },
+                { platform: "ColdFusion", pattern: /ColdFusion\s+(?:Error|Exception)|coldfusion\.runtime\./i, version: /ColdFusion\s+([0-9.]+)/i }
             ];
         }
 
@@ -96,6 +99,7 @@
 
                 const requestUri = text.match(/(?:Request URI|Request URL|URI|URL)\s*:?\s*(\/[^\s"'<>]{1,300})/i);
                 const routeName = text.match(/(?:Route Name|Route)\s*:?\s*([A-Za-z0-9_.:/-]{2,180})/i);
+                if (routeName) routeName[1] = routeName[1].replace(/[.,;:]+$/, "");
                 if (requestUri || routeName) {
                     add({
                         id: "framework-request-context-" + (requestUri?.[1] || routeName?.[1] || "unknown"),
@@ -142,6 +146,7 @@
                 }
             }
 
+            if (errorLike) {
             const paths = new Map();
             this.pathPattern.lastIndex = 0;
             for (const match of text.matchAll(this.pathPattern)) {
@@ -169,6 +174,8 @@
                     value: entries.map(item => item.path).join("\n").slice(0, 12000),
                     candidates: entries
                 });
+            }
+
             }
 
             const server = response.headers?.server || response.headers?.Server;
