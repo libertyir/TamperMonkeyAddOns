@@ -126,6 +126,7 @@
             // entire response merely because the body exceeded the read limit.
             const responseStatus = result?.httpStatus ?? result?.record?.httpStatus ??
                 (typeof result?.status === "number" ? result.status : 0);
+            if (result?.contentPublished === true) return;
             if (typeof result?.content === "string" &&
                 (result.content.length > 0 || responseStatus >= 400)) {
                 this.publishContent(result.url, result.content, {
@@ -963,14 +964,14 @@
                 // Only explicit access-denied and missing-resource responses
                 // are terminal at the core layer. All other outcomes continue
                 // to GET so the requesting module can validate the body.
-                const observeErrorContent = this.hasContentObservers();
-                if ((status === 403 || status === 404) && !options.allowErrorContent && !options.needContent && !observeErrorContent) {
+                const observeResponseContent = this.hasContentObservers();
+                if ((status === 403 || status === 404) && !options.allowErrorContent && !options.needContent && !observeResponseContent) {
                     return this.saveHttpFailure(url, response, options);
                 }
 
-                // Passive observers need error-page bodies even when the requesting
-                // module (for example Grabber) did not ask ResourceScanner to return them.
-                return this.processGet(url, { ...options, observeErrorContent });
+                // When passive consumers are attached, inspect the actual GET
+                // response body regardless of the status seen by the requester.
+                return this.processGet(url, { ...options, observeResponseContent });
 
             } finally {
                 this.releaseResponse(response);
@@ -1010,16 +1011,20 @@
                 const content = bodyRead.content;
                 const contentComplete = !bodyRead.truncated;
                 const headers = response.headers;
+                const contentPublished = Boolean(options.observeResponseContent);
+                if (contentPublished) {
+                    this.publishContent(url, content, {
+                        status,
+                        contentType: headers["content-type"] || null,
+                        headers,
+                        method: "GET",
+                        source: options.source || "ResourceScanner",
+                        contentLength: this.parseLength(headers["content-length"]) || content.length,
+                        truncated: bodyRead.truncated === true
+                    });
+                }
 
                 if (status === 403 || status === 404) {
-                    if (options.observeErrorContent && content) {
-                        this.publishContent(url, content, {
-                            status, contentType: headers["content-type"] || null,
-                            headers, method: "GET", source: options.source || "ResourceScanner",
-                            contentLength: this.parseLength(headers["content-length"]) || content.length,
-                            truncated: bodyRead.truncated === true
-                        });
-                    }
                     const failure = await this.saveHttpFailure(url, response, options);
                     return {
                         ...failure,
@@ -1027,19 +1032,9 @@
                         contentAvailable: Boolean(options.needContent && contentComplete),
                         contentType: headers["content-type"] || null,
                         headers,
-                        contentValidated: false
+                        contentValidated: false,
+                        contentPublished
                     };
-                }
-
-                // Error bodies (including 5xx) are useful to passive diagnostics
-                // even when the requesting module only needs the HTTP result.
-                if (status >= 400 && options.observeErrorContent && content) {
-                    this.publishContent(url, content, {
-                        status, contentType: headers["content-type"] || null,
-                        headers, method: "GET", source: options.source || "ResourceScanner",
-                        contentLength: this.parseLength(headers["content-length"]) || content.length,
-                        truncated: bodyRead.truncated === true
-                    });
                 }
                 // Detect generic custom 403/404 pages even when the server
                 // incorrectly returns HTTP 200. Domain-specific validation
@@ -1095,7 +1090,8 @@
                     contentValidated: false,
                     contentType: headers["content-type"] || null,
                     semanticStatus: "normal",
-                    responseClassification: classification
+                    responseClassification: classification,
+                    contentPublished
                 };
             } finally {
                 this.releaseResponse(response);
@@ -1245,7 +1241,7 @@
                         ok: response.status >= 200 && response.status < 300,
                         redirected: response.status >= 300 && response.status < 400
                     };
-                    if (read.content || response.status >= 400) {
+                    {
                         this.publishContent(result.url, read.content, {
                             status: result.status,
                             method,
