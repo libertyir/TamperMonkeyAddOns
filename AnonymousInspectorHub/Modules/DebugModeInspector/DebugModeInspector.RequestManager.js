@@ -34,7 +34,7 @@
             this.allowedMethods = new Set(
                 Array.isArray(options.allowedMethods)
                     ? options.allowedMethods.map(method => String(method).toUpperCase())
-                    : ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
+                    : ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE", "PROPFIND", "COPY", "MOVE", "LOCK", "UNLOCK", "SEARCH"]
             );
 
             this.requestCount = 0;
