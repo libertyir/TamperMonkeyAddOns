@@ -18,6 +18,7 @@
 
         async init() {
             window.addEventListener("aih:debugmode:command", this.onCommand);
+            this.available = true;
             return true;
         }
 
