@@ -27,7 +27,7 @@
 
             return (
                 url.origin === location.origin &&
-                new RegExp("/(metrics|prometheus|stats|server-status|nginx_status|stub_status)(/|$)", "i").test(url.pathname)
+                new RegExp("/(metrics|prometheus|stats|nginx_status|stub_status)(/|$)", "i").test(url.pathname)
             );
         }
 

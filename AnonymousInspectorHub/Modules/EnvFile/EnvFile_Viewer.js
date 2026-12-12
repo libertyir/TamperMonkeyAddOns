@@ -4,7 +4,7 @@
         static title = "Environment File";
         static description = "View and download exposed environment files";
         static icon = "🔐";
-        static resourceScope = "origin-root-directory";
+        static resourceScope = "provider";
         static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"

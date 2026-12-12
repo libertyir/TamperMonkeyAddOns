@@ -6,6 +6,7 @@
         static description = "View persisted DebugMode findings for this domain.";
         static icon = "🔍";
         static providerId = "DebugModeInspector_Provider";
+        static resourceScope = "global";
         static alwaysVisible = true;
         static showInMenu = true;
 

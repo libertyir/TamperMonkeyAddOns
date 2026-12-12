@@ -1,5 +1,5 @@
 {
-  "Version": "1.1.262",
+  "Version": "1.1.263",
   "ForceLoad": false,
   "EntryPoint": "main.js",
   "MaxConcurrency": 16,
@@ -156,7 +156,7 @@
         {
           "id": "Core_ViewerRegistry",
           "path": "Core/ViewerRegistry.js",
-          "version": "1.0.4",
+          "version": "1.0.5",
           "type": "javascript",
           "required": true
         },
@@ -563,7 +563,7 @@
         {
           "id": "Modules_ApiAnalyzerModule_APIAnalyzer_Viewer",
           "path": "Modules/APIAnalyzer/APIAnalyzer_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "ApiAnalyzerModule",
@@ -593,7 +593,7 @@
         {
           "id": "Modules_AdminPanelModule_AdminPanel_Viewer",
           "path": "Modules/AdminPanel/AdminPanel_Viewer.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "AdminPanelModule",
@@ -623,7 +623,7 @@
         {
           "id": "Modules_ApachiServerStatusModule_ApachiServerStatus_Viewer",
           "path": "Modules/ApachiServerStatus/ApachiServerStatus_Viewer.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "ApachiServerStatusModule",
@@ -733,7 +733,7 @@
         {
           "id": "Modules_DS_StoreModule_DS_Store_Viewer",
           "path": "Modules/DS_Store/DS_Store_Viewer.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "DS_StoreModule",
@@ -988,7 +988,7 @@
         {
           "id": "Modules_DirectoryBrowsingModule_DirectoryBrowsing_Viewer",
           "path": "Modules/DirectoryBrowsing/DirectoryBrowsing_Viewer.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "DirectoryBrowsingModule",
@@ -1018,7 +1018,7 @@
         {
           "id": "Modules_EnvFileModule_EnvFile_Viewer",
           "path": "Modules/EnvFile/EnvFile_Viewer.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "EnvFileModule",
@@ -1048,7 +1048,7 @@
         {
           "id": "Modules_GitConfigModule_GitConfig_Viewer",
           "path": "Modules/GitConfig/GitConfig_Viewer.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "GitConfigModule",
@@ -1058,7 +1058,7 @@
         {
           "id": "Modules_GitRepositoryInspectorModule_GitRepositoryInspector_Provider",
           "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Provider.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "GitRepositoryInspectorModule",
@@ -1078,7 +1078,7 @@
         {
           "id": "Modules_GitRepositoryInspectorModule_GitRepositoryInspector_Viewer",
           "path": "Modules/GitRepositoryInspector/GitRepositoryInspector_Viewer.js",
-          "version": "1.0.1",
+          "version": "1.0.2",
           "type": "javascript",
           "required": false,
           "moduleId": "GitRepositoryInspectorModule",
@@ -1208,7 +1208,7 @@
         {
           "id": "Modules_MetricsModule_Metrics_Provider",
           "path": "Modules/Metrics/Metrics_Provider.js",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "type": "javascript",
           "required": false,
           "moduleId": "MetricsModule",
@@ -1810,7 +1810,7 @@
         {
           "id": "Modules_DebugModeInspector_DebugModeInspector_Viewer",
           "path": "Modules/DebugModeInspector/DebugModeInspector_Viewer.js",
-          "version": "1.0.7",
+          "version": "1.0.8",
           "type": "javascript",
           "required": false,
           "moduleId": "DebugModeInspector",

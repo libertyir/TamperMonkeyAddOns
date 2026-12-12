@@ -26,7 +26,7 @@
                 return null;
             }
 
-            const scope = context.scope || context.directoryUrl || origin + "/";
+            const scope = origin + "/";
             const key = [
                 "module-result",
                 "GitRepositoryInspector_Scanner",

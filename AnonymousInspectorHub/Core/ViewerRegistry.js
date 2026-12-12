@@ -48,7 +48,27 @@
                 // Site-wide dashboards are not actions for individual resources.
                 if (scope === "global") return false;
 
-                if (scope === "directory") {
+                if (scope === "directory-listing") {
+                    if (resource.type !== "directory") return false;
+                    const tags = Array.isArray(resource.tags) ? resource.tags : [];
+                    if (!tags.includes("directory-listing")) return false;
+                    try {
+                        const url = new URL(resource.url || resource.path || "", location.href);
+                        const lastSegment = url.pathname.replace(/\/+$/, "").split("/").pop();
+                        if (url.origin !== location.origin || String(lastSegment).toLowerCase() === ".git") return false;
+                    } catch {
+                        return false;
+                    }
+                } else if (scope === "git-directory") {
+                    if (resource.type !== "directory") return false;
+                    try {
+                        const url = new URL(resource.url || resource.path || "", location.href);
+                        const lastSegment = url.pathname.replace(/\/+$/, "").split("/").pop();
+                        if (url.origin !== location.origin || String(lastSegment).toLowerCase() !== ".git") return false;
+                    } catch {
+                        return false;
+                    }
+                } else if (scope === "directory") {
                     if (resource.type !== "directory") return false;
                     try {
                         const url = new URL(resource.url || resource.path || "", location.href);

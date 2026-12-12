@@ -6,7 +6,7 @@
         static title = "Git Source Explorer";
         static description = "Source code tree and repository analysis";
         static icon = "⑂";
-        static providerId = "GitRepositoryInspector_Provider";static resourceScope="origin-root-directory";
+        static providerId = "GitRepositoryInspector_Provider";static resourceScope="git-directory";
 
         constructor() {
             super();

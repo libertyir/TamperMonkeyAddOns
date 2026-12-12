@@ -8,6 +8,7 @@
         static description = "Inspect exposed Git configuration";
         static icon = "⑂";
         static providerId = "GitConfig_Provider";
+        static resourceScope = "provider";
 constructor() {
             super();
 

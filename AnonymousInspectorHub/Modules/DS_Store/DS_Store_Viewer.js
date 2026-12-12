@@ -7,6 +7,7 @@
         static description = "Inspect exposed macOS directory metadata";
         static icon = "📁";
         static providerId = "DS_Store_Provider";
+        static resourceScope = "provider";
 
         constructor() {
             super();

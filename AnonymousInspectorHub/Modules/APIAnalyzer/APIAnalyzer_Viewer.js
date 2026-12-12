@@ -6,6 +6,7 @@
 
     class APIAnalyzerViewer extends Framework.BaseModule {
         static id = "APIAnalyzer_Viewer";
+        static resourceScope = "global";
 
         constructor(monitor) {
             super();
