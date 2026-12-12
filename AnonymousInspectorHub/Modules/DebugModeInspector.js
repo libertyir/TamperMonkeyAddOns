@@ -1098,6 +1098,24 @@
                     if (key !== undefined && key !== null) await Framework.Data.Findings.delete(key);
                 }
             }
+
+            // Remove the module's cached snapshots too; otherwise ModuleRunner could
+            // restore an older report after the user explicitly clears DebugMode data.
+            const storage = Framework.Storage;
+            if (storage?.getAllResults && storage?.deleteResult) {
+                const records = await storage.getAllResults();
+                for (const record of records || []) {
+                    if (record?.moduleId !== DebugModeInspector.id) continue;
+                    let sameOrigin = false;
+                    try { sameOrigin = new URL(record.scope || "/", location.href).origin === location.origin; } catch { }
+                    if (sameOrigin && record.resultGuid) await storage.deleteResult(record.resultGuid);
+                }
+            }
+            if (storage?.deleteMetadata) {
+                const scope = new URL("/", location.origin).href;
+                await storage.deleteMetadata("module:" + DebugModeInspector.id);
+                await storage.deleteMetadata(["module-result", DebugModeInspector.id, encodeURIComponent(scope)].join(":"));
+            }
             this.passiveFindings.clear();
             this.results = [];
             this.detectedPlatforms = [];
@@ -1506,6 +1524,7 @@
                     : [];
 
             this.initialized = true;
+            this.refreshPassiveResult();
 
             return true;
         }
