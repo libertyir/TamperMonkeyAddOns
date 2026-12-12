@@ -942,8 +942,40 @@
         // INITIALIZATION
         // ==================================================
 
+        async loadPassiveDependencies() {
+            const namespace = this.getNamespace();
+            const assets = [
+                "Modules_File_Modules_DebugModeInspector_DebugModeInspector_PlatformDetector",
+                "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ErrorSignatureAnalyzer",
+                "Modules_File_Modules_DebugModeInspector_DebugModeInspector_ResponseContentAnalyzer",
+                "Modules_File_Modules_DebugModeInspector_DebugModeInspector_FrameworkFingerprinter"
+            ];
+            const failures = [];
+            for (const assetId of assets) {
+                try { await this.loadScript(assetId); }
+                catch (error) { failures.push({ assetId, message: error?.message || String(error) }); }
+            }
+            const construct = name => {
+                try { return typeof namespace[name] === "function" ? new namespace[name]() : null; }
+                catch (error) { failures.push({ assetId: name, message: error?.message || String(error) }); return null; }
+            };
+            this.platformDetector = construct("PlatformDetector");
+            this.errorSignatureAnalyzer = construct("ErrorSignatureAnalyzer");
+            this.responseContentAnalyzer = construct("ResponseContentAnalyzer");
+            this.frameworkFingerprinter = construct("FrameworkFingerprinter");
+            this.dependencyErrors = failures.map(item => ({ platform: "Passive Analyzer", message: item.assetId + ": " + item.message }));
+            Framework.Diagnostics?.log("info", "DebugModeInspector_Scanner", "passive-dependencies-ready", {
+                platformDetector: Boolean(this.platformDetector),
+                errorSignatureAnalyzer: Boolean(this.errorSignatureAnalyzer),
+                responseContentAnalyzer: Boolean(this.responseContentAnalyzer),
+                frameworkFingerprinter: Boolean(this.frameworkFingerprinter),
+                failures: failures.length
+            });
+            return true;
+        }
+
         async init() {
-            await this.loadSharedDependencies();
+            await this.loadPassiveDependencies();
             this.provider = Framework.Providers?.get("DebugModeInspector_Provider","DebugModeInspector") || null;
             if(!this.provider) throw new Error("DebugModeInspector_Provider is unavailable.");
             window.addEventListener("aih:debugmode:observed-response",this.onObservedResponse);
