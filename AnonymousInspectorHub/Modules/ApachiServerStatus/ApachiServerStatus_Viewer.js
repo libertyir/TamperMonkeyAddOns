@@ -5,6 +5,7 @@
         static description = "Inspect exposed Apache server status";
         static icon = "🖥️";
 
+        static resourceScope = "origin-root-directory";
         static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "7d"
