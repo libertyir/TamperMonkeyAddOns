@@ -268,66 +268,56 @@
 
         async loadSharedDependencies() {
             const namespace = this.getNamespace();
+            const loadFailures = [];
 
-            for (
-                const assetId of
-                DebugModeInspector.sharedDependencies
-            ) {
-                await this.loadScript(assetId);
-            }
-
-            this.requestManager =
-                namespace.RequestManager || null;
-
-            this.platformDetector =
-                typeof namespace.PlatformDetector === "function"
-                    ? new namespace.PlatformDetector()
-                    : null;
-
-            this.evidenceAnalyzer =
-                typeof namespace.EvidenceAnalyzer === "function"
-                    ? new namespace.EvidenceAnalyzer()
-                    : namespace.EvidenceAnalyzer || null;
-
-            this.reportBuilder =
-                typeof namespace.ReportBuilder === "function"
-                    ? new namespace.ReportBuilder()
-                    : namespace.ReportBuilder || null;
-
-            this.responseBaseline =
-                new namespace.ResponseBaseline();
-
-            this.errorSignatureAnalyzer =
-                new namespace.ErrorSignatureAnalyzer();
-
-            this.extensionProber =
-                new namespace.ExtensionProber({
-                    baseline: this.responseBaseline,
-                    errorAnalyzer: this.errorSignatureAnalyzer
-                });
-
-            this.frameworkFingerprinter =
-                new namespace.FrameworkFingerprinter();
-
-            this.frameworkDiagnostics =
-                new namespace.FrameworkDiagnostics();
-
-            this.evidenceCorrelator =
-                new namespace.EvidenceCorrelator();
-
-            // ----------------------------------------------
-            // Vulnerability lookup
-            // ----------------------------------------------
-
-            this.vulnerabilityLookup = null;
-            this.diagnosticsScanner = null;
-            try {
-                if (typeof namespace.ResponseContentAnalyzer === "function") {
-                    this.responseContentAnalyzer = new namespace.ResponseContentAnalyzer({ maxBodyLength: 1024 * 1024, maxCandidates: 100 });
+            // Passive page/response analysis must not be blocked by an optional
+            // active-analysis dependency. Attempt every asset independently.
+            for (const assetId of DebugModeInspector.sharedDependencies) {
+                try {
+                    await this.loadScript(assetId);
+                } catch (error) {
+                    loadFailures.push({ assetId, message: error?.message || String(error) });
                 }
-            } catch (error) {
-                this.dependencyErrors.push({ platform: "Response Content Analyzer", message: error.message });
             }
+
+            const construct = (name, ...args) => {
+                try {
+                    return typeof namespace[name] === "function"
+                        ? new namespace[name](...args)
+                        : null;
+                } catch (error) {
+                    loadFailures.push({ assetId: name, message: error?.message || String(error) });
+                    return null;
+                }
+            };
+
+            this.requestManager = namespace.RequestManager || null;
+            this.platformDetector = construct("PlatformDetector");
+            this.evidenceAnalyzer = construct("EvidenceAnalyzer") || namespace.EvidenceAnalyzer || null;
+            this.reportBuilder = construct("ReportBuilder") || namespace.ReportBuilder || null;
+            this.responseBaseline = construct("ResponseBaseline");
+            this.errorSignatureAnalyzer = construct("ErrorSignatureAnalyzer");
+            this.extensionProber = construct("ExtensionProber", {
+                baseline: this.responseBaseline,
+                errorAnalyzer: this.errorSignatureAnalyzer
+            });
+            this.frameworkFingerprinter = construct("FrameworkFingerprinter");
+            this.frameworkDiagnostics = construct("FrameworkDiagnostics");
+            this.evidenceCorrelator = construct("EvidenceCorrelator");
+            this.responseContentAnalyzer = construct("ResponseContentAnalyzer", {
+                maxBodyLength: 1024 * 1024,
+                maxCandidates: 100
+            });
+
+            this.vulnerabilityLookup = construct("VulnerabilityLookup", {
+                Framework,
+                maxProducts: 5,
+                maxResultsPerProduct: 20,
+                maxOSVLookups: 5,
+                maxGitHubLookups: 5
+            });
+
+            this.diagnosticsScanner = null;
             try {
                 await this.loadScript("Modules_File_Modules_DebugModeInspector_DebugModeInspector_Diagnostics");
                 if (typeof namespace.DiagnosticsScanner === "function") {
@@ -337,48 +327,27 @@
                     this.diagnosticsScanner.maxParameters = 10;
                 }
             } catch (error) {
-                this.dependencyErrors.push({
-                    platform: "Generic Diagnostics",
-                    message: error.message
-                });
+                loadFailures.push({ assetId: "Diagnostics", message: error?.message || String(error) });
             }
 
-            if (
-                typeof namespace.VulnerabilityLookup === "function"
-            ) {
-                this.vulnerabilityLookup =
-                    new namespace.VulnerabilityLookup({
-                        Framework,
-
-                        maxProducts: 5,
-
-                        maxResultsPerProduct: 20,
-
-                        maxOSVLookups: 5,
-
-                        maxGitHubLookups: 5
-                    });
-            }
-
-            const required = [
-                ["RequestManager", this.requestManager],
-                ["PlatformDetector", this.platformDetector],
-                ["EvidenceAnalyzer", this.evidenceAnalyzer],
-                ["ReportBuilder", this.reportBuilder],
-                ["VulnerabilityLookup", this.vulnerabilityLookup]
+            this.dependencyErrors = [
+                ...(this.dependencyErrors || []),
+                ...loadFailures.map(item => ({
+                    platform: "Optional Dependency",
+                    message: item.assetId + ": " + item.message
+                }))
             ];
 
-            const missing = required
-                .filter(([, value]) => !value)
-                .map(([name]) => name);
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "passive-analyzers-ready", {
+                platformDetector: Boolean(this.platformDetector),
+                errorSignatureAnalyzer: Boolean(this.errorSignatureAnalyzer),
+                responseContentAnalyzer: Boolean(this.responseContentAnalyzer),
+                frameworkFingerprinter: Boolean(this.frameworkFingerprinter),
+                dependencyFailures: loadFailures.length
+            });
 
-            if (missing.length) {
-                throw new Error(
-                    "Missing shared dependencies: " +
-                    missing.join(", ")
-                );
-            }
-
+            // Do not fail initialization because active Deep Analyze components
+            // (CVE lookup, report builder, request manager, etc.) are unavailable.
             return true;
         }
 
@@ -1389,13 +1358,23 @@
                     this.processSiteIntelligenceRecord(event?.data?.record || event?.data, "SiteIntelligence updated").catch(error => console.warn("[DebugModeInspector] SiteIntelligence update analysis failed.", error));
                 });
                 if (typeof onUpdated === "function") this.siteIntelligenceUnsubscribes.push(onUpdated);
-                await this.observeSiteIntelligenceResources();
+                // Snapshot processing is secondary; current DOM inspection must not wait for it.
+                this.observeSiteIntelligenceResources().catch(error =>
+                    Framework.Diagnostics?.log("warn", "DebugModeInspector", "site-intelligence-snapshot-failed", { message: error?.message })
+                );
             } catch (error) { console.warn("[DebugModeInspector] SiteIntelligence subscription failed.", error); }
             if (this.pageInspectTimer) {
                 clearTimeout(this.pageInspectTimer);
                 this.pageInspectTimer = null;
             }
-            await this.inspectCurrentPageNow();
+            const inspected = await this.inspectCurrentPageNow();
+            Framework.Diagnostics?.log("info", "DebugModeInspector", "current-page-dom-inspected", {
+                url: location.href,
+                contentLength: this.collectCurrentPageContent().length,
+                findingsAdded: inspected,
+                platformDetector: Boolean(this.platformDetector),
+                responseContentAnalyzer: Boolean(this.responseContentAnalyzer)
+            });
             this.refreshPassiveResult();
             return true;
         }
