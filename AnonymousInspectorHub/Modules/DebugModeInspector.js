@@ -1391,7 +1391,7 @@
             const disclosures = unique.filter(item =>
                 item.type === "debug-error-disclosure" ||
                 item.type === "response-content-path-disclosure" ||
-                ["exposed","internal-path-disclosed","debug-details-disclosed"].includes(String(item.classification || "").toLowerCase())
+                ["exposed","internal-path-disclosed","debug-details-disclosed","debug-interface-exposed","source-stack-disclosed","configuration-location-disclosed"].includes(String(item.classification || "").toLowerCase())
             );
             const routeSignals = unique.filter(item => item.type === "framework-diagnostic-route");
             const debugEvidence = unique.filter(item => /debug|exception|stack.trace|error.page/i.test([item.type,item.title,item.description].join(" ")));
@@ -1440,10 +1440,20 @@
                 if (!platformMap.has(result.platform)) platformMap.set(result.platform,{id:result.platform,version:null,evidence:[]});
             }
             for (const item of unique) {
-                const id=item.platform||"";
-                if (!id || !platformMap.has(id)) continue;
-                const entry=platformMap.get(id);
-                if (/version/i.test(String(item.type||"")) && item.value) entry.version=item.value;
+                const id = item.platform || "";
+                if (!id) continue;
+                const identifiesPlatform = [
+                    "platform-identification",
+                    "framework-version-disclosure",
+                    "server-identification",
+                    "server-version-disclosure"
+                ].includes(item.type);
+                if (!platformMap.has(id) && identifiesPlatform) {
+                    platformMap.set(id, { id, version: null, evidence: [] });
+                }
+                if (!platformMap.has(id)) continue;
+                const entry = platformMap.get(id);
+                if (/version/i.test(String(item.type || "")) && item.value) entry.version = item.value;
                 if (item.title) entry.evidence.push(item.title);
             }
             if (!platformMap.size) platformSection.appendChild(this.createElement("div","aih-report-muted","No framework fingerprint has been confirmed. Route responses are listed separately as unconfirmed signals."));
