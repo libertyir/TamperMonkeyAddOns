@@ -1,85 +1,157 @@
 (function () {
-"use strict";
-const namespace = globalThis.AnonymousInspectorDebugMode;
-if (!namespace) throw new Error("DebugModeInspector namespace is not initialized.");
+    "use strict";
+    const namespace = globalThis.AnonymousInspectorDebugMode;
+    if (!namespace) throw new Error("DebugModeInspector namespace is not initialized.");
 
-class ResponseContentAnalyzer {
-    constructor(options = {}) {
-        this.maxCandidates = options.maxCandidates ?? 20;
-        this.maxBodyLength = options.maxBodyLength ?? 128 * 1024;
-        this.serverFilePattern = /(?:[A-Z]:[\\/](?:inetpub|wwwroot|users|home|sites|app|xampp|wamp)[^\\/\s"'<>]*|\/(?:var\/www|home\/[^/]+|srv\/www|usr\/share\/nginx|opt\/[^/]+|app)\/[^\s"'<>]+)/gi;
-        this.sourceLocationPattern = /(?:in\s+|from\s+|file\s*[:=]?\s*["']?)(\/?(?:[\w.@-]+\/)+[\w.@-]+\.(?:php\d*|phtml|inc|asp|aspx|jsp|jspx|py|rb|js|ts|java|go))(?::\d+)?/gi;
-        this.codeExtensions = /\.(?:php\d*|phtml|inc|asp|aspx|jsp|jspx|py|rb|js|ts|java|go|env|ini|conf|ya?ml|log|sql|bak)$/i;
-        this.diagnosticPattern = /(?:fatal\s+error|parse\s+error|uncaught\s+\w+|stack\s+trace|traceback\s*\(most recent call last\)|exception\s+in\s+|whoops|ignition|warning\s*:\s*(?:include|require|failed|cannot)|notice\s*:\s*(?:undefined|trying))/i;
-    }
+    class ResponseContentAnalyzer {
+        constructor(options = {}) {
+            this.maxCandidates = options.maxCandidates ?? 100;
+            this.maxBodyLength = options.maxBodyLength ?? 1024 * 1024;
+            this.pathPattern = /(?:[A-Z]:[\\/](?:inetpub|wwwroot|users|home|sites|app|xampp|wamp)[^\\s"'<>]{0,400}|\/(?:var\/www|home\/[^/]+|srv\/www|usr\/share\/nginx|opt\/[^/]+|app)\/[^\s"'<>]{1,400})/gi;
+            this.sourcePattern = /(?:in\s+|from\s+|file\s*[:=]?\s*["']?)(\/?(?:[\w.@-]+\/)+[\w.@-]+\.(?:php\d*|phtml|inc|asp|aspx|jsp|jspx|py|rb|js|ts|java|go|cs|vb))(?::(\d+))?/gi;
+            this.frameworks = [
+                { platform: "Laravel", pattern: /Laravel|Illuminate\\|laravel\\framework|Whoops!|Ignition/i, version: /Laravel\s+v?([0-9]+(?:\.[0-9]+){1,2})/i },
+                { platform: "Symfony", pattern: /Symfony\\Component\\|Symfony Exception|Symfony\\Bundle\\|symfony\/http-kernel/i, version: /Symfony(?:\s+Framework)?\s+v?([0-9]+(?:\.[0-9]+){1,2})/i },
+                { platform: "PHP", pattern: /PHP (?:Fatal error|Warning|Parse error)|Uncaught (?:Error|Exception)|PHP Version/i, version: /PHP\s+Version\s*:?\s*([0-9]+(?:\.[0-9]+){1,2})/i },
+                { platform: "ASP.NET", pattern: /Server Error in ['"]\/['"] Application|ASP\.NET|System\.Web\.HttpException|Microsoft\.AspNetCore/i, version: /ASP\.NET Version:\s*([0-9.]+)/i },
+                { platform: "Django", pattern: /Django Version:|django\.core\.|Using the URLconf defined in/i, version: /Django Version:\s*([0-9.]+)/i },
+                { platform: "Flask", pattern: /Werkzeug Debugger|Flask application|werkzeug\.exceptions/i, version: null },
+                { platform: "Node.js", pattern: /Node\.js v[0-9]|Error: Cannot find module|node:internal\//i, version: /Node\.js v([0-9.]+)/i },
+                { platform: "Java", pattern: /java\.lang\.[A-Za-z]+Exception|org\.springframework\.|Whitelabel Error Page/i, version: null },
+                { platform: "Ruby on Rails", pattern: /ActionController::|ActionDispatch::|Rails\.root/i, version: null },
+                { platform: "ThinkPHP", pattern: /think\\(?:exception|db)\\|vendor\/topthink\/framework/i, version: /ThinkPHP\s+v?([0-9.]+)/i }
+            ];
+        }
 
-    safeSnippet(value) {
-        return String(value || "")
-            .replace(/(password|passwd|token|secret|api[_-]?key|app_key|db_password|aws_secret_access_key)\s*[:=]\s*["']?[^\s"'&,;<>]+/gi, "$1=[REDACTED]")
-            .replace(/Bearer\s+[A-Za-z0-9._~+\/= -]+/gi, "Bearer [REDACTED]")
-            .replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@")
-            .replace(/\s+/g, " ")
-            .slice(0, 240);
-    }
+        safeSnippet(value) {
+            return String(value || "")
+                .replace(/(password|passwd|token|secret|api[_-]?key|app_key|db_password|aws_secret_access_key)\s*[:=]\s*["']?[^\s"'&,;<>]+/gi, "$1=[REDACTED]")
+                .replace(/Bearer\s+[A-Za-z0-9._~+\/= -]+/gi, "Bearer [REDACTED]")
+                .replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@")
+                .replace(/\s+/g, " ")
+                .slice(0, 320);
+        }
 
-    analyze(response, options = {}) {
-        const status = Number(response?.status ?? response?.httpStatus);
-        if (status !== 403 && status !== 404) return [];
-        const body = typeof response?.body === "string" ? response.body.slice(0, this.maxBodyLength) : "";
-        if (!body || !this.diagnosticPattern.test(body)) return [];
+        analyze(response, options = {}) {
+            const body = typeof response?.body === "string" ? response.body.slice(0, this.maxBodyLength) : "";
+            if (!body) return [];
+            const status = Number(response.status ?? response.httpStatus) || null;
+            const text = body
+                .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+                .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+                .replace(/<[^>]+>/g, " ")
+                .replace(/&(?:nbsp|quot|#39|amp);/gi, " ")
+                .replace(/\s+/g, " ");
+            const findings = [];
+            const seen = new Set();
+            const add = finding => {
+                const key = [finding.type, finding.platform, finding.value, finding.url].join("|");
+                if (seen.has(key)) return;
+                seen.add(key);
+                findings.push({
+                    ...finding,
+                    url: options.url || response.url || null,
+                    httpStatus: status,
+                    method: response.method || "GET",
+                    source: options.source || "HTTP response monitoring"
+                });
+            };
 
-        // Ignore HTML attributes and ordinary page chrome: only visible diagnostic text is evidence.
-        const text = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-            .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/&(?:nbsp|quot|#39|amp);/gi, " ")
-            .replace(/\s+/g, " ");
+            const errorLike = (status >= 400 && status <= 599) ||
+                /Symfony Exception|Whoops!|Ignition|Exception|Stack trace|Traceback|Server Error|Fatal error|MethodNotAllowedHttpException/i.test(text);
 
-        const candidates = new Map();
-        const add = (raw, type, confidence, context) => {
-            const path = String(raw || "").trim().replace(/[),.;]+$/, "");
-            if (!path || path.length > 500 || !this.codeExtensions.test(path)) return;
-            if (/\.(?:webp|png|jpe?g|gif|svg|ico|woff2?|ttf|css|map)$/i.test(path)) return;
-            const key = path.toLowerCase();
-            if (!candidates.has(key)) candidates.set(key, {
-                path, type, confidence, evidence: this.safeSnippet(context || raw)
+            if (errorLike) {
+                for (const framework of this.frameworks) {
+                    if (!framework.pattern.test(text)) continue;
+                    const versionMatch = framework.version ? text.match(framework.version) : null;
+                    add({
+                        id: "response-platform-" + framework.platform.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                        platform: framework.platform,
+                        type: "platform-identification",
+                        classification: "framework-fingerprint",
+                        confidence: 0.96,
+                        severity: "info",
+                        title: framework.platform + " identified in server response",
+                        description: "Framework-specific exception or diagnostic content was observed in a response.",
+                        value: versionMatch ? framework.platform + " " + versionMatch[1] : framework.platform
+                    });
+                }
+
+                const exceptionMatch = text.match(/(?:[A-Za-z_][\w.]*Exception|MethodNotAllowedHttpException|HttpException|ErrorException)/);
+                if (exceptionMatch) {
+                    add({
+                        id: "server-exception-" + exceptionMatch[0].replace(/[^a-z0-9]+/gi, "-").toLowerCase(),
+                        platform: "Generic",
+                        type: "server-exception",
+                        classification: "exception-details-observed",
+                        confidence: 0.94,
+                        severity: "info",
+                        title: "Server-side exception details observed",
+                        value: this.safeSnippet(exceptionMatch[0])
+                    });
+                }
+
+                const stackLines = [...text.matchAll(/(?:#\d+\s+|at\s+|in\s+)[^\s]{1,220}(?:\([^)]*\))?(?:\s+\([^)]*\))?/g)]
+                    .slice(0, 80).map(match => this.safeSnippet(match[0]));
+                if (stackLines.length) {
+                    add({
+                        id: "server-stack-trace-" + (options.url || response.url || "page"),
+                        platform: "Generic",
+                        type: "stack-trace",
+                        classification: "source-stack-disclosed",
+                        confidence: 0.9,
+                        severity: "high",
+                        title: "Server stack trace details exposed",
+                        value: stackLines.join("\n").slice(0, 12000),
+                        stackFrames: stackLines
+                    });
+                }
+            }
+
+            const paths = new Map();
+            this.pathPattern.lastIndex = 0;
+            for (const match of text.matchAll(this.pathPattern)) {
+                const value = match[0].replace(/[),.;]+$/, "");
+                if (!paths.has(value)) paths.set(value, { path: value, type: "physical-filesystem-path", confidence: 0.99 });
+                if (paths.size >= this.maxCandidates) break;
+            }
+            this.sourcePattern.lastIndex = 0;
+            for (const match of text.matchAll(this.sourcePattern)) {
+                const value = match[1] + (match[2] ? ":" + match[2] : "");
+                if (!paths.has(value)) paths.set(value, { path: value, type: "source-file-path", line: match[2] || null, confidence: 0.95 });
+                if (paths.size >= this.maxCandidates) break;
+            }
+            if (paths.size) {
+                const entries = [...paths.values()];
+                add({
+                    id: "response-path-disclosure-" + entries.map(item => item.path).join("|").slice(0, 120).replace(/[^a-z0-9]+/gi, "-"),
+                    platform: "Generic",
+                    type: "response-content-path-disclosure",
+                    classification: "internal-path-disclosed",
+                    confidence: Math.max(...entries.map(item => item.confidence)),
+                    severity: "high",
+                    title: "Server source and filesystem paths disclosed",
+                    description: "Diagnostic response content exposed server-side source locations or physical filesystem paths.",
+                    value: entries.map(item => item.path).join("\n").slice(0, 12000),
+                    candidates: entries
+                });
+            }
+
+            const server = response.headers?.server || response.headers?.Server;
+            if (server) add({
+                id: "response-server-" + String(server).slice(0, 100),
+                platform: "Web Server",
+                type: "server-identification",
+                classification: "server-fingerprint",
+                confidence: 0.9,
+                severity: "info",
+                title: "Web server identified from response headers",
+                value: String(server).slice(0, 240)
             });
-        };
 
-        this.serverFilePattern.lastIndex = 0;
-        for (const match of text.matchAll(this.serverFilePattern)) {
-            add(match[0], "physical-filesystem-path", 0.99, match[0]);
-            if (candidates.size >= this.maxCandidates) break;
+            return findings;
         }
-
-        this.sourceLocationPattern.lastIndex = 0;
-        for (const match of text.matchAll(this.sourceLocationPattern)) {
-            add(match[1], "source-file-path", 0.94, match[0]);
-            if (candidates.size >= this.maxCandidates) break;
-        }
-
-        if (!candidates.size) return [];
-        const entries = [...candidates.values()].slice(0, this.maxCandidates);
-        const physical = entries.some(item => item.type === "physical-filesystem-path");
-        const title = physical ? "Server filesystem path disclosed in error details" : "Server-side source location disclosed";
-        return [{
-            id: "response-content-disclosure-" + status + "-" + entries.map(item => item.path).join("|").slice(0, 100).replace(/[^a-z0-9]+/gi, "-"),
-            platform: "Generic",
-            type: "response-content-path-disclosure",
-            classification: physical ? "internal-path-disclosed" : "source-location-disclosed",
-            confidence: Math.max(...entries.map(item => item.confidence)),
-            severity: physical ? "high" : "medium",
-            title,
-            description: "A server-side diagnostic signature exposed a code or filesystem location in the visible error details. Ordinary image, stylesheet, script-asset, and route references in 403/404 page markup are intentionally excluded.",
-            httpStatus: status,
-            method: response.method || "GET",
-            url: options.url || response.url || null,
-            candidates: entries,
-            value: entries.map(item => item.path).join("\n").slice(0, 1800),
-            source: options.source || "HTTP error diagnostic content analysis"
-        }];
     }
-}
 
-namespace.ResponseContentAnalyzer = ResponseContentAnalyzer;
+    namespace.ResponseContentAnalyzer = ResponseContentAnalyzer;
 })();
