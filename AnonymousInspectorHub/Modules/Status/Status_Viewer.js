@@ -4,6 +4,7 @@
         static description = "Inspect HTTP status codes and common public resources";
         static icon = "📡";
 
+        static resourceScope = "origin-root-directory";
         static scanPolicy = {
             scope: "origin-root",
             defaultTTL: "permanent"
