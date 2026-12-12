@@ -1192,7 +1192,7 @@
         async requestRaw(url, options = {}) {
             this.ensureInitialized();
             const method = String(options.method || "GET").toUpperCase();
-            const allowed = new Set(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]);
+            const allowed = new Set(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE", "PROPFIND", "COPY", "MOVE", "LOCK", "UNLOCK", "SEARCH"]);
             if (!allowed.has(method)) throw new Error("Unsupported diagnostic HTTP method: " + method);
             const normalizedUrl = this.normalizeUrl(url);
 
