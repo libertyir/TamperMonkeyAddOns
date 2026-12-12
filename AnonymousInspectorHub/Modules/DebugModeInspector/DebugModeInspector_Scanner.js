@@ -955,13 +955,16 @@
                 try { await this.loadScript(assetId); }
                 catch (error) { failures.push({ assetId, message: error?.message || String(error) }); }
             }
-            const construct = name => {
-                try { return typeof namespace[name] === "function" ? new namespace[name]() : null; }
+            const construct = (name, ...args) => {
+                try { return typeof namespace[name] === "function" ? new namespace[name](...args) : null; }
                 catch (error) { failures.push({ assetId: name, message: error?.message || String(error) }); return null; }
             };
             this.platformDetector = construct("PlatformDetector");
             this.errorSignatureAnalyzer = construct("ErrorSignatureAnalyzer");
-            this.responseContentAnalyzer = construct("ResponseContentAnalyzer");
+            this.responseContentAnalyzer = construct("ResponseContentAnalyzer", {
+                maxBodyLength: 1024 * 1024,
+                maxCandidates: 100
+            });
             this.frameworkFingerprinter = construct("FrameworkFingerprinter");
             this.dependencyErrors = failures.map(item => ({ platform: "Passive Analyzer", message: item.assetId + ": " + item.message }));
             Framework.Diagnostics?.log("info", "DebugModeInspector_Scanner", "passive-dependencies-ready", {
