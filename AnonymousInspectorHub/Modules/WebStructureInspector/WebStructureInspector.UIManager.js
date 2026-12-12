@@ -208,6 +208,19 @@
                     font-size:11px;
                 }
 
+                .wsi-viewer-button {
+                    display:inline-flex;
+                    align-items:center;
+                    gap:5px;
+                    border-color:rgba(105,168,223,.55);
+                    font-weight:600;
+                }
+
+                .wsi-viewer-button:hover {
+                    border-color:rgba(105,168,223,.9);
+                    background:rgba(105,168,223,.12);
+                }
+
                 .wsi-path {
                     overflow-wrap:anywhere;
                     opacity:.75;
@@ -398,37 +411,74 @@
                         "wsi-small"
                     )
                 );
-            } else {
-                const matchingViewers = Framework.Viewers.find({
-                    url: node.url,
-                    path: node.path,
-                    name: node.name,
-                    type: node.type,
-                    extension: node.record?.extension || "",
-                    tags: node.tags || [],
-                    contentType: node.record?.contentType || null
-                });
+            }
 
-                for (const viewer of matchingViewers) {
-                    row.appendChild(
-                        this.button(
-                            "View",
-                            () => this.execute(async () => {
-                                const result = await Framework.Viewers.open(
-                                    viewer.id,
-                                    {
-                                        url: node.url,
-                                        fileUrl: node.url,
-                                        directoryUrl: new URL(".", node.url).href
-                                    }
-                                );
-
-                                this.activeViewer = result;
-                            }),
-                            "wsi-small"
-                        )
-                    );
+            // Match viewers against each resource, including directories.
+            // Resolve the viewer scope to this directory or the file's parent.
+            let viewerScope;
+            try {
+                const scopeUrl = new URL(node.url, location.href);
+                scopeUrl.search = "";
+                scopeUrl.hash = "";
+                if (isDirectory) {
+                    if (!scopeUrl.pathname.endsWith("/")) {
+                        scopeUrl.pathname += "/";
+                    }
+                    viewerScope = scopeUrl.href;
+                } else {
+                    viewerScope = new URL(".", scopeUrl).href;
                 }
+            } catch {
+                viewerScope = isDirectory
+                    ? node.url
+                    : new URL(".", location.href).href;
+            }
+
+            const resource = {
+                url: node.url,
+                path: node.path,
+                name: node.name,
+                type: node.type,
+                extension: node.record?.extension || "",
+                tags: node.tags || [],
+                contentType: node.record?.contentType || null
+            };
+
+            const matchingViewers = Framework.Viewers.find(resource);
+
+            for (const viewer of matchingViewers) {
+                const viewerTitle = viewer.title || "Viewer";
+                const viewerIcon = viewer.icon || "👁️";
+                const hint = [
+                    viewerTitle,
+                    viewer.description || "Open this resource with the matching viewer.",
+                    "Scope: " + viewerScope
+                ].join("\n");
+
+                const viewButton = this.el("button", {
+                    type: "button",
+                    className: "wsi-button wsi-small wsi-viewer-button",
+                    title: hint,
+                    "aria-label": hint
+                }, viewerIcon + " " + viewerTitle);
+
+                viewButton.disabled = this.busy || Boolean(this.module.operation);
+                viewButton.addEventListener("click", () => this.execute(async () => {
+                    const result = await Framework.Viewers.open(
+                        viewer.id,
+                        {
+                            url: node.url,
+                            fileUrl: node.url,
+                            directoryUrl: viewerScope,
+                            scope: viewerScope,
+                            resource
+                        }
+                    );
+
+                    this.activeViewer = result;
+                }));
+
+                row.appendChild(viewButton);
             }
 
             wrapper.appendChild(row);
