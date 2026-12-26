@@ -24,6 +24,7 @@
             this.consecutiveFailures = 0;
             this.connectionState = "unknown";
             this.timeout = options.timeout || 20000;
+            this.connectTimeout = options.connectTimeout || 5000;
         }
         async initialize(override = null) {
             if (this.initialized && !this.destroyed) return this;
@@ -75,7 +76,7 @@
                 const authTimer = root.setTimeout(() => {
                     try { this.socket?.close(); } catch (_) {}
                     finish(new Error("WebSocket authentication timed out."));
-                }, this.timeout);
+                }, this.connectTimeout);
                 let socket;
                 try { socket = new root.WebSocket(this.socketUrl); }
                 catch (error) { finish(error); return; }
