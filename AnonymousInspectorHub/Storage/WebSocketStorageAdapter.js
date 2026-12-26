@@ -100,11 +100,24 @@
                     this.handleMessage(message);
                 };
                 socket.onerror = () => {
-                    if (!settled) finish(new Error("WebSocket transport error."));
+                    // Browsers intentionally hide the underlying handshake/network
+                    // error. Wait for onclose, which normally follows and provides
+                    // the close code and reason needed to diagnose the endpoint.
+                    this.lastTransportError = true;
                 };
                 socket.onclose = event => {
                     this.stopHeartbeat();
-                    const error = new Error("WebSocket disconnected (code " + event.code + ").");
+                    const reason = typeof event.reason === "string" && event.reason.trim()
+                        ? " " + event.reason.trim()
+                        : "";
+                    const error = new Error(
+                        "WebSocket connection failed for " + this.socketUrl +
+                        " (close code " + event.code + ")." + reason +
+                        (this.lastTransportError
+                            ? " The browser reported a transport/handshake failure. Check that the Agent is running, the endpoint path ends in /api/v1, and the reverse proxy supports WebSocket Upgrade."
+                            : "")
+                    );
+                    this.lastTransportError = false;
                     if (!settled) finish(error);
                     this.socket = null;
                     this.failPending(error);
