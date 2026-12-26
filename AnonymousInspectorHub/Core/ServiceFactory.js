@@ -80,7 +80,7 @@
             kernel.storageManager.registerAdapter("webapi", kernel.webAPIStorageAdapter);
 
             kernel.webSocketStorageAdapter = typeof WebSocketAdapterClass === "function"
-                ? new WebSocketAdapterClass({ gm: kernel.gm })
+                ? new WebSocketAdapterClass({ gm: kernel.gm, connectTimeout: 5000 })
                 : null;
             if (kernel.webSocketStorageAdapter) {
                 kernel.storageManager.registerAdapter("websocket", kernel.webSocketStorageAdapter);
