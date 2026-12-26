@@ -36,7 +36,59 @@
                 }
             }
 
-            app.registerService("storage",{initialize:async()=>{const cfg=await kernel.GM.getValue("aih_data_provider_config",{}),provider=cfg&&["webapi","websocket"].includes(cfg.provider)?cfg.provider:"gm";kernel.storageManager.selectAdapter(provider);kernel.storageAdapterName=provider;kernel.storageAdapter=kernel.storageManager.getAdapter(provider);await kernel.storageManager.initialize();},destroy:()=>kernel.storageManager.destroy()});
+            app.registerService("storage", {
+                initialize: async () => {
+                    const cfg = await kernel.GM.getValue("aih_data_provider_config", {});
+                    const provider = cfg && ["webapi", "websocket"].includes(cfg.provider)
+                        ? cfg.provider
+                        : "gm";
+
+                    kernel.storageManager.selectAdapter(provider);
+                    kernel.storageAdapterName = provider;
+                    kernel.storageAdapter = kernel.storageManager.getAdapter(provider);
+
+                    try {
+                        await kernel.storageManager.initialize();
+                    } catch (error) {
+                        // An optional remote provider must never prevent the
+                        // application shell and inspection modules from starting.
+                        // Fall back to persistent GM storage for this session only.
+                        // Do not change the saved provider preference or migrate data.
+                        try {
+                            await kernel.storageAdapter?.destroy?.();
+                        } catch (destroyError) {
+                            console.warn("[Anonymous Inspector] Failed to close unavailable storage provider:", destroyError);
+                        }
+
+                        if (provider === "gm") {
+                            throw error;
+                        }
+
+                        console.warn(
+                            "[Anonymous Inspector] Storage provider '" + provider +
+                            "' is unavailable. Continuing with GM Storage for this session. " +
+                            "Data written during fallback will remain in GM Storage and will not be synchronized automatically.",
+                            error
+                        );
+
+                        kernel.storageManager.selectAdapter("gm");
+                        kernel.storageAdapterName = "gm";
+                        kernel.storageAdapter = kernel.storageManager.getAdapter("gm");
+                        await kernel.storageManager.initialize();
+
+                        try {
+                            root.dispatchEvent(new CustomEvent("aih:storage-fallback", {
+                                detail: {
+                                    requestedProvider: provider,
+                                    activeProvider: "gm",
+                                    error: String(error?.message || error)
+                                }
+                            }));
+                        } catch (_) {}
+                    }
+                },
+                destroy: () => kernel.storageManager.destroy()
+            });
             app.registerService("crypto",kernel.cryptoManager);
             app.registerService("sites",kernel.siteManager);
 
